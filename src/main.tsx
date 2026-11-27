@@ -2,6 +2,10 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App";
+/* Roboto ships inside the app: a network font would block the first paint when offline. */
+import "@fontsource/roboto/400.css";
+import "@fontsource/roboto/500.css";
+import "@fontsource/roboto/700.css";
 import "./styles/base.css";
 import "./styles/list.css";
 import "./styles/chrome.css";

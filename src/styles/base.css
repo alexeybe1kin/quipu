@@ -17,7 +17,8 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
 svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
 svg.s20{width:20px;height:20px} svg.s18{width:18px;height:18px} svg.s16{width:16px;height:16px} svg.s14{width:14px;height:14px}
 
-#root{height:100%}
+#root{height:100%;box-sizing:border-box;padding:env(safe-area-inset-top,0) env(safe-area-inset-right,0) 0 env(safe-area-inset-left,0)}
+/* Phones draw edge to edge: keep content clear of the status bar and the gesture bar. */
 /* ---------- Liquid glass: refraction (Chromium), light rim, specular light that follows the pointer ---------- */
 .glass{position:relative;background:rgba(30,30,33,.66);-webkit-backdrop-filter:blur(30px) saturate(120%) brightness(.85);backdrop-filter:blur(30px) saturate(120%) brightness(.85);
  box-shadow:inset 0 1px 1px rgba(255,255,255,.08),inset 0 -1px 1px rgba(255,255,255,.02),0 10px 30px rgba(0,0,0,.6)}
