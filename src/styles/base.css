@@ -1,0 +1,47 @@
+/* Tokens, base elements, liquid glass, app layout and app logos. Copied from the Smart Social mock (smart-social-tg.html), values unchanged. */
+:root{
+ --bg:#000; --surf:#121214; --surf-2:#1e1e21; --surf-3:#2a2a2e;
+ --text:#fff; --text-2:#8e8e93; --gray:#38383c;
+ --btn:#3a3a3e; --on-btn:#fff; --in:#1c1c1e; --own:#2e2e31; --own-meta:#ffffff8c;
+ --warm-1:#ffb46b; --warm-2:#ff6f61; --red-t:#ff6b66;
+ --spring:cubic-bezier(.3,1.35,.4,1); --ease:cubic-bezier(.2,.8,.2,1);
+ --font:"Roboto",-apple-system,"Segoe UI",system-ui,sans-serif;
+ --tail:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='17'%3E%3Cpath d='M9 0v17H1.5c-1.7 0-2-1.5-.9-2.6C4.3 10.8 7 6.5 9 0z'/%3E%3C/svg%3E");
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--text);font:400 16px/1.3 var(--font);-webkit-font-smoothing:antialiased;overflow:hidden}
+button,input{font:inherit;color:inherit;border:0;background:none;padding:0;margin:0}
+button{cursor:pointer;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:2px solid #fff;outline-offset:2px}
+svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
+svg.s20{width:20px;height:20px} svg.s18{width:18px;height:18px} svg.s16{width:16px;height:16px} svg.s14{width:14px;height:14px}
+
+#root{height:100%}
+/* ---------- Liquid glass: refraction (Chromium), light rim, specular light that follows the pointer ---------- */
+.glass{position:relative;background:rgba(30,30,33,.66);-webkit-backdrop-filter:blur(30px) saturate(120%) brightness(.85);backdrop-filter:blur(30px) saturate(120%) brightness(.85);
+ box-shadow:inset 0 1px 1px rgba(255,255,255,.08),inset 0 -1px 1px rgba(255,255,255,.02),0 10px 30px rgba(0,0,0,.6)}
+.lg-on .glass{-webkit-backdrop-filter:blur(26px) saturate(120%) brightness(.85) url(#lg);backdrop-filter:blur(26px) saturate(120%) brightness(.85) url(#lg)}
+.glass::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;pointer-events:none;
+ background:linear-gradient(150deg,rgba(255,255,255,.22),rgba(255,255,255,.05) 30%,rgba(255,255,255,0) 55%,rgba(255,255,255,.08) 100%);
+ -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
+.glass::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:var(--lit,0);transition:opacity .3s;
+ background:radial-gradient(140px circle at var(--mx,50%) var(--my,0%),rgba(255,255,255,.06),transparent 65%)}
+.press{transition:transform .35s var(--spring)}
+.press:active{transform:scale(.93);transition-duration:.1s}
+
+.gc{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;flex:none}
+.gp{display:flex;align-items:center;border-radius:24px;padding:3px;flex:none}
+.gp>button{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;transition:background .2s,transform .35s var(--spring)}
+.gp>button:active{transform:scale(.88)}
+.gp>button.on{background:rgba(255,255,255,.16)}
+
+.app{display:flex;height:100%}
+.left{width:clamp(340px,44vw,400px);flex:none;position:relative;background:var(--bg);overflow:hidden;box-shadow:1px 0 0 #1c1c1e}
+.mid{flex:1;min-width:0;position:relative;background:var(--bg);overflow:hidden}
+.scroll{height:100%;overflow-y:auto;padding:0 12px 104px;scrollbar-width:none}
+
+/* ---------- Logos ---------- */
+.pfb{display:grid;place-items:center;border-radius:50%;flex:none;width:22px;height:22px}
+.pfb svg{fill:#fff;width:58%;height:58%}
+.pfb.off{filter:grayscale(1) brightness(.55)}

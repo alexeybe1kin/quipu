@@ -1,0 +1,51 @@
+import type { Backend } from "./backend";
+import type { BlockScope, Bridge, Chat, Message, Modes, Platform, ServerEvent } from "./types";
+
+/**
+ * Backend that talks to social-core, the Quipu server on the home machine (Raspberry Pi).
+ * social-core sits in front of a Matrix homeserver and the mautrix bridges; the app never talks
+ * to Matrix or the bridges directly. Wire format: docs/server-api.md.
+ *   REST  {base}/v1/...      JSON, `Authorization: Bearer <device token>`
+ *   WS    {base}/v1/events   one JSON ServerEvent per message, token in the first frame
+ */
+export function serverBackend(base: string, token?: string): Backend {
+  const root = base.replace(/\/$/, "");
+
+  async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+    const res = await fetch(`${root}/v1${path}`, {
+      method,
+      headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    if (!res.ok) throw new Error(`${method} ${path} failed: ${res.status} ${await res.text().catch(() => "")}`);
+    return res.status === 204 ? (undefined as T) : ((await res.json()) as T);
+  }
+  const id = encodeURIComponent;
+
+  return {
+    listChats: () => call<Chat[]>("GET", "/chats"),
+    getChat: chatId => call<Chat>("GET", `/chats/${id(chatId)}`),
+    send: (chatId, text, pf: Platform) => call<Message>("POST", `/chats/${id(chatId)}/messages`, { text, pf }),
+    schedule: (chatId, text, at) => call<Message>("POST", `/chats/${id(chatId)}/scheduled`, { text, at }),
+    markRead: (chatId, sendReceipt) => call<void>("POST", `/chats/${id(chatId)}/read`, { receipt: sendReceipt }),
+    setMuted: (chatId, muted) => call<void>("PATCH", `/chats/${id(chatId)}`, { muted }),
+    setPriority: (chatId, prio) => call<void>("PATCH", `/chats/${id(chatId)}`, { prio }),
+    block: (chatId, scope: BlockScope) => call<void>("POST", `/chats/${id(chatId)}/block`, scope),
+    getModes: () => call<Modes>("GET", "/modes"),
+    setModes: modes => call<Modes>("PATCH", "/modes", modes),
+    bridges: () => call<Bridge[]>("GET", "/bridges"),
+    subscribe(onEvent: (e: ServerEvent) => void) {
+      let ws: WebSocket | null = null;
+      let stopped = false;
+      let delay = 1000;
+      const open = () => {
+        ws = new WebSocket(`${root.replace(/^http/, "ws")}/v1/events`);
+        ws.onopen = () => { delay = 1000; if (token) ws?.send(JSON.stringify({ type: "auth", token })); };
+        ws.onmessage = m => { try { onEvent(JSON.parse(String(m.data)) as ServerEvent); } catch { /* ignore malformed frame */ } };
+        ws.onclose = () => { if (!stopped) setTimeout(open, (delay = Math.min(delay * 2, 30000))); };
+      };
+      open();
+      return () => { stopped = true; ws?.close(); };
+    },
+  };
+}

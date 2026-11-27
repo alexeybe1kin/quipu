@@ -1,0 +1,40 @@
+/* Derived values and fixed tables: reach modes, durations, last message, emergency, sorting. */
+import type { Platform, Reach } from "../core/types";
+import type { IconName } from "../ui/Icons";
+import type { AppState, ChatView, MsgView } from "./store";
+
+export const REACH: Record<Reach, { name: string; desc: string; icon: IconName }> = {
+  all: { name: "Everyone", desc: "Every chat notifies you", icon: "bell" },
+  dnd: { name: "Do not disturb", desc: "Only urgent messages and emergencies", icon: "moon" },
+  never: { name: "Never disturb", desc: "Only emergencies", icon: "shield" },
+};
+export const REACH_KEYS: Reach[] = ["all", "dnd", "never"];
+export const DURS = ["1 hour", "Until 08:00", "Until I turn it off"];
+
+const EMPTY: MsgView = { id: "", at: "", t: "" };
+
+export const chatById = (s: AppState, id?: string | null): ChatView | undefined =>
+  id ? s.chats.find(c => c.id === id) : undefined;
+export const last = (c: ChatView): MsgView => c.msgs.filter(m => !m.sched).slice(-1)[0] ?? EMPTY;
+export const isEm = (c: ChatView, s: AppState): boolean => c.flag === "em" && !s.handled;
+export const held = (c: ChatView, s: AppState): boolean => s.modes.offline || c.receipts === "hold";
+export const pfsOf = (c: ChatView): Platform[] => c.pfs || [c.pf];
+export const isDown = (s: AppState, pf: Platform): boolean => s.bridges.some(b => b.pf === pf && !b.up);
+export const downSince = (s: AppState, pf: Platform): string => s.bridges.find(b => b.pf === pf)?.since || "just now";
+export const isWide = (): boolean => window.innerWidth >= 700;
+
+export function visibleChats(s: AppState): ChatView[] {
+  let list = s.chats;
+  if (s.folder === "unread") list = list.filter(c => c.unread);
+  else if (s.folder !== "all") { const f = s.folder; list = list.filter(c => pfsOf(c).includes(f)); }
+  const by = {
+    importance: (a: ChatView, b: ChatView) => (b.prio || 0) - (a.prio || 0),
+    recent: (a: ChatView, b: ChatView) => s.order.indexOf(a.id) - s.order.indexOf(b.id),
+    unread: (a: ChatView, b: ChatView) => Number(b.unread > 0) - Number(a.unread > 0),
+  }[s.sort];
+  /* The emergency lives in the capsule above the list, so its row sorts like any other chat. */
+  return list.slice().sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || by(a, b));
+}
+
+/** Join class names, skipping falsy parts. */
+export const cx = (...parts: (string | false | null | undefined)[]): string => parts.filter(Boolean).join(" ");

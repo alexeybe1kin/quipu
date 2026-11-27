@@ -1,0 +1,112 @@
+/* Inbox: header, search, filters, banners, the emergency live capsule and the swipeable chat rows. */
+/* ---------- Chats tab ---------- */
+.top{position:sticky;top:0;z-index:3;margin:0 -12px;padding:0 12px 8px;background:linear-gradient(#000 70%,rgba(0,0,0,0))}
+.lt{display:flex;align-items:center;gap:12px;height:68px;padding:0 2px}
+.lt .me{width:42px;height:42px;border-radius:50%;flex:none}
+.lt .me img{width:100%;height:100%;border-radius:50%;object-fit:cover;display:block}
+.lt h1{flex:1;min-width:0;margin:0;font:700 24px/1 var(--font);letter-spacing:-.01em}
+.mpill{height:44px;border-radius:22px;padding:0 14px;display:flex;align-items:center;gap:7px;font-size:14.5px;font-weight:500;white-space:nowrap;flex:none;color:#d1d1d6}
+.mpill.on{background:rgba(72,72,78,.7);color:#fff}
+.lt .gc{width:44px;height:44px}
+.srch{height:42px;border-radius:21px;background:var(--surf);display:flex;align-items:center;gap:12px;padding:0 6px 0 16px;color:var(--text-2);margin:2px 0 10px}
+.srch input{flex:1;min-width:0;outline:none;font-size:16px;color:var(--text)}
+.srch input::placeholder{color:var(--text-2)}
+.srch .sortb{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:var(--text-2)}
+.srch .sortb:hover{background:var(--surf-2);color:#fff}
+.seg{display:flex;gap:2px;padding:4px;border-radius:24px;background:var(--surf);overflow-x:auto;scrollbar-width:none}
+.seg.more{-webkit-mask:linear-gradient(90deg,#000 calc(100% - 36px),transparent);mask:linear-gradient(90deg,#000 calc(100% - 36px),transparent)}
+.seg button{flex:1 0 auto;height:40px;min-width:40px;padding:0 13px;border-radius:20px;color:var(--text-2);font-weight:500;font-size:15px;display:flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;transition:background .25s,color .25s,transform .35s var(--spring)}
+.seg button:active{transform:scale(.92)}
+.seg button.on{background:var(--surf-3);color:#fff}
+.seg button.lgo{padding:0;flex:1 0 40px;min-width:40px;position:relative}
+.seg button.lgo.has::after{content:"";position:absolute;top:7px;left:calc(50% + 8px);width:6px;height:6px;border-radius:50%;background:#c7c7cc}
+.seg button.lgo svg{width:18px;height:18px;fill:currentColor;transition:fill .25s}
+.seg small{font-size:12px;min-width:18px;height:18px;line-height:18px;border-radius:9px;background:var(--gray);color:#ddd;padding:0 5px;text-align:center}
+.banner{display:flex;align-items:center;gap:12px;min-height:50px;padding:6px 6px 6px 10px;border-radius:25px;background:var(--surf);margin:0 0 8px;font-size:15px}
+.banner .tx{flex:1;min-width:0}
+.banner .tx small{display:block;color:var(--text-2);font-size:13.5px}
+.banner .bb{height:40px;padding:0 18px;border-radius:20px;background:var(--btn);font-weight:500;font-size:14.5px;flex:none}
+.banner>.ico{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:var(--surf-2);color:var(--text-2);flex:none}
+
+/* ---------- Emergency: live capsule with a warm ring ---------- */
+.av.ring::before{content:"";position:absolute;inset:-4px;border-radius:50%;background:conic-gradient(var(--warm-1),var(--warm-2),var(--warm-1));
+ -webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 2.5px),#000 calc(100% - 2px));mask:radial-gradient(farthest-side,transparent calc(100% - 2.5px),#000 calc(100% - 2px));animation:spin 3.5s linear infinite}
+.av.ring::after{content:"";position:absolute;inset:-4px;border-radius:50%;animation:breathe 2.4s var(--ease) infinite;pointer-events:none}
+@keyframes spin{to{transform:rotate(1turn)}}
+@keyframes breathe{0%{box-shadow:0 0 0 0 rgba(255,140,100,.45)}70%,100%{box-shadow:0 0 0 12px rgba(255,140,100,0)}}
+.live{border-radius:30px;margin:0 0 10px;overflow:hidden;transition:border-radius .45s var(--spring)}
+.live[data-open="true"]{border-radius:26px}
+.live-top{display:flex;align-items:center;gap:8px;padding:8px 8px 8px 10px}
+.live-tog{flex:1;min-width:0;display:flex;align-items:center;gap:12px;text-align:left}
+.live-top .tx{flex:1;min-width:0}
+.live-top b{display:block;font-weight:500;font-size:16px}
+.live-top span.s{display:block;color:var(--text-2);font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.callc{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.12);flex:none}
+.live-body{display:grid;grid-template-rows:0fr;transition:grid-template-rows .5s var(--spring)}
+.live[data-open="true"] .live-body{grid-template-rows:1fr}
+.live-body>div{overflow:hidden;min-height:0}
+.live-in{padding:2px 14px 14px}
+.live-in .q{display:inline-block;max-width:92%;margin:3px 0 0;padding:7px 12px;border-radius:16px;background:rgba(255,255,255,.08);font-size:15.5px}
+.live-in .ai{margin:8px 2px 0;color:var(--text-2);font-size:14px;font-style:italic}
+.live-in .la{display:flex;gap:6px;margin-top:12px}
+.live-in .la button{flex:1;height:44px;border-radius:22px;background:rgba(255,255,255,.1);font-weight:500;font-size:15px;display:flex;align-items:center;justify-content:center;gap:7px}
+.live-in .la button:hover{background:rgba(255,255,255,.16)}
+.chev{color:var(--text-2);transition:transform .45s var(--spring);display:flex}
+.live[data-open="true"] .chev{transform:rotate(180deg)}
+/* Phone: the open card stays slim: messages as two quoted lines, no Call twice, shorter buttons. */
+@media (max-width:699px){
+  .live-in{padding:0 12px 10px 14px}
+  .live-in>div{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .live-in .q{display:inline;padding:0;margin:0;background:none;font-size:15px;max-width:none}
+  .live-in .q::before{content:"“"}.live-in .q::after{content:"”"}
+  .live-in .ai{margin:4px 0 0;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .live-in .la{margin-top:8px}
+  .live-in .la button{height:36px;font-size:14px}
+  .live-in .la button.lcall{display:none}
+}
+
+/* ---------- Chat rows with swipe ---------- */
+.sw{position:relative;border-radius:16px;overflow:hidden}
+.sw-a{position:absolute;inset:0;display:flex;align-items:center;padding:0 22px;gap:8px;font-weight:500;font-size:14.5px;color:var(--text-2);background:var(--surf-2);opacity:0}
+.sw-a.l{justify-content:flex-start} .sw-a.r{justify-content:flex-end}
+.sw[data-dir="r"] .sw-a.l,.sw[data-dir="l"] .sw-a.r{opacity:1}
+.sw.armed .sw-a{color:#fff;background:var(--surf-3)}
+.sw.armed .sw-a svg{animation:nudge .3s var(--spring)}
+@keyframes nudge{50%{transform:scale(1.3)}}
+.chat{display:flex;align-items:center;gap:12px;width:100%;padding:8px 6px;border-radius:16px;text-align:left;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:pan-y;position:relative;background:var(--bg);transition:transform .45s var(--spring),background .2s}
+.chat:hover{background:#0b0b0c}
+.chat.sel{background:var(--surf-2)}
+.av{width:56px;height:56px;border-radius:50%;flex:none;position:relative;background:#3a3a3f;display:grid;place-items:center;font-weight:500;font-size:21px;color:#fff}
+.av img{width:100%;height:100%;border-radius:50%;object-fit:cover;display:block}
+.av.lg{width:96px;height:96px;font-size:34px} .av.sm{width:42px;height:42px;font-size:16px} .av.xs{width:36px;height:36px;font-size:14px}
+.av .pfb{position:absolute;right:-2px;bottom:-2px;width:21px;height:21px;box-shadow:0 0 0 2.5px var(--bg);z-index:1}
+.av.sm .pfb,.av.xs .pfb{width:16px;height:16px;right:-3px;bottom:-3px;box-shadow:0 0 0 2px #151517}
+.av.lg .pfb{width:30px;height:30px;box-shadow:0 0 0 3px #18181b}
+.info{flex:1;min-width:0}
+.r1,.r2{display:flex;align-items:center;gap:5px;min-width:0;height:24px}
+.r2{margin-top:2px}
+.title{font-weight:500;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.prio{font-size:12.5px;color:var(--text-2);display:flex;align-items:center;gap:1px;flex:none}
+.prio svg{fill:currentColor;stroke:none}
+.mutedic{color:var(--text-2);display:flex}
+.time{margin-left:auto;font-size:13.5px;color:var(--text-2);display:flex;align-items:center;gap:3px;flex:none;padding-left:6px}
+.time .tk{color:#fff;display:flex}
+.sub{flex:1;min-width:0;color:var(--text-2);font-size:15.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sub .who{color:#e5e5ea}
+.sub .need,.sub .seen,.sub .typing{color:#fff;font-weight:500}
+.sub .seen svg{vertical-align:-2px;margin-right:4px}
+.sub .wait{font-style:italic}
+.dots{display:inline-flex;gap:3px;vertical-align:middle;margin-left:3px}
+.dots i{width:4.5px;height:4.5px;border-radius:50%;background:currentColor;animation:bob 1.2s infinite}
+.dots i:nth-child(2){animation-delay:.15s}.dots i:nth-child(3){animation-delay:.3s}
+@keyframes bob{0%,60%,100%{transform:none;opacity:.35}30%{transform:translateY(-3px);opacity:1}}
+.badge{min-width:24px;height:24px;padding:0 7px;border-radius:12px;background:var(--btn);color:var(--on-btn);font-size:13.5px;font-weight:500;line-height:24px;text-align:center;flex:none;animation:popin .4s var(--spring)}
+@keyframes popin{from{transform:scale(.4);opacity:0}}
+.badge.muted{background:#232326;color:#8e8e93}
+.pin{color:var(--text-2);display:flex;transform:rotate(45deg)}
+.waitline{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:0 12px 0 14px;margin:0 0 6px;border-radius:22px;color:var(--text-2);font-size:14.5px;text-align:left}
+.waitline:hover{background:var(--surf)}
+.waitline>span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.waitline b{color:#e5e5ea;font-weight:500}
+svg.rot{transform:rotate(-90deg)}
+.hint{color:var(--text-2);font-size:13px;text-align:center;margin:12px 0 0}

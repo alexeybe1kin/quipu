@@ -1,0 +1,73 @@
+/* The app store: one state object, immutable updates, read in components with useSyncExternalStore. */
+import { useSyncExternalStore } from "react";
+import type { Bridge, Chat, Message, Modes, Platform } from "../core/types";
+
+/** UI-only additions to a message: `fresh` plays the grow animation once. */
+export interface MsgView extends Message { fresh?: boolean }
+
+/** UI-only additions to a chat (not in the contract): reply app, peeked, suggestions off. */
+export interface ChatView extends Omit<Chat, "msgs"> {
+  msgs: MsgView[];
+  cur?: Platform;
+  peeked?: boolean;
+  sugOff?: boolean;
+}
+
+export type Tab = "chats" | "home" | "settings" | "profile";
+export type Folder = "all" | "unread" | Platform;
+export type SortKey = "importance" | "recent" | "unread";
+export type SheetKind = "modes" | "person" | "row" | "chatmenu" | "sched" | "block" | "sort" | "attn" | "apps" | "prios" | "new";
+export interface SheetState { k: SheetKind; id?: string }
+export interface ToastState { id: number; text: string; undo: boolean }
+
+export interface AppState {
+  ready: boolean;
+  tab: Tab;
+  open: string | null;
+  folder: Folder;
+  sheet: SheetState | null;
+  modes: Modes;
+  bridges: Bridge[];
+  handled: boolean;     // the emergency was marked handled
+  draft: string;
+  peek: string | null;  // chat open as a peek (no read receipt)
+  sort: SortKey;
+  summary: boolean;
+  emOpen: boolean;      // live capsule open in the Inbox
+  newPf: Platform;
+  pfMenu: boolean;
+  chats: ChatView[];
+  order: string[];      // server order, for "Most recent"
+  toast: ToastState | null;
+}
+
+let state: AppState = {
+  ready: false, tab: "chats", open: null, folder: "all", sheet: null,
+  modes: { reach: "all", until: "Until I turn it off", offline: false, softLanding: true },
+  bridges: [], handled: false, draft: "", peek: null, sort: "importance", summary: false, emOpen: false,
+  newPf: "wa", pfMenu: false, chats: [], order: [], toast: null,
+};
+
+const listeners = new Set<() => void>();
+
+export const getState = (): AppState => state;
+
+export function setState(p: Partial<AppState> | ((s: AppState) => Partial<AppState>)): void {
+  const next = typeof p === "function" ? p(state) : p;
+  state = { ...state, ...next };
+  listeners.forEach(l => l());
+}
+
+function subscribe(l: () => void): () => void {
+  listeners.add(l);
+  return () => { listeners.delete(l); };
+}
+
+export function useStore(): AppState {
+  return useSyncExternalStore(subscribe, getState);
+}
+
+/** Replace one chat with fn(chat). */
+export function updateChat(id: string, fn: (c: ChatView) => ChatView): void {
+  setState(s => ({ chats: s.chats.map(c => (c.id === id ? fn(c) : c)) }));
+}

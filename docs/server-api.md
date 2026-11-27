@@ -1,0 +1,68 @@
+# Server API (what social-core implements)
+
+The app talks to one server, **social-core**, which runs on your home machine next to a Matrix
+homeserver and the mautrix bridges. This file is the whole contract: the client side lives in
+`src/core/server.ts` and the shapes in `src/core/types.ts`. Change all three together.
+
+## Transport
+
+- Base URL: `VITE_QUIPU_SERVER`, for example `http://quipu-home:8787`. Serve it only on your private
+  network or Tailscale, never on the public internet.
+- REST under `{base}/v1`, JSON in and out.
+- Auth: `Authorization: Bearer <device token>`. Issue one token per device and revoke each one
+  separately.
+- Errors: any non-2xx status with a short text body. The app shows a toast and keeps the previous
+  state.
+- Live updates: a WebSocket at `{base}/v1/events`. The first frame from the client is
+  `{"type":"auth","token":"..."}`. After that the server sends one `ServerEvent` JSON object per
+  frame. The client reconnects with backoff (1 s doubling to 30 s).
+
+## Routes
+
+| Method | Path | Body | Returns | Notes |
+|---|---|---|---|---|
+| GET | `/chats` | – | `Chat[]` | Sorted by server order; the app re-sorts by the owner's choice |
+| GET | `/chats/{id}` | – | `Chat` | With recent `msgs` |
+| POST | `/chats/{id}/messages` | `{ text, pf }` | `Message` | Sends through the bridge for platform `pf` |
+| POST | `/chats/{id}/scheduled` | `{ text, at }` | `Message` (`sched: true`) | social-core sends it at `at` |
+| POST | `/chats/{id}/read` | `{ receipt }` | 204 | `receipt: false` = mark read only in Quipu, no read receipt to the platform |
+| PATCH | `/chats/{id}` | `{ muted?, prio? }` | 204 | Quipu-side settings |
+| POST | `/chats/{id}/block` | `BlockScope` | 204 | See below |
+| GET | `/modes` | – | `Modes` | |
+| PATCH | `/modes` | `Partial<Modes>` | `Modes` | Reach, duration, appear offline, soft landing |
+| GET | `/bridges` | – | `Bridge[]` | Up/down per platform, for the "Discord disconnected" banner |
+
+## Events (`ServerEvent`)
+
+| type | payload | When |
+|---|---|---|
+| `message` | `chatId`, `message` | A new incoming or outgoing message |
+| `typing` | `chatId`, `typing` | The other side starts or stops typing |
+| `read` | `chatId`, `messageId` | They read your message |
+| `bridge` | `bridge` | A bridge goes down or comes back |
+| `chat` | `chat` | Anything else about a chat changed (flags, AI state, unread count) |
+
+## Blocking
+
+`BlockScope` is one of:
+
+- `{ "kind": "hide" }`: the person is hidden from Quipu forever, and the other side is never told.
+  social-core adds their Matrix puppet user to the owner's `m.ignored_user_list` and also drops
+  them from its own lists. Nothing reaches the platform, so they keep seeing their messages as
+  delivered.
+- `{ "kind": "platform", "pf": "wa" }`: a real block on that platform, through the bridge. Bridge
+  support varies; check each bridge's commands before you rely on it. Where a bridge cannot block,
+  answer `501` and the app tells the owner to block in that platform's own app.
+- `{ "kind": "everywhere" }`: a real block on every platform the person is on. Where a bridge cannot
+  block, answer with a partial result. Platforms do not notify the blocked person; they only notice
+  that you can no longer be reached there.
+
+Real blocks act on the outside world, so the app asks the owner to confirm first.
+
+## Mapping to Matrix (implementation notes for social-core)
+
+- One Quipu `Chat` is one *person*, who may span several bridged Matrix rooms (`pfs`). social-core
+  merges them; `Message.pf` says which room a message came through.
+- `prio`, `label`, `muted`, `receipts`, `dndPass` and `aiOff` are Quipu settings. Store them in
+  social-core (or in Matrix room account data), never on the platforms.
+- AI fields (`flag`, `wait`, `suggest`) come from social-core's AI step. The app only displays them.

@@ -1,0 +1,70 @@
+/* Composer: app chip with the platform column, field with the grey AI suggestion (Tab / Use / Next), send later, mic/send. */
+import type { KeyboardEvent } from "react";
+import { closePfMenu, openSheet, togglePfMenu } from "../state/actions";
+import { applySuggestion, cycleSuggestion, pickPf, send, setDraft } from "../state/chatActions";
+import { cx, pfsOf } from "../state/selectors";
+import { useStore } from "../state/store";
+import type { ChatView } from "../state/store";
+import type { Platform } from "../core/types";
+import { Icon, PF, PF_KEYS, Pfb } from "./Icons";
+
+/** A floating column of logo buttons above the app chip. Apps the person isn't on are dimmed. */
+function PlatformColumn({ c, cur }: { c: ChatView; cur: Platform }) {
+  const on = pfsOf(c);
+  const items = [cur, ...on.filter(p => p !== cur), ...PF_KEYS.filter(p => !on.includes(p))];
+  return (
+    <>
+      <div className="pfscrim" onClick={closePfMenu} />
+      <div className="pfcol glass" role="menu" aria-label="Reply on">
+        {items.map(p => {
+          const has = on.includes(p);
+          const note = p === cur ? `Replying on ${PF[p].name}` : has ? `Switch to ${PF[p].name}` : `${c.name} isn't on ${PF[p].name}`;
+          return (
+            <button key={p} role="menuitem" className={cx(p === cur && "cur")} title={note} aria-label={note} disabled={!has}
+              onClick={has ? () => pickPf(c.id, p) : undefined}><Pfb pf={p} size={28} /></button>
+          );
+        })}
+      </div>
+    </>
+  );
+}
+
+export function Composer({ c }: { c: ChatView }) {
+  const s = useStore();
+  const cur = c.cur || c.pf;
+  const sugs = !c.sugOff && c.suggest ? c.suggest : null;
+  const sug = !!sugs && !s.draft;
+  const sIx = sugs ? sugs.indexOf(s.draft) : -1;
+  const nextSug = sugs && sug ? sugs[0] : sugs && sIx >= 0 && sugs.length > 1 ? sugs[(sIx + 1) % sugs.length] : null;
+
+  function onKeyDown(e: KeyboardEvent<HTMLInputElement>) {
+    if (e.key === "Enter") { send(); return; }
+    if (e.key === "Tab" && cycleSuggestion()) {
+      e.preventDefault();
+      const el = e.currentTarget;
+      window.setTimeout(() => el.setSelectionRange(el.value.length, el.value.length), 0);
+    }
+  }
+
+  const label = `Message on ${PF[cur].name}${sug && sugs ? `. Suggested reply: ${sugs[0]}. Press Tab to use it` : ""}`;
+  return (
+    <>
+      {s.pfMenu ? <PlatformColumn c={c} cur={cur} /> : null}
+      <div className="cbot">
+        <div className={cx("field glass", sug && "ghost")}>
+          <button className="pfchip" onClick={togglePfMenu} aria-expanded={s.pfMenu} aria-label={`Replying on ${PF[cur].name}. Change app`}><Pfb pf={cur} size={30} /></button>
+          <input id="msg" placeholder={sug && sugs ? sugs[0] : `Message on ${PF[cur].name}`} value={s.draft} autoComplete="off" aria-label={label}
+            onChange={e => setDraft(e.target.value)} onKeyDown={onKeyDown} />
+          {nextSug && sugs ? (
+            <button className="usebtn" onClick={() => applySuggestion(nextSug)} aria-label={sug ? "Use suggested reply" : "Next suggested reply"}>
+              <span className="desk">Tab</span><span className="phone">{sug ? "Use" : `Next ${sIx + 2 > sugs.length ? 1 : sIx + 2}/${sugs.length}`}</span>
+            </button>
+          ) : null}
+          <button className="ib" onClick={() => openSheet("sched", c.id)} aria-label="Send later"><Icon n="clock" /></button>
+          <button className={cx("mic", s.draft && "has")} onClick={send} aria-label={s.draft ? "Send" : "Record voice"}>
+            <Icon n="mic" c="ic-mic" /><Icon n="send" c="ic-send" /></button>
+        </div>
+      </div>
+    </>
+  );
+}

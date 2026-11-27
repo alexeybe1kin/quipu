@@ -1,0 +1,36 @@
+import type { BlockScope, Bridge, Chat, Message, Modes, Platform, ServerEvent } from "./types";
+
+/**
+ * Everything the UI asks of the outside world goes through this interface.
+ * Two implementations:
+ *   - mockBackend   (src/core/mock.ts)    sample data, runs with no server
+ *   - serverBackend (src/core/server.ts)  social-core HTTP + WebSocket on the home server
+ * The UI never imports either directly; it calls getBackend().
+ */
+export interface Backend {
+  listChats(): Promise<Chat[]>;
+  getChat(id: string): Promise<Chat>;
+  send(chatId: string, text: string, pf: Platform): Promise<Message>;
+  schedule(chatId: string, text: string, at: string): Promise<Message>;
+  markRead(chatId: string, sendReceipt: boolean): Promise<void>;
+  setMuted(chatId: string, muted: boolean): Promise<void>;
+  setPriority(chatId: string, prio: number): Promise<void>;
+  block(chatId: string, scope: BlockScope): Promise<void>;
+  getModes(): Promise<Modes>;
+  setModes(modes: Partial<Modes>): Promise<Modes>;
+  bridges(): Promise<Bridge[]>;
+  /** Live updates. Returns an unsubscribe function. */
+  subscribe(onEvent: (e: ServerEvent) => void): () => void;
+}
+
+let current: Backend | null = null;
+
+/** VITE_QUIPU_SERVER set (e.g. http://quipu-home:8787) -> server backend, otherwise the mock. */
+export async function getBackend(): Promise<Backend> {
+  if (current) return current;
+  const url = import.meta.env.VITE_QUIPU_SERVER as string | undefined;
+  current = url
+    ? (await import("./server")).serverBackend(url, import.meta.env.VITE_QUIPU_TOKEN as string | undefined)
+    : (await import("./mock")).mockBackend();
+  return current;
+}

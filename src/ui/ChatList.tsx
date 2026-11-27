@@ -1,0 +1,64 @@
+/* Inbox tab: header with modes pill, search with sort, filter segments, live capsule, banners and chat rows. */
+import { useLayoutEffect, useRef, useState } from "react";
+import { goTab, openSheet, setFolder, toggleEm } from "../state/actions";
+import { cx, pfsOf, visibleChats } from "../state/selectors";
+import { useStore } from "../state/store";
+import type { Folder } from "../state/store";
+import type { Platform } from "../core/types";
+import { ME } from "./Avatar";
+import { BridgeBanner, ModeBanner, ModePill } from "./Banners";
+import { ChatRow } from "./ChatRow";
+import { Icon, Logo, PF, PF_KEYS } from "./Icons";
+import { LiveCapsule } from "./LiveCapsule";
+
+function Segments() {
+  const s = useStore();
+  const nav = useRef<HTMLElement>(null);
+  const [more, setMore] = useState(false);
+  const fade = () => { const n = nav.current; if (n) setMore(n.scrollLeft + n.clientWidth < n.scrollWidth - 2); };
+  useLayoutEffect(fade);
+  useLayoutEffect(() => {
+    window.addEventListener("resize", fade);
+    return () => window.removeEventListener("resize", fade);
+  }, []);
+  const unreadIn = (f: "unread" | Platform) => s.chats.filter(c => c.unread && !c.muted && (f === "unread" || pfsOf(c).includes(f))).length;
+  const seg = (id: Folder, label: string, n = 0) => (
+    <button key={id} className={cx(s.folder === id && "on")} onClick={() => setFolder(id)}>{label}{n ? <small>{n}</small> : null}</button>
+  );
+  const lseg = (pf: Platform) => {
+    const n = unreadIn(pf), on = s.folder === pf;
+    return (
+      <button key={pf} className={cx("lgo", on && "on", n > 0 && "has")} onClick={() => setFolder(pf)}
+        aria-label={`${PF[pf].name}${n ? `, ${n} unread` : ""}`} style={on ? { color: PF[pf].color } : undefined}><Logo pf={pf} /></button>
+    );
+  };
+  return (
+    <nav ref={nav} className={cx("seg", more && "more")} aria-label="Filter" onScroll={fade}>
+      {seg("all", "All")}{seg("unread", "Unread", unreadIn("unread"))}{PF_KEYS.map(lseg)}
+    </nav>
+  );
+}
+
+export function ChatList() {
+  const s = useStore();
+  return (
+    <div className="scroll" id="list">
+      <div className="top">
+        <header className="lt">
+          <button className="me press" onClick={() => goTab("profile")} aria-label="Your profile"><img src={ME} alt="" /></button>
+          <h1>Inbox</h1><ModePill />
+          <button className="gc glass press" onClick={() => openSheet("new")} aria-label="New message"><Icon n="plus" /></button>
+        </header>
+        <label className="srch"><Icon n="search" c="s20" /><input placeholder="Search chats" aria-label="Search chats" />
+          <button className="sortb" onClick={e => { e.preventDefault(); openSheet("sort"); }} aria-label="Sort"><Icon n="sort" c="s20" /></button></label>
+        <Segments />
+      </div>
+      <LiveCapsule open={s.emOpen} onToggle={toggleEm} />
+      <ModeBanner /><BridgeBanner />
+      <button className="waitline" onClick={() => openSheet("attn")}><Icon n="clock" c="s18" />
+        <span><b>4 waiting on you</b> · Maya, Tomás, Alex, Sam</span><Icon n="chev" c="s18 rot" /></button>
+      {visibleChats(s).map(c => <ChatRow key={c.id} c={c} />)}
+      <p className="hint">Swipe a chat to mark read or mute. Hold it for more</p>
+    </div>
+  );
+}
