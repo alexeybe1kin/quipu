@@ -57,8 +57,10 @@ export function serverBackend(base: string, token?: string): Backend {
     getModes: () => call<Modes>("GET", "/modes"),
     setModes: modes => call<Modes>("PATCH", "/modes", modes),
     bridges: () => call<Bridge[]>("GET", "/bridges"),
-    connectStart: pf => call<LoginStep>("POST", `/bridges/${pf}/login`),
-    connectWait: (pf, loginId) => call<LoginStep>("POST", `/bridges/${pf}/login/${id(loginId)}/wait`),
+    connectStart: (pf, flow) => call<LoginStep>("POST", `/bridges/${pf}/login`, flow ? { flow } : {}),
+    connectWait: (pf, loginId, step) => call<LoginStep>("POST", `/bridges/${pf}/login/${id(loginId)}/wait`, step ? { step } : {}),
+    connectSubmit: (pf, loginId, step, kind, values) =>
+      call<LoginStep>("POST", `/bridges/${pf}/login/${id(loginId)}/submit`, { step, kind, values }),
     connectCancel: (pf, loginId) => call<void>("POST", `/bridges/${pf}/login/${id(loginId)}/cancel`),
     subscribe(onEvent: (e: ServerEvent) => void) {
       let ws: WebSocket | null = null;

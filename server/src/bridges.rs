@@ -1,8 +1,11 @@
 //! The mautrix bridges, reached through their provisioning API (bridgev2, /_matrix/provision/v3):
-//! which ones run, whether an account is linked and connected, and the QR login.
+//! which ones run, whether an account is linked and connected, and the login: a QR (WhatsApp), or forms
+//! the owner fills in (Instagram: username and password, a code, or cookies). What the owner types is
+//! passed straight to the bridge on the same machine and never logged.
 
 use serde::Serialize;
 use serde_json::{Value, json};
+use std::collections::HashMap;
 use std::time::Duration;
 use urlencoding::encode;
 
@@ -27,14 +30,43 @@ pub struct BridgeStatus {
     pub unlinked: bool,
 }
 
-/// One step of a login, for the app: a QR to show, or done.
-#[derive(Serialize, Debug)]
+/// One step of a login, for the app: a QR to show, a form to fill in ("input" or "cookies"), or done.
+#[derive(Serialize, Debug, Default)]
 pub struct LoginStep {
     pub id: String,
     pub done: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub qr: Option<String>,
+    /// The bridge's id for this step; the app sends it back with the answer.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub step: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub kind: Option<&'static str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub text: Option<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub fields: Vec<LoginField>,
+    /// Cookies step: the site whose cookies are wanted.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub site: Option<String>,
 }
+
+/// One box of a login form. `kind`: username, password, 2fa_code, email, phone_number, select, cookie...
+#[derive(Serialize, Debug, PartialEq)]
+pub struct LoginField {
+    pub id: String,
+    pub name: String,
+    pub kind: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub about: Option<String>,
+    pub required: bool,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub options: Vec<String>,
+}
+
+/// What kind of form step the owner answered.
+#[derive(Clone, Copy)]
+pub enum Answer { Input, Cookies }
 
 /// A bridge waits up to about a minute before it rotates the QR, so waits get a long time limit.
 const WAIT_LIMIT: Duration = Duration::from_secs(150);
@@ -60,14 +92,25 @@ impl Bridges {
     pub fn find(&self, pf: &str) -> Option<&BridgeConf> { self.list.iter().find(|b| b.pf == pf) }
 
     async fn call(&self, b: &BridgeConf, method: reqwest::Method, path: &str) -> Result<Value, String> {
+        let body = (method == reqwest::Method::POST).then(|| json!({}));
+        self.send(b, method, path, body.as_ref()).await
+    }
+
+    /// A provisioning call. On failure the bridge's own message (for example "wrong password") is the
+    /// error, so the owner can read it; the request body is never part of an error or a log line.
+    async fn send(&self, b: &BridgeConf, method: reqwest::Method, path: &str, body: Option<&Value>) -> Result<Value, String> {
         let url = format!("{}/_matrix/provision/v3{path}?user_id={}", b.url, encode(&self.owner));
-        let mut rb = self.http.request(method.clone(), url).bearer_auth(&b.secret);
-        if method == reqwest::Method::POST { rb = rb.header("Content-Type", "application/json").body("{}") }
-        let res = rb.send().await.map_err(|e| format!("{} bridge: {e}", b.pf))?;
+        let mut rb = self.http.request(method, url).bearer_auth(&b.secret);
+        if let Some(body) = body { rb = rb.json(body) }
+        let res = rb.send().await.map_err(|e| format!("{} bridge: {}", b.pf, e.without_url()))?;
         let status = res.status();
         let v: Value = res.json().await.unwrap_or(Value::Null);
         if !status.is_success() {
-            return Err(format!("{} bridge {path}: {status} {}", b.pf, v["errcode"].as_str().unwrap_or("")));
+            let code = v["errcode"].as_str().unwrap_or("");
+            let route: String = path.split('/').take(3).collect::<Vec<_>>().join("/");
+            tracing::warn!("{} bridge {route}: {status} {code}", b.pf);
+            return Err(v["error"].as_str().filter(|e| !e.is_empty()).map(str::to_string)
+                .unwrap_or_else(|| format!("{} bridge: {status} {code}", b.pf)));
         }
         Ok(v)
     }
@@ -128,14 +171,30 @@ impl Bridges {
         self.own.lock().expect("own puppets").clone()
     }
 
-    pub async fn start_qr(&self, b: &BridgeConf) -> Result<LoginStep, String> {
-        step(&self.call(b, reqwest::Method::POST, "/login/start/qr").await?)
+    /// Starts a login. `flow` is the bridge's flow id; none = the usual one (WhatsApp: the QR; others: the first).
+    pub async fn start(&self, b: &BridgeConf, flow: Option<&str>) -> Result<LoginStep, String> {
+        let flow = match flow {
+            Some(f) => f.to_string(),
+            None if b.pf == "wa" => "qr".to_string(),
+            None => {
+                let flows = self.call(b, reqwest::Method::GET, "/login/flows").await?;
+                flows["flows"][0]["id"].as_str().ok_or("This app offers no way to sign in")?.to_string()
+            }
+        };
+        step(&self.call(b, reqwest::Method::POST, &format!("/login/start/{}", encode(&flow))).await?)
     }
 
     /// Waits for the phone to scan, or for the next QR.
-    pub async fn wait(&self, b: &BridgeConf, id: &str) -> Result<LoginStep, String> {
-        let path = format!("/login/step/{}/{QR_STEP}/display_and_wait", encode(id));
+    pub async fn wait(&self, b: &BridgeConf, id: &str, step_id: Option<&str>) -> Result<LoginStep, String> {
+        let path = format!("/login/step/{}/{}/display_and_wait", encode(id), encode(step_id.unwrap_or(QR_STEP)));
         step(&self.call(b, reqwest::Method::POST, &path).await?)
+    }
+
+    /// Sends what the owner filled in for a form step and returns the next step.
+    pub async fn submit(&self, b: &BridgeConf, id: &str, step_id: &str, answer: Answer, values: &HashMap<String, String>) -> Result<LoginStep, String> {
+        let kind = match answer { Answer::Input => "user_input", Answer::Cookies => "cookies" };
+        let path = format!("/login/step/{}/{}/{kind}", encode(id), encode(step_id));
+        step(&self.send(b, reqwest::Method::POST, &path, Some(&json!(values))).await?)
     }
 
     pub async fn cancel(&self, b: &BridgeConf, id: &str) -> Result<(), String> {
@@ -144,7 +203,7 @@ impl Bridges {
 }
 
 fn puppet_prefix(pf: &str) -> Option<&'static str> {
-    match pf { "wa" => Some("whatsapp"), _ => None }
+    match pf { "wa" => Some("whatsapp"), "ig" => Some("instagram"), _ => None }
 }
 
 fn status_of(pf: &'static str, whoami: &Value) -> BridgeStatus {
@@ -157,19 +216,46 @@ fn status_of(pf: &'static str, whoami: &Value) -> BridgeStatus {
     BridgeStatus { pf, up, since, unlinked: false }
 }
 
-/// Turns a bridge login step into what the app shows. Anything but a QR or "complete" is an error
-/// the owner must finish elsewhere (for example a passkey prompt on the phone).
+/// Turns a bridge login step into what the app shows. Anything else (a passkey, a page Quipu would have
+/// to open itself) is an error the owner must finish elsewhere.
 fn step(v: &Value) -> Result<LoginStep, String> {
     let id = v["login_id"].as_str().ok_or("login step without login_id")?.to_string();
+    let base = LoginStep {
+        id, step: v["step_id"].as_str().map(str::to_string),
+        text: v["instructions"].as_str().filter(|t| !t.is_empty()).map(str::to_string), ..Default::default()
+    };
     match (v["type"].as_str(), v["display_and_wait"]["type"].as_str()) {
-        (Some("complete"), _) => Ok(LoginStep { id, done: true, qr: None }),
+        (Some("complete"), _) => Ok(LoginStep { done: true, ..base }),
         (Some("display_and_wait"), Some("qr")) => {
             let data = v["display_and_wait"]["data"].as_str().ok_or("QR step without data")?;
-            Ok(LoginStep { id, done: false, qr: Some(qr_svg(data)?) })
+            Ok(LoginStep { qr: Some(qr_svg(data)?), ..base })
         }
-        _ => Err(v["instructions"].as_str().unwrap_or("The app asked for a step Quipu can't show yet").to_string()),
+        (Some("user_input"), _) => {
+            let fields: Vec<LoginField> = list(&v["user_input"]["fields"]).iter().filter_map(|f| Some(LoginField {
+                id: f["id"].as_str()?.to_string(),
+                name: f["name"].as_str().unwrap_or_default().to_string(),
+                kind: f["type"].as_str().unwrap_or("text").to_string(),
+                about: f["description"].as_str().filter(|d| !d.is_empty()).map(str::to_string),
+                required: true,
+                options: list(&f["options"]).iter().filter_map(|o| o.as_str().map(str::to_string)).collect(),
+            })).collect();
+            if fields.is_empty() { return Err("The app asked for a step Quipu can't show yet".into()) }
+            Ok(LoginStep { kind: Some("input"), fields, ..base })
+        }
+        (Some("cookies"), _) => {
+            let c = &v["cookies"];
+            let fields = list(&c["fields"]).iter().filter_map(|f| {
+                let id = f["id"].as_str()?.to_string();
+                Some(LoginField { name: id.clone(), id, kind: "cookie".into(), about: None,
+                    required: f["required"].as_bool().unwrap_or(false), options: vec![] })
+            }).collect();
+            Ok(LoginStep { kind: Some("cookies"), fields, site: c["url"].as_str().map(str::to_string), ..base })
+        }
+        _ => Err(base.text.unwrap_or_else(|| "The app asked for a step Quipu can't show yet".into())),
     }
 }
+
+fn list(v: &Value) -> Vec<Value> { v.as_array().cloned().unwrap_or_default() }
 
 /// The QR as a small SVG image, drawn on the server so the app needs no QR library.
 pub fn qr_svg(data: &str) -> Result<String, String> {
@@ -198,6 +284,15 @@ mod tests {
         let qr = step(&json!({ "login_id": "l1", "type": "display_and_wait", "display_and_wait": { "type": "qr", "data": "2@abc" } })).unwrap();
         assert!(!qr.done && qr.qr.unwrap().contains("<svg"));
         assert!(step(&json!({ "login_id": "l1", "type": "complete" })).unwrap().done);
-        assert!(step(&json!({ "login_id": "l1", "type": "user_input", "instructions": "Enter it" })).is_err());
+        assert!(step(&json!({ "login_id": "l1", "type": "webauthn", "instructions": "Use your key" })).is_err());
+        let form = step(&json!({ "login_id": "l1", "type": "user_input", "step_id": "s.cred", "instructions": "Sign in",
+            "user_input": { "fields": [{ "type": "username", "id": "username", "name": "Username" },
+                                       { "type": "password", "id": "password", "name": "Password", "description": "" }] } })).unwrap();
+        assert_eq!((form.kind, form.step.as_deref(), form.fields.len(), form.fields[1].kind.as_str()), (Some("input"), Some("s.cred"), 2, "password"));
+        assert!(form.fields[1].about.is_none());
+        let ck = step(&json!({ "login_id": "l1", "type": "cookies", "step_id": "s.ck", "cookies": { "url": "https://www.instagram.com/",
+            "fields": [{ "id": "sessionid", "required": true }, { "id": "mid", "required": false }] } })).unwrap();
+        assert_eq!((ck.kind, ck.fields[0].required, ck.fields[1].required), (Some("cookies"), true, false));
+        assert_eq!(ck.site.as_deref(), Some("https://www.instagram.com/"));
     }
 }

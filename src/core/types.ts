@@ -98,8 +98,14 @@ export interface Modes {
 /** A bridge on the home server. `unlinked`: it runs, but no account is connected yet (offer Connect). */
 export interface Bridge { pf: Platform; up: boolean; since?: string; unlinked?: boolean }
 
-/** One step of connecting an app: a QR code (SVG) to scan with the phone, or done. */
-export interface LoginStep { id: string; done: boolean; qr?: string }
+/** One step of connecting an app: a QR code (SVG) to scan with the phone, a form to fill in, or done. */
+export interface LoginStep {
+  id: string; done: boolean; qr?: string;
+  step?: string; kind?: "input" | "cookies"; text?: string; fields?: LoginField[];
+  site?: string; // cookies: the site to copy them from
+}
+/** One box of a login form. kind: username, password, 2fa_code, email, phone_number, select, cookie... */
+export interface LoginField { id: string; name: string; kind: string; about?: string; required: boolean; options?: string[] }
 
 /** How far a block goes. hide = only in Quipu, the other side is never told. */
 export type BlockScope = { kind: "hide" } | { kind: "platform"; pf: Platform } | { kind: "everywhere" };

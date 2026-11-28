@@ -10,8 +10,10 @@ export function connectError(e: unknown): string {
   return m ? m[1].trim() || "Couldn't reach your server. Try again" : e.message;
 }
 
-export const startConnect = async (pf: Platform): Promise<LoginStep> => (await getBackend()).connectStart(pf);
-export const waitConnect = async (pf: Platform, id: string): Promise<LoginStep> => (await getBackend()).connectWait(pf, id);
+export const startConnect = async (pf: Platform, flow?: string): Promise<LoginStep> => (await getBackend()).connectStart(pf, flow);
+export const waitConnect = async (pf: Platform, id: string, step?: string): Promise<LoginStep> => (await getBackend()).connectWait(pf, id, step);
+export const submitConnect = async (pf: Platform, s: LoginStep, values: Record<string, string>): Promise<LoginStep> =>
+  (await getBackend()).connectSubmit(pf, s.id, s.step ?? "", s.kind ?? "input", values);
 export const cancelConnect = async (pf: Platform, id: string): Promise<void> => {
   await (await getBackend()).connectCancel(pf, id).catch(() => { /* already gone */ });
 };

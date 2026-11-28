@@ -43,14 +43,16 @@ impl Config {
         let origins = env::var("QUIPU_ORIGINS")
             .unwrap_or_else(|_| "http://localhost:1420,http://tauri.localhost,tauri://localhost".into())
             .split(',').map(|o| o.trim().to_string()).filter(|o| !o.is_empty()).collect();
-        // A bridge is used when both its provisioning URL and secret are set (only WhatsApp so far).
+        // A bridge is used when both its provisioning URL and secret are set.
         let mut bridges = Vec::new();
-        if let (Ok(url), Ok(secret)) = (env::var("WA_PROVISION_URL"), env::var("WA_PROVISION_SECRET")) {
-            if !url.is_empty() && secret.len() >= 16 {
-                bridges.push(crate::bridges::BridgeConf {
-                    pf: "wa", url: url.trim_end_matches('/').to_string(), secret,
-                    hs_token: env::var("WA_HS_TOKEN").ok().filter(|t| t.len() >= 16),
-                });
+        for (pf, key) in [("wa", "WA"), ("ig", "IG")] {
+            if let (Ok(url), Ok(secret)) = (env::var(format!("{key}_PROVISION_URL")), env::var(format!("{key}_PROVISION_SECRET"))) {
+                if !url.is_empty() && secret.len() >= 16 {
+                    bridges.push(crate::bridges::BridgeConf {
+                        pf, url: url.trim_end_matches('/').to_string(), secret,
+                        hs_token: env::var(format!("{key}_HS_TOKEN")).ok().filter(|t| t.len() >= 16),
+                    });
+                }
             }
         }
         Ok(Self {

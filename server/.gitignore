@@ -4,3 +4,4 @@ target/
 *.sqlite-*
 dev/.state.json
 dev/whatsapp/
+dev/instagram/

@@ -24,5 +24,13 @@ services:
     ports: ["127.0.0.1:29318:29318"]
     volumes: ["./whatsapp:/data"]
     profiles: [bridges]
+  # Instagram bridge (mautrix-meta's Instagram build). Prepare it with `node dev/bridge-setup.mjs instagram`.
+  instagram:
+    image: dock.mau.dev/mautrix/meta:ig-v0.2611.0
+    restart: unless-stopped
+    depends_on: [matrix]
+    ports: ["127.0.0.1:29330:29330"]
+    volumes: ["./instagram:/data"]
+    profiles: [bridges]
 volumes:
   matrix-db:

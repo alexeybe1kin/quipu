@@ -51,6 +51,7 @@ pub fn router(app: Arc<App>, origins: &[String]) -> Router {
         .route("/v1/bridges/{pf}/login", post(login_start))
         .route("/v1/bridges/{pf}/login/{id}/wait", post(login_wait))
         .route("/v1/bridges/{pf}/login/{id}/cancel", post(login_cancel))
+        .route("/v1/bridges/{pf}/login/{id}/submit", post(login_submit))
         .route_layer(middleware::from_fn_with_state(app.clone(), require_token));
     owner
         .route("/v1/events", get(crate::ws::events))
@@ -231,13 +232,41 @@ fn bridge<'a>(app: &'a App, pf: &str) -> Res<&'a BridgeConf> {
 /// A bridge's own error text is shown to the owner (for example "finish on your phone").
 fn login_err(e: String) -> (StatusCode, String) { tracing::warn!("login: {e}"); (StatusCode::BAD_GATEWAY, e) }
 
-async fn login_start(State(app): State<Arc<App>>, Path(pf): Path<String>) -> Res<Json<LoginStep>> {
-    let b = bridge(&app, &pf)?;
-    app.bridges.start_qr(b).await.map(Json).map_err(login_err)
+/// Start or wait: which flow to start, or which step is being waited on. An empty body means the usual one.
+#[derive(Deserialize, Default)]
+struct LoginPick { flow: Option<String>, step: Option<String> }
+
+fn pick(body: &[u8]) -> Res<LoginPick> {
+    if body.iter().all(u8::is_ascii_whitespace) { return Ok(LoginPick::default()) }
+    serde_json::from_slice(body).map_err(|_| bad("That isn't a login request"))
 }
-async fn login_wait(State(app): State<Arc<App>>, Path((pf, id)): Path<(String, String)>) -> Res<Json<LoginStep>> {
+
+async fn login_start(State(app): State<Arc<App>>, Path(pf): Path<String>, body: axum::body::Bytes) -> Res<Json<LoginStep>> {
     let b = bridge(&app, &pf)?;
-    app.bridges.wait(b, &id).await.map(Json).map_err(login_err)
+    let p = pick(&body)?;
+    app.bridges.start(b, p.flow.as_deref()).await.map(Json).map_err(login_err)
+}
+async fn login_wait(State(app): State<Arc<App>>, Path((pf, id)): Path<(String, String)>, body: axum::body::Bytes) -> Res<Json<LoginStep>> {
+    let b = bridge(&app, &pf)?;
+    let p = pick(&body)?;
+    app.bridges.wait(b, &id, p.step.as_deref()).await.map(Json).map_err(login_err)
+}
+
+/// What the owner typed into a login form. Passed to the bridge as is; never logged.
+#[derive(Deserialize)]
+struct LoginAnswer { step: String, kind: String, values: std::collections::HashMap<String, String> }
+
+async fn login_submit(State(app): State<Arc<App>>, Path((pf, id)): Path<(String, String)>, Json(a): Json<LoginAnswer>) -> Res<Json<LoginStep>> {
+    let b = bridge(&app, &pf)?;
+    let kind = match a.kind.as_str() {
+        "input" => crate::bridges::Answer::Input,
+        "cookies" => crate::bridges::Answer::Cookies,
+        _ => return Err(bad("Unknown kind of answer")),
+    };
+    if a.values.len() > 32 || a.values.iter().any(|(k, v)| k.len() > 64 || v.len() > 8192) {
+        return Err(bad("That answer is too long"));
+    }
+    app.bridges.submit(b, &id, &a.step, kind, &a.values).await.map(Json).map_err(login_err)
 }
 async fn login_cancel(State(app): State<Arc<App>>, Path((pf, id)): Path<(String, String)>) -> Res<StatusCode> {
     let b = bridge(&app, &pf)?;

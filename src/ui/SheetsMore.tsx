@@ -7,7 +7,7 @@ import type { ChatView, SortKey } from "../state/store";
 import { Avatar } from "./Avatar";
 import { Icon, PF, PF_KEYS, Pfb } from "./Icons";
 import { Radio, SRow } from "./SRow";
-import { ConnectQr } from "./Connect";
+import { Connect } from "./Connect";
 import { useState } from "react";
 import type { Platform } from "../core/types";
 
@@ -92,7 +92,7 @@ export function AppsSheet() {
               <span><div className="t">{PF[k].name}</div><div className="d">{state}</div></span>
               {linking === k ? null : action}
             </div>
-            {linking === k ? <ConnectQr pf={k} onClose={() => setLinking(null)} /> : null}
+            {linking === k ? <Connect pf={k} onClose={() => setLinking(null)} /> : null}
           </div>
         );
       })}

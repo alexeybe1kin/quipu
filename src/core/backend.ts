@@ -33,8 +33,10 @@ export interface Backend {
   setModes(modes: Partial<Modes>): Promise<Modes>;
   bridges(): Promise<Bridge[]>;
   /** Connect an app account: start shows a QR; wait returns when it is scanned or the QR changes. */
-  connectStart(pf: Platform): Promise<LoginStep>;
-  connectWait(pf: Platform, loginId: string): Promise<LoginStep>;
+  connectStart(pf: Platform, flow?: string): Promise<LoginStep>;
+  connectWait(pf: Platform, loginId: string, step?: string): Promise<LoginStep>;
+  /** Sends what the owner typed into a login form; the answer is the next step. */
+  connectSubmit(pf: Platform, loginId: string, step: string, kind: "input" | "cookies", values: Record<string, string>): Promise<LoginStep>;
   connectCancel(pf: Platform, loginId: string): Promise<void>;
   /** Live updates. Returns an unsubscribe function. */
   subscribe(onEvent: (e: ServerEvent) => void): () => void;
