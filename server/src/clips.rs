@@ -108,7 +108,7 @@ impl Clips {
         let mut cmd = Command::new(prog);
         cmd.args(pre).args([
             "--no-playlist", "--no-progress", "--no-warnings", "--quiet", "--no-mtime", "--max-filesize", "100M",
-            "-f", "b[ext=mp4]/bv*[ext=mp4]+ba[ext=m4a]/b", "--merge-output-format", "mp4",
+            "-f", "b[ext=mp4]/bv*[ext=mp4]+ba[ext=m4a]/b", "-S", "vcodec:h264", "--merge-output-format", "mp4", // H.264 plays everywhere; HEVC often not
             "--write-info-json", "--write-comments", "--no-write-playlist-metafiles", "-o",
         ]).arg(self.dir.join(format!("{key}.%(ext)s")));
         if let Some(c) = &self.cookies { cmd.arg("--cookies").arg(c); }

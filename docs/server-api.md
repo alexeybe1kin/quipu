@@ -92,5 +92,6 @@ cleaned of tracking (`https://www.instagram.com/reel/ABC`). Nothing is fetched u
   optional `QUIPU_YTDLP_COOKIES`), keeps it in `QUIPU_CLIPS_DIR` (default `clips/`) and answers
   `{url, video, text?, author?, likes?, commentCount?, views?, comments: [{who, t, likes?}]}` (top 30 comments
   by likes). 400 for any other link, 502 when the site would not give the video. One fetch at a time, 100 MB cap,
-  3 minute limit.
+  3 minute limit. Prefers H.264 video (HEVC does not play in every browser). TikTok needs yt-dlp's
+  curl_cffi add-on (`pip install "yt-dlp[default,curl-cffi]"`) and gives no comment text, only the count.
 - `GET /v1/clips/{key}/video?s=…` (signed like media, supports Range) plays it.
