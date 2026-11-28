@@ -3,7 +3,8 @@
    and emergencies / Never disturb: emergencies), skip muted chats and the chat you are looking at, and are
    off until the owner turns them on (the system asks for permission then). They work while Quipu is open
    or in the background. With the web app closed, social-core pushes through the browser's push service
-   (public/sw.js shows it); the desktop app keeps running in the tray instead. */
+   (public/sw.js shows it); the desktop app keeps running in the tray instead; the Android app keeps a
+   connection to the server in a small service (QuipuConnection.kt) that shows the server's notifications. */
 import type { Message } from "../core/types";
 import { getBackend } from "../core/backend";
 import { KIND_LABEL } from "../ui/format";
@@ -14,6 +15,23 @@ import type { AppState, ChatView } from "./store";
 const KEY = "quipu.notify";
 const inTauri = () => "__TAURI_INTERNALS__" in window;
 const plugin = () => import("@tauri-apps/plugin-notification");
+const onAndroid = () => inTauri() && /Android/.test(navigator.userAgent);
+
+/** Starts or stops the Android connection service (no-op elsewhere). */
+async function androidService(on: boolean): Promise<void> {
+  if (!onAndroid()) return;
+  const { invoke } = await import("@tauri-apps/api/core");
+  const env = import.meta.env;
+  await invoke("push_service", { on, url: (env.VITE_QUIPU_SERVER as string | undefined) ?? "", token: (env.VITE_QUIPU_TOKEN as string | undefined) ?? "" })
+    .catch(() => { /* the app still notifies while open */ });
+}
+
+/** Java's String.hashCode, so the app and the Android service use the same notification id per chat. */
+function chatNoteId(id: string): number {
+  let h = 0;
+  for (let i = 0; i < id.length; i++) h = (Math.imul(31, h) + id.charCodeAt(i)) | 0;
+  return h;
+}
 
 /** Web Push needs a service worker in a secure context (https or localhost); Tauri's webviews have none. */
 const pushable = () => !inTauri() && isSecureContext && "serviceWorker" in navigator && "PushManager" in window;
@@ -57,6 +75,7 @@ let pushing = false;
 export function startNotify(): void {
   const m = /^#chat=(.+)$/.exec(location.hash);
   if (m) { openChat(decodeURIComponent(m[1])); history.replaceState(null, "", location.pathname + location.search); }
+  if (onAndroid() && notifyState() === "on") void androidService(true); // keeps the server address current
   if (!pushable()) return;
   navigator.serviceWorker.addEventListener("message", e => {
     const d = e.data as { type?: string; chatId?: string } | null;
@@ -82,14 +101,15 @@ function save(on: boolean): void {
 
 /** Turns notifications on (asking the system first) or off. */
 export async function toggleNotify(): Promise<void> {
-  if (notifyState() === "on") { save(false); pushing = false; void pushOff(); toast("Notifications off"); return; }
+  if (notifyState() === "on") { save(false); pushing = false; void pushOff(); void androidService(false); toast("Notifications off"); return; }
   const granted = inTauri()
     ? await plugin().then(async p => (await p.isPermissionGranted()) || (await p.requestPermission()) === "granted").catch(() => false)
     : "Notification" in window && (await Notification.requestPermission()) === "granted";
   if (!granted) { toast("Notifications are blocked. Allow them in your system or browser settings"); setState({}); return; }
   save(true);
   pushing = await pushOn();
-  toast(pushing ? "Notifications on, also with Quipu closed. They follow your Modes" : "Notifications on. They follow your Modes");
+  await androidService(true);
+  toast(pushing || onAndroid() ? "Notifications on, also with Quipu closed. They follow your Modes" : "Notifications on. They follow your Modes");
 }
 
 /** Whether this message should make a notification: it follows Modes, mutes and what is on screen. */
@@ -111,11 +131,12 @@ function preview(m: Message): string {
 /** Shows one notification for a new message, if the owner wants it. */
 export function notifyMessage(c: ChatView, m: Message): void {
   if (notifyState() !== "on" || !shouldNotify(c, m, getState())) return;
-  if (pushing && document.visibilityState !== "visible") return; // the service worker shows the push
+  // In the background the service worker (web) or the connection service (Android) shows it.
+  if ((pushing || onAndroid()) && document.visibilityState !== "visible") return;
   const title = c.group && m.who ? `${m.who} · ${c.name}` : c.name;
   const body = preview(m);
   if (inTauri()) {
-    void plugin().then(p => p.sendNotification({ title, body, group: c.id })).catch(() => { /* not shown */ });
+    void plugin().then(p => p.sendNotification({ id: chatNoteId(c.id), title, body, group: c.id })).catch(() => { /* not shown */ });
     return;
   }
   try {

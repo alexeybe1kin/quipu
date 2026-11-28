@@ -120,3 +120,8 @@ A new message from someone else (not an edit, reaction or catch-up older than 10
 shows it only when no Quipu window is visible (a visible one notifies by itself) and opens the chat
 on tap. Endpoints answering 404/410 are dropped. `QUIPU_PUSH_CONTACT` (mailto: or https:) is the
 VAPID contact. The desktop app has no Web Push: it hides in the tray when closed and keeps notifying.
+The Android app has no Web Push either: when notifications are on, a foreground service
+(QuipuConnection.kt, with a quiet "Quipu is connected" notification) keeps the `/v1/events` socket
+open and shows the server's `notify` events (`{type:"notify", chatId, id, title, body}`, sent with
+every push, already checked against mutes and Modes) while the app is off screen. It reconnects
+with backoff, restarts after a reboot, and asks once to be exempt from battery saving.

@@ -203,6 +203,9 @@ pub enum Event {
     Typing { #[serde(rename = "chatId")] chat_id: String, typing: bool },
     Read { #[serde(rename = "chatId")] chat_id: String, #[serde(rename = "messageId")] message_id: String },
     Chat { chat: Chat },
+    /// A notification someone should see (already checked against mutes and Modes): for the Android
+    /// service that keeps Quipu connected. The open apps ignore it and decide for themselves.
+    Notify { #[serde(rename = "chatId")] chat_id: String, id: String, title: String, body: String },
 }
 
 #[cfg(test)]

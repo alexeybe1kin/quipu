@@ -27,6 +27,18 @@ fn cache_search(cache: State<Cache>, query: String, limit: Option<u32>) -> Resul
     cache.search(&query, limit.unwrap_or(30).min(200)).map_err(err)
 }
 
+/// Turns the Android connection service on or off (it reads push.json in the app data folder, see
+/// gen/android/.../QuipuConnection.kt). The token stays in the app's private folder.
+#[tauri::command]
+fn push_service(app: tauri::AppHandle, on: bool, url: String, token: String) -> Result<(), String> {
+    let dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let body = serde_json::json!({ "on": on, "url": url, "token": token }).to_string();
+    let tmp = dir.join("push.json.tmp");
+    std::fs::write(&tmp, body).map_err(|e| e.to_string())?;
+    std::fs::rename(&tmp, dir.join("push.json")).map_err(|e| e.to_string())
+}
+
 /// Brings the main window back from the tray.
 #[cfg(desktop)]
 fn show_main(app: &tauri::AppHandle) {
@@ -85,7 +97,7 @@ pub fn run() {
                 let _ = _w.hide();
             }
         })
-        .invoke_handler(tauri::generate_handler![cache_save, cache_load, cache_search])
+        .invoke_handler(tauri::generate_handler![cache_save, cache_load, cache_search, push_service])
         .run(tauri::generate_context!())
         .expect("error while running Quipu");
 }

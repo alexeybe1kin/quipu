@@ -93,7 +93,10 @@ impl Default for Pusher {
 
 /// Pushes a new message from someone else to every subscribed device (in the background).
 pub fn notify(app: &App, room: &str, m: &Message) {
-    if let Some(body) = payload(app, room, m) { let _ = app.push.tx.send(body.to_string()); }
+    let Some(body) = payload(app, room, m) else { return };
+    let _ = app.push.tx.send(body.to_string());
+    let s = |k: &str| body[k].as_str().unwrap_or_default().to_string();
+    app.emit(crate::model::Event::Notify { chat_id: room.into(), id: s("id"), title: s("title"), body: s("body") });
 }
 
 /// Sends queued notifications, one at a time.
