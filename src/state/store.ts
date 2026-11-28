@@ -14,8 +14,8 @@ export interface ChatView extends Omit<Chat, "msgs"> {
 }
 
 export type Tab = "chats" | "home" | "settings" | "profile";
-/** Inbox filters (chips), plus the Archived list. `list:ID` is one of the owner's own lists. */
-export type Folder = "all" | "unread" | "groups" | "archived" | Platform | `list:${string}`;
+/** The middle filter row (All / Unread / Groups), plus the Archived list. */
+export type Folder = "all" | "unread" | "groups" | "archived";
 export type SortKey = "importance" | "recent" | "unread";
 export type SheetKind = "modes" | "person" | "contact" | "row" | "chatmenu" | "sched" | "block" | "sort" | "attn" | "apps" | "prios" | "new" | "info" | "list" | "addlist";
 export interface SheetState { k: SheetKind; id?: string; msg?: string }
@@ -28,6 +28,8 @@ export interface AppState {
   tab: Tab;
   open: string | null;
   folder: Folder;
+  pfOff: Platform[];    // apps switched off in the filter row (none = every app)
+  list: string | null;  // the owner's list chosen in the third filter row
   sheet: SheetState | null;
   modes: Modes;
   bridges: Bridge[];
@@ -49,7 +51,7 @@ export interface AppState {
 }
 
 let state: AppState = {
-  ready: false, tab: "chats", open: null, folder: "all", sheet: null,
+  ready: false, tab: "chats", open: null, folder: "all", pfOff: [], list: null, sheet: null,
   modes: { reach: "all", until: "Until I turn it off", offline: false, softLanding: true },
   bridges: [], handled: false, draft: "", peek: null, sort: "importance", summary: false, emOpen: false,
   newPf: "wa", pfMenu: false, chats: [], lists: [], order: [], toast: null,

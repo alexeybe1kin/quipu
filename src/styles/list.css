@@ -125,3 +125,7 @@ svg.rot{transform:rotate(-90deg)}
 .seg button.segadd{flex:0 0 40px;padding:0;color:var(--text-3,var(--text-2))}
 /* Filter chips in two rows: apps and lists, then All / Unread / Groups */
 .segrows{display:flex;flex-direction:column;gap:6px}
+/* App switches: on = full white logo, off = dimmed; several can be on at once */
+.seg button.pfsw{color:#fff}
+.seg button.pfsw.off{color:var(--text-2);opacity:.35}
+.seg button.segnew{flex:0 0 auto;gap:6px;color:var(--text-2)}

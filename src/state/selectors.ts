@@ -25,16 +25,19 @@ export const linkedBridges = (s: AppState): Bridge[] => s.bridges.filter(b => !b
 export const downSince = (s: AppState, pf: Platform): string => s.bridges.find(b => b.pf === pf)?.since || "just now";
 export const isWide = (): boolean => window.innerWidth >= 700;
 
-/** The owner's list a `list:ID` folder points at. */
-export const listOf = (s: AppState, folder: string) => s.lists.find(l => `list:${l.id}` === folder);
+/** The list chosen in the third filter row, if it still exists. */
+export const currentList = (s: AppState) => (s.list ? s.lists.find(l => l.id === s.list) : undefined);
+/** Passes the app switches: a chat on several apps passes when any of its apps is on. */
+export const appsOn = (s: AppState, c: ChatView): boolean => !s.pfOff.length || pfsOf(c).some(p => !s.pfOff.includes(p));
 
 export function visibleChats(s: AppState): ChatView[] {
   /* Archived chats live only in the Archived list, as in WhatsApp. */
-  let list = s.folder === "archived" ? s.chats.filter(c => c.archived) : s.chats.filter(c => !c.archived);
+  /* The three filter rows combine: apps switched on, then All / Unread / Groups, then the chosen list. */
+  let list = s.folder === "archived" ? s.chats.filter(c => c.archived) : s.chats.filter(c => !c.archived && appsOn(s, c));
   if (s.folder === "unread") list = list.filter(c => c.unread);
   else if (s.folder === "groups") list = list.filter(c => c.group);
-  else if (s.folder.startsWith("list:")) { const ids = new Set(listOf(s, s.folder)?.chats ?? []); list = list.filter(c => ids.has(c.id)); }
-  else if (s.folder !== "all" && s.folder !== "archived") { const f = s.folder as Platform; list = list.filter(c => pfsOf(c).includes(f)); }
+  const chosen = s.folder === "archived" ? undefined : currentList(s);
+  if (chosen) { const ids = new Set(chosen.chats); list = list.filter(c => ids.has(c.id)); }
   const by = {
     importance: (a: ChatView, b: ChatView) => (b.prio || 0) - (a.prio || 0),
     recent: (a: ChatView, b: ChatView) => s.order.indexOf(a.id) - s.order.indexOf(b.id),

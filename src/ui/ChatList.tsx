@@ -1,10 +1,10 @@
 /* Inbox tab: header with modes pill, search with sort, filter segments, live capsule, banners and chat rows. */
 import { useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { goTab, openSheet, setFolder, toggleEm } from "../state/actions";
-import { cx, pfsOf, visibleChats } from "../state/selectors";
+import { goTab, openSheet, setFolder, setList, toggleEm, togglePf } from "../state/actions";
+import { appsOn, cx, pfsOf, visibleChats } from "../state/selectors";
 import { useStore } from "../state/store";
-import type { Folder } from "../state/store";
+import type { ChatView, Folder } from "../state/store";
 import type { ChatListDef, Platform } from "../core/types";
 import { ME } from "./Avatar";
 import { BridgeBanner, ModeBanner, ModePill } from "./Banners";
@@ -26,41 +26,44 @@ function ChipRow({ label, children }: { label: string; children: ReactNode }) {
   return <nav ref={nav} className={cx("seg", more && "more")} aria-label={label} onScroll={fade}>{children}</nav>;
 }
 
-/** Two rows of filters: apps and the owner's lists first, then All, Unread and Groups. */
+/** Three filter rows that combine: apps (on/off switches, all on = every app), All / Unread / Groups, the owner's lists. */
 function Segments() {
   const s = useStore();
   const inbox = s.chats.filter(c => !c.archived);
-  const unreadIn = (f: "unread" | "groups" | Platform) =>
-    inbox.filter(c => c.unread && !c.muted && (f === "unread" || (f === "groups" ? c.group : pfsOf(c).includes(f)))).length;
+  const base = inbox.filter(c => appsOn(s, c));
+  const unread = (cs: ChatView[]) => cs.filter(c => c.unread && !c.muted).length;
   const seg = (id: Folder, label: string, n = 0) => (
     <button key={id} className={cx(s.folder === id && "on")} onClick={() => setFolder(id)}>{label}{n ? <small>{n}</small> : null}</button>
   );
-  const lseg = (pf: Platform) => {
-    const n = unreadIn(pf), on = s.folder === pf;
+  const appSwitch = (pf: Platform) => {
+    const on = !s.pfOff.includes(pf), n = unread(inbox.filter(c => pfsOf(c).includes(pf)));
     return (
-      <button key={pf} className={cx("lgo", on && "on", n > 0 && "has")} onClick={() => setFolder(pf)}
-        aria-label={`${PF[pf].name}${n ? `, ${n} unread` : ""}`} style={on ? { color: PF[pf].color } : undefined}><Logo pf={pf} /></button>
+      <button key={pf} className={cx("lgo", "pfsw", !on && "off", n > 0 && on && "has")} onClick={() => togglePf(pf)}
+        role="switch" aria-checked={on} aria-label={`${PF[pf].name}${n ? `, ${n} unread` : ""}`}><Logo pf={pf} /></button>
     );
   };
-  /* The owner's lists: tap to filter, tap again (or right-click / long-press) to edit. */
+  /* Tap a list to choose it, tap it again to show every chat; hold it (or the pencil) to edit. */
   const listSeg = (l: ChatListDef) => {
-    const f: Folder = `list:${l.id}`, on = s.folder === f, ids = new Set(l.chats);
-    const n = inbox.filter(c => ids.has(c.id) && c.unread && !c.muted).length;
+    const on = s.list === l.id, ids = new Set(l.chats), n = unread(base.filter(c => ids.has(c.id)));
     return (
-      <button key={f} className={cx(on && "on")} onClick={() => (on ? openListEditor(l.id) : setFolder(f))}
+      <button key={l.id} className={cx(on && "on")} onClick={() => setList(l.id)}
         onContextMenu={e => { e.preventDefault(); openListEditor(l.id); }}
-        aria-label={`${l.name}${n ? `, ${n} unread` : ""}${on ? ". Tap to edit" : ""}`}>{l.name}{n ? <small>{n}</small> : null}</button>
+        aria-pressed={on} aria-label={`${l.name}${n ? `, ${n} unread` : ""}`}>{l.name}{n ? <small>{n}</small> : null}</button>
     );
   };
+  const chosen = s.lists.find(l => l.id === s.list);
   return (
     <div className="segrows">
-      <ChipRow label="Apps and lists">
-        {PF_KEYS.map(lseg)}
-        {s.lists.map(listSeg)}
-        <button className="segadd" onClick={() => openListEditor()} aria-label="New list"><Icon n="plus" c="s18" /></button>
-      </ChipRow>
+      <ChipRow label="Apps">{PF_KEYS.map(appSwitch)}</ChipRow>
       <ChipRow label="Filter">
-        {seg("all", "All")}{seg("unread", "Unread", unreadIn("unread"))}{seg("groups", "Groups", unreadIn("groups"))}
+        {seg("all", "All")}{seg("unread", "Unread", unread(base))}{seg("groups", "Groups", unread(base.filter(c => c.group)))}
+      </ChipRow>
+      <ChipRow label="Lists">
+        {s.lists.map(listSeg)}
+        {chosen ? <button className="segadd" onClick={() => openListEditor(chosen.id)} aria-label={`Edit ${chosen.name}`}><Icon n="pencil" c="s18" /></button> : null}
+        {s.lists.length
+          ? <button className="segadd" onClick={() => openListEditor()} aria-label="New list"><Icon n="plus" c="s18" /></button>
+          : <button className="segnew" onClick={() => openListEditor()}><Icon n="plus" c="s18" />New list</button>}
       </ChipRow>
     </div>
   );
@@ -121,7 +124,7 @@ export function ChatList() {
       <ModeBanner /><BridgeBanner />
       {waiting.length ? <button className="waitline" onClick={() => openSheet("attn")}><Icon n="clock" c="s18" />
         <span><b>{waiting.length} waiting on you</b> · {waiting.map(c => c.name).join(", ")}</span><Icon n="chev" c="s18 rot" /></button> : null}
-      {s.folder === "all" ? <ArchivedRow /> : null}
+      {s.folder === "all" && !s.list && !s.pfOff.length ? <ArchivedRow /> : null}
       {visibleChats(s).map(c => <ChatRow key={c.id} c={c} />)}
       <p className="hint">Swipe a chat to mark read or mute. Hold it for more</p>
     </div>

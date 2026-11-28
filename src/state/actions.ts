@@ -3,7 +3,7 @@ import { notifyMessage, startNotify } from "./notify";
 import { getBackend } from "../core/backend";
 import type { Backend } from "../core/backend";
 import type { Chat, Modes, Reach, ServerEvent } from "../core/types";
-import { PF } from "../ui/Icons";
+import { PF, PF_KEYS } from "../ui/Icons";
 import { DURS, REACH, chatById, held, isWide } from "./selectors";
 import { upsertMessage } from "./msgActions";
 import { setLists } from "./listActions";
@@ -118,6 +118,13 @@ export function sendSeen(): void {
 export const back = () => setState({ open: null, peek: null, replyTo: null, msgMenu: null });
 export const goTab = (t: Tab) => setState(s => ({ tab: t, open: isWide() ? s.open : null }));
 export const setFolder = (f: Folder) => setState({ folder: f });
+/** Switches one app on or off in the filter row; switching off the last one turns every app back on. */
+export const togglePf = (pf: Platform) => setState(s => {
+  const off = s.pfOff.includes(pf) ? s.pfOff.filter(p => p !== pf) : [...s.pfOff, pf];
+  return { pfOff: PF_KEYS.every(p => off.includes(p)) ? [] : off };
+});
+/** Chooses one of the owner's lists, or none (tapping the chosen one again). */
+export const setList = (id: string) => setState(s => ({ list: s.list === id ? null : id }));
 export const openSheet = (k: SheetKind, id?: string) => setState({ sheet: { k, id } });
 export const closeSheet = () => setState({ sheet: null });
 export const toggleEm = () => setState(s => ({ emOpen: !s.emOpen }));

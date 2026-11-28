@@ -6,11 +6,11 @@ import { toast } from "./actions";
 
 export const MAX_LIST_NAME = 40;
 
-/** New lists from the server; a chip whose list is gone falls back to All. */
+/** New lists from the server; a chosen list that is gone is no longer chosen. */
 export function setLists(lists: ChatListDef[]): void {
   setState(s => ({
     lists,
-    folder: s.folder.startsWith("list:") && !lists.some(l => `list:${l.id}` === s.folder) ? "all" : s.folder,
+    list: s.list && lists.some(l => l.id === s.list) ? s.list : null,
   }));
 }
 
@@ -32,7 +32,7 @@ export async function saveList(id: string | undefined, name: string, chats: stri
     const lists = id ? await b.updateList(id, { name: n, chats }) : await b.createList(n, chats);
     setLists(lists);
     const made = id ? undefined : lists.find(l => l.name.toLowerCase() === n.toLowerCase());
-    setState(s => ({ sheet: null, folder: made ? `list:${made.id}` : s.folder }));
+    setState(s => ({ sheet: null, list: made ? made.id : s.list }));
     toast(id ? `${n} saved` : `${n} created`);
     return true;
   } catch (e) {
