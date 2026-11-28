@@ -1,5 +1,6 @@
 /* Inbox tab: header with modes pill, search with sort, filter segments, live capsule, banners and chat rows. */
 import { useLayoutEffect, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import { goTab, openSheet, setFolder, toggleEm } from "../state/actions";
 import { cx, pfsOf, visibleChats } from "../state/selectors";
 import { useStore } from "../state/store";
@@ -12,8 +13,8 @@ import { Icon, Logo, PF, PF_KEYS } from "./Icons";
 import { LiveCapsule } from "./LiveCapsule";
 import { openListEditor } from "../state/listActions";
 
-function Segments() {
-  const s = useStore();
+/** One scrolling row of filter chips; the right edge fades while more chips are hidden. */
+function ChipRow({ label, children }: { label: string; children: ReactNode }) {
   const nav = useRef<HTMLElement>(null);
   const [more, setMore] = useState(false);
   const fade = () => { const n = nav.current; if (n) setMore(n.scrollLeft + n.clientWidth < n.scrollWidth - 2); };
@@ -22,6 +23,12 @@ function Segments() {
     window.addEventListener("resize", fade);
     return () => window.removeEventListener("resize", fade);
   }, []);
+  return <nav ref={nav} className={cx("seg", more && "more")} aria-label={label} onScroll={fade}>{children}</nav>;
+}
+
+/** Two rows of filters: apps and the owner's lists first, then All, Unread and Groups. */
+function Segments() {
+  const s = useStore();
   const inbox = s.chats.filter(c => !c.archived);
   const unreadIn = (f: "unread" | "groups" | Platform) =>
     inbox.filter(c => c.unread && !c.muted && (f === "unread" || (f === "groups" ? c.group : pfsOf(c).includes(f)))).length;
@@ -46,12 +53,16 @@ function Segments() {
     );
   };
   return (
-    <nav ref={nav} className={cx("seg", more && "more")} aria-label="Filter" onScroll={fade}>
-      {seg("all", "All")}{seg("unread", "Unread", unreadIn("unread"))}{seg("groups", "Groups", unreadIn("groups"))}
-      {s.lists.map(listSeg)}
-      <button className="segadd" onClick={() => openListEditor()} aria-label="New list"><Icon n="plus" c="s18" /></button>
-      {PF_KEYS.map(lseg)}
-    </nav>
+    <div className="segrows">
+      <ChipRow label="Apps and lists">
+        {PF_KEYS.map(lseg)}
+        {s.lists.map(listSeg)}
+        <button className="segadd" onClick={() => openListEditor()} aria-label="New list"><Icon n="plus" c="s18" /></button>
+      </ChipRow>
+      <ChipRow label="Filter">
+        {seg("all", "All")}{seg("unread", "Unread", unreadIn("unread"))}{seg("groups", "Groups", unreadIn("groups"))}
+      </ChipRow>
+    </div>
   );
 }
 

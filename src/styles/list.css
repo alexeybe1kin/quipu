@@ -123,3 +123,5 @@ svg.rot{transform:rotate(-90deg)}
 .archnote{margin:0 4px 6px;color:var(--text-2);font-size:13.5px;line-height:1.4}
 /* Chat lists: the "+" chip after the owner's lists */
 .seg button.segadd{flex:0 0 40px;padding:0;color:var(--text-3,var(--text-2))}
+/* Filter chips in two rows: apps and lists, then All / Unread / Groups */
+.segrows{display:flex;flex-direction:column;gap:6px}
