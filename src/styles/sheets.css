@@ -77,6 +77,6 @@ ol.lnote{padding-left:22px}
 .lfield textarea{height:120px;padding:12px 14px;resize:vertical;font-family:ui-monospace,Consolas,monospace;font-size:13px}
 .lfield input:focus-visible,.lfield select:focus-visible,.lfield textarea:focus-visible{border-color:#8fc2ff}
 .lfield small{font-size:13px}
-.lgo{height:48px;border-radius:24px;background:#fff;color:#000;font-weight:600;font-size:16px}
-.lgo:disabled{opacity:.4}
+.lsend{height:48px;border-radius:24px;background:#fff;color:#000;font-weight:600;font-size:16px}
+.lsend:disabled{opacity:.4}
 .lerr{margin:0;color:#ff8a80;font-size:14.5px}

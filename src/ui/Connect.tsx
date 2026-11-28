@@ -124,7 +124,7 @@ function InputForm({ step, busy, onSubmit }: FormProps) {
     <form className="lform" onSubmit={submit}>
       {step.text ? <p className="lnote">{step.text}</p> : null}
       {fields.map((f, i) => <Field key={f.id} f={f} value={values[f.id] ?? ""} first={i === 0} onChange={v => set(f.id, v)} />)}
-      <button className="lgo press" disabled={!ready || busy}>{busy ? "Checking…" : "Continue"}</button>
+      <button className="lsend press" disabled={!ready || busy}>{busy ? "Checking…" : "Continue"}</button>
     </form>
   );
 }
@@ -170,7 +170,7 @@ function CookieForm({ step, busy, onSubmit }: FormProps) {
         <textarea value={text} onChange={e => setText(e.target.value)} spellCheck={false} autoComplete="off"
           placeholder="curl 'https://www.instagram.com/' … or sessionid=…; csrftoken=…" /></label>
       {missing.length ? <p className="lerr" role="alert">Missing {missing.join(", ")}. Copy them again while signed in</p> : null}
-      <button className="lgo press" disabled={!text.trim() || busy}>{busy ? "Checking…" : "Continue"}</button>
+      <button className="lsend press" disabled={!text.trim() || busy}>{busy ? "Checking…" : "Continue"}</button>
     </form>
   );
 }
