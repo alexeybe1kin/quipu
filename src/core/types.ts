@@ -137,7 +137,11 @@ export type ServerEvent =
   | { type: "read"; chatId: string; messageId: string }
   | { type: "bridge"; bridge: Bridge }
   | { type: "chat"; chat: Chat }
-  | { type: "lists"; lists: ChatListDef[] };
+  | { type: "lists"; lists: ChatListDef[] }
+  | { type: "me"; me: Me };
+
+/** The owner: name and photo from their Matrix profile (the same on every device). */
+export interface Me { name: string; photo?: string }
 
 /** One of the owner's own chat lists (Family, Friends, Judo...): a filter chip in the inbox. Kept only in Quipu. */
 export interface ChatListDef { id: string; name: string; chats: string[] }

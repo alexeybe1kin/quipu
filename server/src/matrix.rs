@@ -174,6 +174,33 @@ impl Matrix {
         if on { self.req(reqwest::Method::PUT, &path, Some(json!({}))).await } else { self.req(reqwest::Method::DELETE, &path, None).await }.map(|_| ())
     }
 
+    /// Our own profile: `{ displayname, avatar_url }` (either may be missing).
+    pub async fn profile(&self) -> R<Value> {
+        match self.req(reqwest::Method::GET, &format!("/profile/{}", encode(&self.user)), None).await {
+            Err(MxError::Other(e)) if e.contains("404") => Ok(json!({})),
+            r => r,
+        }
+    }
+
+    /// Sets our profile photo (an `mxc://` URL, or "" for none). The homeserver updates every room we are in.
+    pub async fn set_avatar(&self, mxc: &str) -> R<()> {
+        let path = format!("/profile/{}/avatar_url", encode(&self.user));
+        self.req(reqwest::Method::PUT, &path, Some(json!({ "avatar_url": mxc }))).await.map(|_| ())
+    }
+
+    /// Uploads media to the homeserver; returns its `mxc://` URL.
+    pub async fn upload(&self, bytes: Vec<u8>, kind: &str, name: &str) -> R<String> {
+        let url = format!("{}/_matrix/media/v3/upload?filename={}", self.base, encode(name));
+        let token = self.token.read().expect("token lock").clone();
+        let res = self.media_http.post(url).bearer_auth(token).header(reqwest::header::CONTENT_TYPE, kind).body(bytes)
+            .send().await.map_err(other)?;
+        let status = res.status();
+        if status == reqwest::StatusCode::UNAUTHORIZED { return Err(MxError::Unauthorized) }
+        let v: Value = res.json().await.unwrap_or(Value::Null);
+        v["content_uri"].as_str().filter(|_| status.is_success()).map(str::to_string)
+            .ok_or_else(|| MxError::Other(format!("upload: {status} {}", v["errcode"].as_str().unwrap_or(""))))
+    }
+
     /// Adds users to our `m.ignored_user_list`: Matrix then hides everything they send, and they are never told.
     pub async fn ignore(&self, users: &[String]) -> R<()> {
         let path = format!("/user/{}/account_data/m.ignored_user_list", encode(&self.user));

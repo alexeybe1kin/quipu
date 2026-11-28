@@ -6,8 +6,12 @@ import { useStore } from "../state/store";
 import type { ChatView } from "../state/store";
 import { Pfb } from "./Icons";
 
-/** The owner's own photo (the contract has no owner profile yet). */
-export const ME = "https://randomuser.me/api/portraits/men/86.jpg";
+/** The owner's own photo from their profile, or their initial on a plain circle when there is none. */
+export function MyPhoto({ cls = "" }: { cls?: string }) {
+  const { me } = useStore();
+  if (me.photo) return <img className={cls} src={me.photo} alt="" />;
+  return <span className={cx(cls, "myph")} aria-hidden="true">{(me.name.trim()[0] || "Y").toUpperCase()}</span>;
+}
 
 export function Avatar({ c, cls = "", pf, ring = true }: { c: ChatView; cls?: string; pf?: Platform; ring?: boolean }) {
   const s = useStore();

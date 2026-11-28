@@ -69,3 +69,21 @@ button.srow:hover{background:rgba(255,255,255,.035)}
 .summary p{margin:0 0 4px;color:var(--text-2);font-style:italic}
 .summary ul{margin:0;padding-left:18px}
 .mid .scroll{padding:12px 20px 32px}
+/* The owner's photo: their initial on a plain circle when there is no photo yet */
+.myph{display:grid;place-items:center;border-radius:50%;background:var(--surf-3);color:var(--text);font:600 15px/1 var(--font);user-select:none}
+.lt .me .myph{width:100%;height:100%;font-size:18px}
+.mycard .myph{width:58px;height:58px;flex:none;font-size:24px}
+.prof .myph.big{display:grid;font-size:46px}
+.myph-pick{position:relative;display:block;width:112px;margin:0 auto 14px;border-radius:50%;cursor:pointer}
+.myph-pick .big{margin:0}
+.myph-cam{position:absolute;right:0;bottom:2px;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--text);color:var(--bg);box-shadow:0 0 0 3px var(--bg)}
+.myph-pick:focus-within{outline:2px solid var(--text);outline-offset:3px}
+.myph-rm{margin-top:10px;color:var(--text-2);font-size:14.5px;padding:6px 10px;border-radius:10px}
+/* The Quipu mark: on the start screen and at the end of Settings */
+.boot{position:fixed;inset:0;display:grid;place-items:center;background:var(--bg);color:var(--text)}
+.boot svg{animation:boot-in .5s var(--ease) both}
+@keyframes boot-in{from{opacity:0;transform:scale(.92)}}
+@media (prefers-reduced-motion:reduce){.boot svg{animation:none}}
+.about{display:flex;flex-direction:column;align-items:center;gap:6px;padding:26px 0 30px;color:var(--text-2);font-size:13.5px}
+.about svg{color:var(--text);margin-bottom:4px}
+.about b{color:var(--text);font:600 16px/1 var(--font)}

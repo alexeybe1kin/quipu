@@ -211,6 +211,8 @@ pub enum Event {
     Notify { #[serde(rename = "chatId")] chat_id: String, id: String, title: String, body: String },
     /// The owner's chat lists changed (all of them).
     Lists { lists: Vec<crate::lists::ChatList> },
+    /// The owner's own name or photo changed.
+    Me { me: crate::profile::Me },
 }
 
 #[cfg(test)]

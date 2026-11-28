@@ -5,7 +5,7 @@ import { goTab } from "../state/actions";
 import { cx } from "../state/selectors";
 import { useStore } from "../state/store";
 import type { Tab } from "../state/store";
-import { ME } from "./Avatar";
+import { MyPhoto } from "./Avatar";
 import { Icon } from "./Icons";
 
 export function TabBar({ tab, wide }: { tab: Tab; wide: boolean }) {
@@ -43,7 +43,7 @@ export function TabBar({ tab, wide }: { tab: Tab; wide: boolean }) {
       {t("chats", <Icon n="chats" />, "Chats")}
       {wide ? null : t("home", <Icon n="home" />, "Home")}
       {t("settings", <Icon n="gear" />, "Settings")}
-      {t("profile", <img className="face" src={ME} alt="" />, "Profile")}
+      {t("profile", <MyPhoto cls="face" />, "Profile")}
     </nav>
   );
 }

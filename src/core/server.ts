@@ -1,5 +1,5 @@
 import type { Backend } from "./backend";
-import type { BlockScope, Bridge, Chat, ChatListDef, Clip, Contact, MessageInfo, ContactCandidate, LoginStep, Message, Modes, Platform, ServerEvent } from "./types";
+import type { BlockScope, Bridge, Chat, ChatListDef, Clip, Contact, MessageInfo, ContactCandidate, LoginStep, Me, Message, Modes, Platform, ServerEvent } from "./types";
 
 /**
  * Backend that talks to social-core, the Quipu server on the home machine (Raspberry Pi).
@@ -32,8 +32,18 @@ export function serverBackend(base: string, token?: string): Backend {
     ...(m.preview ? { preview: { ...m.preview, img: abs(m.preview.img) } } : {}),
   });
   const fixChat = (c: Chat): Chat => ({ ...c, photo: abs(c.photo), msgs: c.msgs.map(fixMsg) });
+  const fixMe = (m: Me): Me => ({ ...m, photo: abs(m.photo) });
   const fixEvent = (e: ServerEvent): ServerEvent =>
-    e.type === "message" ? { ...e, message: fixMsg(e.message) } : e.type === "chat" ? { ...e, chat: fixChat(e.chat) } : e;
+    e.type === "message" ? { ...e, message: fixMsg(e.message) } : e.type === "chat" ? { ...e, chat: fixChat(e.chat) }
+      : e.type === "me" ? { ...e, me: fixMe(e.me) } : e;
+  async function putPhoto(photo: Blob): Promise<Me> {
+    const res = await fetch(`${root}/v1/me/photo`, {
+      method: "PUT", body: photo,
+      headers: { "Content-Type": photo.type || "image/jpeg", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    });
+    if (!res.ok) throw new Error(await res.text().catch(() => "") || `PUT /me/photo failed: ${res.status}`);
+    return fixMe((await res.json()) as Me);
+  }
 
   return {
     listChats: () => call<Chat[]>("GET", "/chats").then(cs => cs.map(fixChat)),
@@ -58,6 +68,9 @@ export function serverBackend(base: string, token?: string): Backend {
     createList: (name, chats) => call<ChatListDef[]>("POST", "/lists", { name, chats }),
     updateList: (listId, patch) => call<ChatListDef[]>("PATCH", `/lists/${id(listId)}`, patch),
     deleteList: listId => call<ChatListDef[]>("DELETE", `/lists/${id(listId)}`),
+    me: () => call<Me>("GET", "/me").then(fixMe),
+    setMyPhoto: putPhoto,
+    removeMyPhoto: () => call<Me>("DELETE", "/me/photo").then(fixMe),
     block: (chatId, scope: BlockScope) => call<void>("POST", `/chats/${id(chatId)}/block`, scope),
     getModes: () => call<Modes>("GET", "/modes"),
     setModes: modes => call<Modes>("PATCH", "/modes", modes),

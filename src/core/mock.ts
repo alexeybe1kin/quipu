@@ -1,7 +1,7 @@
 /* Mock backend: the Smart Social mock's sample people, chats and messages, kept in memory, with live events. */
 import type { Backend } from "./backend";
 import { withVote } from "./poll";
-import type { BlockScope, Bridge, Chat, ChatListDef, Contact, Message, Modes, Platform, Reaction, ReplyRef, ServerEvent } from "./types";
+import type { BlockScope, Bridge, Chat, ChatListDef, Contact, Message, Modes, Platform, Reaction, ReplyRef, ServerEvent, Me } from "./types";
 
 const photo = (p: string) => `https://randomuser.me/api/portraits/${p}.jpg`;
 /** Display time the mock uses for anything sent now (the sample scene is set at 19:12). */
@@ -126,6 +126,7 @@ export function mockBackend(): Backend {
   const listeners = new Set<(e: ServerEvent) => void>();
   let seq = 100;
   let lists: ChatListDef[] = [];
+  let me: Me = { name: "You" };
   let listSeq = 0;
   const allLists = () => structuredClone(lists);
 
@@ -183,6 +184,9 @@ export function mockBackend(): Backend {
     createList: async (name, ids) => { lists = [...lists, { id: String(++listSeq), name: name.trim(), chats: ids }]; return allLists(); },
     updateList: async (listId, p) => { lists = lists.map(l => (l.id === listId ? { ...l, ...p } : l)); return allLists(); },
     deleteList: async listId => { lists = lists.filter(l => l.id !== listId); return allLists(); },
+    me: async () => ({ ...me }),
+    setMyPhoto: async photo => { me = { ...me, photo: URL.createObjectURL(photo) }; return { ...me }; },
+    removeMyPhoto: async () => { me = { name: me.name }; return { ...me }; },
     block: async (chatId, _scope: BlockScope) => { chats = chats.filter(c => c.id !== chatId); },
     getModes: async () => ({ ...modes }),
     setModes: async p => { modes = { ...modes, ...p }; return { ...modes }; },

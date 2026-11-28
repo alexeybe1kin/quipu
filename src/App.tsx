@@ -6,6 +6,7 @@ import { setState, useStore } from "./state/store";
 import { Chat } from "./ui/Chat";
 import { ChatList } from "./ui/ChatList";
 import { Home } from "./ui/Home";
+import { Logo } from "./ui/Logo";
 import { Profile } from "./ui/Profile";
 import { Settings } from "./ui/Settings";
 import { Sheets } from "./ui/Sheets";
@@ -24,7 +25,7 @@ export default function App() {
 
   const tab = wide && s.tab === "home" ? "chats" : s.tab;
   const c = chatById(s, s.open);
-  if (!s.ready) return <div className="app" />;
+  if (!s.ready) return <div className="boot" role="status" aria-label="Opening Quipu"><Logo size={72} /></div>;
   const screen = tab === "chats" ? <ChatList /> : tab === "home" ? <Home inPane={false} /> : tab === "settings" ? <Settings /> : <Profile />;
   return (
     <>

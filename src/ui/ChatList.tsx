@@ -6,7 +6,7 @@ import { appsOn, cx, pfsOf, visibleChats } from "../state/selectors";
 import { useStore } from "../state/store";
 import type { ChatView, Folder } from "../state/store";
 import type { ChatListDef, Platform } from "../core/types";
-import { ME } from "./Avatar";
+import { MyPhoto } from "./Avatar";
 import { BridgeBanner, ModeBanner, ModePill } from "./Banners";
 import { ChatRow } from "./ChatRow";
 import { Icon, Logo, PF, PF_KEYS } from "./Icons";
@@ -111,7 +111,7 @@ export function ChatList() {
     <div className="scroll" id="list">
       <div className="top">
         <header className="lt">
-          <button className="me press" onClick={() => goTab("profile")} aria-label="Your profile"><img src={ME} alt="" /></button>
+          <button className="me press" onClick={() => goTab("profile")} aria-label="Your profile"><MyPhoto /></button>
           <h1>Inbox</h1><ModePill />
           <button className="gc glass press" onClick={() => openSheet("new")} aria-label="New message"><Icon n="plus" /></button>
         </header>

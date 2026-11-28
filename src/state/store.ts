@@ -1,6 +1,6 @@
 /* The app store: one state object, immutable updates, read in components with useSyncExternalStore. */
 import { useSyncExternalStore } from "react";
-import type { Bridge, Chat, ChatListDef, Media, Message, Modes, Platform } from "../core/types";
+import type { Bridge, Chat, ChatListDef, Media, Message, Modes, Platform, Me } from "../core/types";
 
 /** UI-only additions to a message: `fresh` plays the grow animation once. */
 export interface MsgView extends Message { fresh?: boolean }
@@ -43,6 +43,7 @@ export interface AppState {
   pfMenu: boolean;
   chats: ChatView[];
   lists: ChatListDef[];   // the owner's own chat lists, in chip order
+  me: Me;               // the owner's name and photo
   order: string[];      // server order, for "Most recent"
   toast: ToastState | null;
   replyTo: string | null;     // id of the message the composer answers
@@ -54,7 +55,7 @@ let state: AppState = {
   ready: false, tab: "chats", open: null, folder: "all", pfOff: [], list: null, sheet: null,
   modes: { reach: "all", until: "Until I turn it off", offline: false, softLanding: true },
   bridges: [], handled: false, draft: "", peek: null, sort: "importance", summary: false, emOpen: false,
-  newPf: "wa", pfMenu: false, chats: [], lists: [], order: [], toast: null,
+  newPf: "wa", pfMenu: false, chats: [], lists: [], me: { name: "You" }, order: [], toast: null,
   replyTo: null, msgMenu: null, viewer: null,
 };
 

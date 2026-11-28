@@ -4,7 +4,8 @@ import { REACH, isDown, linkedBridges } from "../state/selectors";
 import { notifyState, toggleNotify } from "../state/notify";
 import type { NotifyState } from "../state/notify";
 import { useStore } from "../state/store";
-import { ME } from "./Avatar";
+import { MyPhoto } from "./Avatar";
+import { Logo } from "./Logo";
 import { Icon, PF, Pfb } from "./Icons";
 import type { IconName } from "./Icons";
 
@@ -34,8 +35,8 @@ export function Settings() {
     <div className="scroll">
       <header className="ph"><span className="sp" /><h2>Settings</h2>
         <div className="gp glass"><button aria-label="Search settings"><Icon n="search" /></button><button aria-label="More"><Icon n="more" /></button></div></header>
-      <div className="grp"><button className="mycard" onClick={() => goTab("profile")}><img src={ME} alt="" />
-        <span><b>You</b><span>{s.modes.offline ? "appear offline" : "online"} · {r.name}</span></span></button></div>
+      <div className="grp"><button className="mycard" onClick={() => goTab("profile")}><MyPhoto />
+        <span><b>{s.me.name}</b><span>{s.modes.offline ? "appear offline" : "online"} · {r.name}</span></span></button></div>
       <div className="grp">
         <button className="srow" onClick={() => openSheet("apps")}><span className="sq"><Icon n="link" /></span>
           <span><div className="t">Connected apps</div><div className="d">{apps}</div></span>
@@ -51,6 +52,7 @@ export function Settings() {
         <Row sq="star" t="Priorities" d="Who matters most, 1 to 5" onClick={() => openSheet("prios")} />
       </div>
       <div className="grp"><h4>Help</h4><Row sq="siren" t="Emergency log" d="1 emergency got through today" /></div>
+      <div className="about"><Logo size={40} /><b>Quipu</b><span>All your chats in one place</span></div>
     </div>
   );
 }

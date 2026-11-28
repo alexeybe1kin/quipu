@@ -1,4 +1,4 @@
-import type { BlockScope, Bridge, Chat, ChatListDef, Clip, Contact, MessageInfo, ContactCandidate, LoginStep, Message, Modes, Platform, ServerEvent } from "./types";
+import type { BlockScope, Bridge, Chat, ChatListDef, Clip, Contact, MessageInfo, ContactCandidate, LoginStep, Message, Modes, Platform, ServerEvent, Me } from "./types";
 
 /**
  * Everything the UI asks of the outside world goes through this interface.
@@ -34,6 +34,11 @@ export interface Backend {
   createList(name: string, chats: string[]): Promise<ChatListDef[]>;
   updateList(id: string, patch: { name?: string; chats?: string[] }): Promise<ChatListDef[]>;
   deleteList(id: string): Promise<ChatListDef[]>;
+  /** The owner's name and photo. */
+  me(): Promise<Me>;
+  /** Sets the owner's photo (an image, already small); answers with the new profile. */
+  setMyPhoto(photo: Blob): Promise<Me>;
+  removeMyPhoto(): Promise<Me>;
   block(chatId: string, scope: BlockScope): Promise<void>;
   getModes(): Promise<Modes>;
   setModes(modes: Partial<Modes>): Promise<Modes>;

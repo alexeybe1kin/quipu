@@ -5,6 +5,7 @@ mod api;
 mod archive;
 mod bridges;
 mod lists;
+mod profile;
 mod clips;
 mod config;
 mod matrix;

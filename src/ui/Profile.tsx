@@ -2,7 +2,8 @@
 import { openSheet, toast, toggleSoft } from "../state/actions";
 import { REACH, cx, isDown } from "../state/selectors";
 import { useStore } from "../state/store";
-import { ME } from "./Avatar";
+import { setPhotoFrom, removePhoto } from "../state/profileActions";
+import { MyPhoto } from "./Avatar";
 import { Icon, PF_KEYS, Pfb } from "./Icons";
 import { Toggle } from "./SRow";
 
@@ -13,8 +14,14 @@ export function Profile() {
   return (
     <div className="scroll">
       <header className="ph"><span className="sp" /><span /><button className="gc glass press" aria-label="More"><Icon n="more" /></button></header>
-      <div className="prof"><img className="big" src={ME} alt="" /><h3>You</h3>
+      <div className="prof">
+        <label className="myph-pick press" aria-label="Change your photo">
+          <MyPhoto cls="big" /><span className="myph-cam"><Icon n="camera" c="s18" /></span>
+          <input type="file" accept="image/*" hidden onChange={e => { void setPhotoFrom(e.target.files?.[0]); e.target.value = ""; }} />
+        </label>
+        <h3>{s.me.name}</h3>
         <div className="on-l">{off ? "appear offline · read receipts held" : "online"}</div>
+        {s.me.photo ? <button className="myph-rm" onClick={() => void removePhoto()}>Remove photo</button> : null}
         <div className="apps">{PF_KEYS.map(p => <Pfb key={p} pf={p} size={34} cls={isDown(s, p) ? "off" : ""} />)}</div>
         <div className="tiles">
           <button className={cx("tile", s.modes.reach !== "all" && "on")} onClick={modes}><Icon n={r.icon} /><span>{r.name}</span></button>

@@ -43,6 +43,7 @@ function onEvent(e: ServerEvent): void {
   if (e.type === "typing") updateChat(e.chatId, c => ({ ...c, typing: e.typing }));
   else if (e.type === "read") updateChat(e.chatId, c => ({ ...c, msgs: c.msgs.map(m => (m.id === e.messageId ? { ...m, read: true } : m)) }));
   else if (e.type === "lists") setLists(e.lists);
+  else if (e.type === "me") setState({ me: e.me });
   else if (e.type === "bridge") setState(s => ({ bridges: [...s.bridges.filter(b => b.pf !== e.bridge.pf), e.bridge] }));
   else if (e.type === "chat") setState(s => {
     const old = chatById(s, e.chat.id);
@@ -85,6 +86,7 @@ export async function init(): Promise<void> {
     setState({ ready: true, chats: chats.map(c => fromServer(c)), order: chats.map(c => c.id), modes, bridges });
     b.subscribe(onEvent);
     b.lists().then(setLists, () => toast("Couldn't load your lists"));
+    b.me().then(me => setState({ me }), () => { /* keeps "You" with an initial */ });
     document.addEventListener("visibilitychange", onVisible);
     startNotify();
   } catch {
