@@ -11,7 +11,7 @@ self.addEventListener("push", e => {
     if (d.chatId && wins.some(w => w.visibilityState === "visible")) return; // the open app shows it
     await self.registration.showNotification(d.title || "Quipu", {
       body: d.body || "", tag: d.chatId || "quipu", renotify: !!d.chatId,
-      icon: "/quipu-128.png", badge: "/quipu-128.png", data: { chatId: d.chatId || null },
+      icon: "/quipu-128.png", badge: "/quipu-badge.png", data: { chatId: d.chatId || null },
     });
   })());
 });

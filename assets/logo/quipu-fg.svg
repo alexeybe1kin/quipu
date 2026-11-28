@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<!-- Android adaptive-icon foreground: the bubble scaled into the launcher's safe circle (background is black). -->
+<defs><linearGradient id="w" x1="0" y1="0" x2="512" y2="512" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ffb46b"/><stop offset="1" stop-color="#ff6f61"/></linearGradient></defs>
+<g transform="translate(256 256) scale(.62) translate(-256 -265)">
+<path d="M176 112 H336 A80 80 0 0 1 416 192 V284 A80 80 0 0 1 336 364 H214 L138 418 L150 352 A80 80 0 0 1 96 284 V192 A80 80 0 0 1 176 112 Z" fill="url(#w)"/>
+<g fill="none" stroke="#000" stroke-linecap="round"><path d="M168 184 Q256 162 344 184" stroke-width="22"/><path d="M200 180 V300" stroke-width="15"/><path d="M256 172 V318" stroke-width="15"/><path d="M312 180 V290" stroke-width="15"/></g><g fill="#000"><circle cx="200" cy="262" r="19"/><circle cx="256" cy="232" r="19"/><circle cx="256" cy="282" r="19"/><circle cx="312" cy="222" r="16"/><circle cx="312" cy="258" r="16"/></g>
+</g>
+</svg>

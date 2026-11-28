@@ -98,7 +98,7 @@ class QuipuConnection : Service() {
     PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 
   private fun status(text: String): Notification = NotificationCompat.Builder(this, CH_STATUS)
-    .setSmallIcon(R.mipmap.ic_launcher).setContentTitle("Quipu is connected").setContentText(text)
+    .setSmallIcon(R.drawable.ic_stat_quipu).setContentTitle("Quipu is connected").setContentText(text)
     .setOngoing(true).setSilent(true).setPriority(NotificationCompat.PRIORITY_MIN).setContentIntent(openApp()).build()
 
   private fun setStatus(text: String) {
@@ -140,7 +140,8 @@ class QuipuConnection : Service() {
     if (appVisible) return
     val chat = e.optString("chatId")
     val n = NotificationCompat.Builder(this, CH_MESSAGES)
-      .setSmallIcon(R.mipmap.ic_launcher).setContentTitle(e.optString("title", "Quipu")).setContentText(e.optString("body"))
+      .setSmallIcon(R.drawable.ic_stat_quipu).setColor(0xFFFF8A65.toInt()) // the logo's warm accent
+      .setContentTitle(e.optString("title", "Quipu")).setContentText(e.optString("body"))
       .setStyle(NotificationCompat.BigTextStyle().bigText(e.optString("body")))
       .setCategory(NotificationCompat.CATEGORY_MESSAGE).setPriority(NotificationCompat.PRIORITY_HIGH)
       .setAutoCancel(true).setContentIntent(openApp()).build()
