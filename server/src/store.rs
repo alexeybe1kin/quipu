@@ -109,7 +109,7 @@ impl Store {
             Ok(Message {
                 id: r.get(0)?,
                 at: if sched { when::due_label(ts, now) } else { when::label(ts, now) },
-                t: r.get(3)?, me: r.get(2)?, read: r.get(4)?, sched, pf: pf.clone(),
+                t: crate::model::shown_text(&r.get::<_, String>(3)?), me: r.get(2)?, read: r.get(4)?, sched, pf: pf.clone(),
             })
         })?.collect()
     }

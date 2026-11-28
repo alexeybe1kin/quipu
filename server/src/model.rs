@@ -103,3 +103,30 @@ mod tests {
         assert!(Modes::default().apply(ModesPatch { reach: Some("x".into()), ..Default::default() }).is_err());
     }
 }
+
+/// A bridge that cannot fetch a photo or file posts "Failed to bridge photo, please view it on the
+/// WhatsApp app" (WhatsApp no longer serves old media). Quipu shows that as a plain line instead.
+pub fn shown_text(body: &str) -> String {
+    const MARK: &str = "Failed to bridge "; // may follow a "Forwarded" line
+    let Some(at) = body.find(MARK) else { return body.to_string() };
+    let rest = &body[at + MARK.len()..];
+    let kind = rest.split([',', '.', ':']).next().unwrap_or_default().trim().trim_end_matches(" attachment");
+    let mut k = kind.chars();
+    match k.next() {
+        Some(first) => format!("{}{} (couldn't load)", first.to_uppercase(), k.as_str()),
+        None => body.to_string(),
+    }
+}
+
+#[cfg(test)]
+mod shown_tests {
+    #[test]
+    fn rewrites_failed_media_notices() {
+        assert_eq!(super::shown_text("* Failed to bridge photo, please view it on the WhatsApp app"), "Photo (couldn't load)");
+        assert_eq!(super::shown_text("Failed to bridge video attachment, please view it"), "Video (couldn't load)");
+        assert_eq!(super::shown_text("↷ Forwarded
+
+Failed to bridge sticker, view it"), "Sticker (couldn't load)");
+        assert_eq!(super::shown_text("see you at 8"), "see you at 8");
+    }
+}

@@ -11,6 +11,7 @@ const MAX_BACKOFF_S: u64 = 30;
 
 /// Runs forever. Errors are logged and retried with backoff; an expired token logs in again.
 pub async fn run(app: Arc<App>) {
+    rename_bridged(&app).await;
     let mut since = app.store().get("sync_since").ok().flatten();
     let mut backoff = 1;
     loop {
@@ -29,6 +30,14 @@ pub async fn run(app: Arc<App>) {
             }
             Err(e) => { tracing::warn!("sync failed: {e}"); sleep(&mut backoff).await }
         }
+    }
+}
+
+/// Names follow the rules in refresh_room; this brings rooms stored under older rules up to date.
+async fn rename_bridged(app: &App) {
+    let rooms: Vec<String> = app.store().chats().unwrap_or_default().into_iter().map(|c| c.id).collect();
+    for room in rooms {
+        if let Err(e) = refresh_room(app, &room, &[], &[]).await { tracing::warn!("renaming {room}: {e}") }
     }
 }
 
@@ -73,7 +82,7 @@ async fn handle_room(app: &App, room: &str, data: &Value) -> Result<(), String> 
         let ts = e["origin_server_ts"].as_i64().unwrap_or_else(when::now_ms);
         let me = e["sender"].as_str() == Some(app.mx.user.as_str());
         if app.store().add_message(room, id, ts, me, body, false).map_err(|e| e.to_string())? {
-            let message = Message { id: id.into(), at: when::label(ts, now), t: body.into(), me, read: false, sched: false, pf: pf.clone() };
+            let message = Message { id: id.into(), at: when::label(ts, now), t: crate::model::shown_text(body), me, read: false, sched: false, pf: pf.clone() };
             app.emit(Event::Message { chat_id: room.into(), message });
         }
     }
@@ -124,12 +133,13 @@ fn receipts(app: &App, room: &str, content: &Value) {
 /// Names a room after its m.room.name, or else the other people in it, and finds its platform.
 async fn refresh_room(app: &App, room: &str, timeline: &[Value], state: &[Value]) -> Result<(), String> {
     let all = app.mx.others(room).await.map_err(|e| e.to_string())?;
-    let (bots, people): (Vec<_>, Vec<_>) = all.into_iter().partition(|(id, _)| is_bridge_bot(id));
+    let own = app.bridges.own_puppets().await;
+    let (bots, people): (Vec<_>, Vec<_>) = all.into_iter().filter(|(id, n)| !own.contains(id) && !own.contains(&strip_platform_suffix(n))).partition(|(id, _)| is_bridge_bot(id));
     let explicit = state.iter().chain(timeline).filter(|e| e["type"] == "m.room.name")
         .filter_map(|e| e["content"]["name"].as_str()).last().map(str::to_string);
     let name = explicit
-        .or_else(|| (!people.is_empty()).then(|| people.iter().map(|(_, n)| n.as_str()).collect::<Vec<_>>().join(", ")))
         .map(|n| strip_platform_suffix(&n))
+        .or_else(|| (!people.is_empty()).then(|| people.iter().map(|(_, n)| strip_platform_suffix(n)).collect::<Vec<_>>().join(", ")))
         .unwrap_or_else(|| "Empty chat".into());
     let ids: Vec<String> = people.into_iter().map(|(id, _)| id).collect();
     // A room with only a bridge bot in it is the bridge's own (its command chat or its space), not a person.

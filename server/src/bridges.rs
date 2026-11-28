@@ -41,6 +41,8 @@ pub struct Bridges {
     list: Vec<BridgeConf>,
     http: reqwest::Client,
     owner: String,
+    /// The owner's own puppets: Matrix ids (`@whatsapp_<own number>:…`) and display names, learnt from /whoami.
+    own: std::sync::Mutex<Vec<String>>,
 }
 
 /// Login states in which messages flow (see mautrix-go bridgev2/status).
@@ -49,7 +51,7 @@ fn is_up(state: &str) -> bool { matches!(state, "CONNECTED" | "BACKFILLING") }
 impl Bridges {
     pub fn new(list: Vec<BridgeConf>, owner: &str) -> Self {
         let http = reqwest::Client::builder().timeout(WAIT_LIMIT).build().expect("HTTP client");
-        Self { list, http, owner: owner.to_string() }
+        Self { list, http, owner: owner.to_string(), own: Default::default() }
     }
 
     pub fn find(&self, pf: &str) -> Option<&BridgeConf> { self.list.iter().find(|b| b.pf == pf) }
@@ -72,11 +74,28 @@ impl Bridges {
         let mut out = Vec::new();
         for b in &self.list {
             out.push(match self.call(b, reqwest::Method::GET, "/whoami").await {
-                Ok(v) => status_of(b.pf, &v),
+                Ok(v) => { self.learn_own(b.pf, &v); status_of(b.pf, &v) }
                 Err(e) => { tracing::warn!("{e}"); BridgeStatus { pf: b.pf, up: false, since: None, unlinked: false } }
             });
         }
         out
+    }
+
+    fn learn_own(&self, pf: &str, whoami: &Value) {
+        let Some(prefix) = puppet_prefix(pf) else { return };
+        let domain = self.owner.split_once(':').map(|(_, d)| d).unwrap_or_default();
+        // WhatsApp may give the owner's puppet a "lid" id, so its display name (the login's name) counts too.
+        let logins = whoami["logins"].as_array().cloned().unwrap_or_default();
+        let ids = logins.iter().filter_map(|l| l["id"].as_str()).map(|id| format!("@{prefix}_{id}:{domain}"))
+            .chain(logins.iter().filter_map(|l| l["name"].as_str()).map(str::to_string)).collect::<Vec<_>>();
+        let mut own = self.own.lock().expect("own puppets");
+        for id in ids { if !own.contains(&id) { own.push(id) } }
+    }
+
+    /// The owner's own accounts on the bridges, which sit in every bridged room but are not "the other person".
+    pub async fn own_puppets(&self) -> Vec<String> {
+        if self.own.lock().expect("own puppets").is_empty() && !self.list.is_empty() { self.status().await; }
+        self.own.lock().expect("own puppets").clone()
     }
 
     pub async fn start_qr(&self, b: &BridgeConf) -> Result<LoginStep, String> {
@@ -92,6 +111,10 @@ impl Bridges {
     pub async fn cancel(&self, b: &BridgeConf, id: &str) -> Result<(), String> {
         self.call(b, reqwest::Method::POST, &format!("/login/cancel/{}", encode(id))).await.map(|_| ())
     }
+}
+
+fn puppet_prefix(pf: &str) -> Option<&'static str> {
+    match pf { "wa" => Some("whatsapp"), _ => None }
 }
 
 fn status_of(pf: &'static str, whoami: &Value) -> BridgeStatus {
