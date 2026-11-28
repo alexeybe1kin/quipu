@@ -145,6 +145,9 @@ pub struct Chat {
     pub peer: Option<String>,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub muted: bool,
+    /// Archived (on the phone or in Quipu): shown in the Archived list, not the inbox.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub archived: bool,
     pub msgs: Vec<Message>,
 }
 

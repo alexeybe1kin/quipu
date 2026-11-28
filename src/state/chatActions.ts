@@ -100,6 +100,16 @@ export function mute(id: string, quiet = false): void {
   call(b => b.setMuted(id, muted));
   if (!quiet) toast(muted ? `${c.name} muted` : `${c.name} unmuted`);
 }
+/** Moves a chat to the Archived list or back. On WhatsApp it stays as it is: bridges can't archive there. */
+export function archive(id: string): void {
+  const c = chatById(getState(), id);
+  if (!c) return;
+  const archived = !c.archived;
+  updateChat(id, x => ({ ...x, archived }));
+  setState({ sheet: null });
+  call(b => b.setArchived(id, archived));
+  toast(archived ? `${c.name} archived` : `${c.name} unarchived`);
+}
 export function pin(id: string): void { updateChat(id, x => ({ ...x, pinned: !x.pinned })); setState({ sheet: null }); }
 export function setPrio(id: string, prio: number): void { updateChat(id, x => ({ ...x, prio })); call(b => b.setPriority(id, prio)); }
 export const setLabel = (id: string, label: string) => updateChat(id, x => ({ ...x, label }));

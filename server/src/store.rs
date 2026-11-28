@@ -68,6 +68,7 @@ impl Store {
         let _ = c.execute("ALTER TABLE messages ADD COLUMN history TEXT", []);
         let _ = c.execute("ALTER TABLE members ADD COLUMN photo TEXT", []); // their profile photo (mxc)
         let _ = c.execute("ALTER TABLE rooms ADD COLUMN peer TEXT", []); // the other person in a one-to-one chat
+        let _ = c.execute("ALTER TABLE rooms ADD COLUMN archived INTEGER NOT NULL DEFAULT 0", []); // see archive.rs
         c.execute_batch(&format!("PRAGMA user_version={VERSION}"))?;
         Ok(Self(c))
     }
@@ -128,16 +129,16 @@ impl Store {
     }
 
     pub fn chat(&self, room: &str, signer: &Signer) -> R<Option<Chat>> {
-        type Row = (String, String, i64, bool, i64, i64, Option<String>, bool, Option<String>);
+        type Row = (String, String, i64, bool, i64, i64, Option<String>, bool, Option<String>, bool);
         let row: Option<Row> = self.0.query_row(
-            "SELECT name,pf,prio,muted,unread,last_ts,photo,grp,peer FROM rooms WHERE id=?1 AND hidden=0", [room],
-            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?, r.get(7)?, r.get(8)?)),
+            "SELECT name,pf,prio,muted,unread,last_ts,photo,grp,peer,archived FROM rooms WHERE id=?1 AND hidden=0", [room],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?, r.get(7)?, r.get(8)?, r.get(9)?)),
         ).optional()?;
-        let Some((name, pf, prio, muted, unread, last, photo, group, peer)) = row else { return Ok(None) };
+        let Some((name, pf, prio, muted, unread, last, photo, group, peer, archived)) = row else { return Ok(None) };
         let msgs = self.messages(room, &pf, group, signer)?;
         let time = if last > 0 { when::label(last, chrono::Local::now()) } else { String::new() };
         let photo = photo.and_then(|p| signer.path(&p, Some((96, 96))));
-        Ok(Some(Chat { id: room.to_string(), name, pf, photo, group, peer, prio, time, unread, muted, msgs }))
+        Ok(Some(Chat { id: room.to_string(), name, pf, photo, group, peer, prio, time, unread, muted, archived, msgs }))
     }
 
     pub fn chats(&self, signer: &Signer) -> R<Vec<Chat>> {

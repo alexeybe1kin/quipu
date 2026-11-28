@@ -2,6 +2,7 @@
 //! mautrix bridges), keeps its own store and turns Matrix into the small API in docs/server-api.md.
 
 mod api;
+mod archive;
 mod bridges;
 mod clips;
 mod config;
@@ -104,6 +105,7 @@ async fn main() {
     tokio::spawn(sync::run(app.clone()));
     tokio::spawn(scheduler(app.clone()));
     tokio::spawn(push::run(app.clone()));
+    tokio::spawn(archive::load_all(app.clone()));
 
     let listener = match tokio::net::TcpListener::bind(cfg.listen).await { Ok(l) => l, Err(e) => { eprintln!("listen {}: {e}", cfg.listen); std::process::exit(1) } };
     tracing::info!("social-core listening on {}", cfg.listen);

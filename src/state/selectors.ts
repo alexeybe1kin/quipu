@@ -26,9 +26,11 @@ export const downSince = (s: AppState, pf: Platform): string => s.bridges.find(b
 export const isWide = (): boolean => window.innerWidth >= 700;
 
 export function visibleChats(s: AppState): ChatView[] {
-  let list = s.chats;
+  /* Archived chats live only in the Archived list, as in WhatsApp. */
+  let list = s.folder === "archived" ? s.chats.filter(c => c.archived) : s.chats.filter(c => !c.archived);
   if (s.folder === "unread") list = list.filter(c => c.unread);
-  else if (s.folder !== "all") { const f = s.folder; list = list.filter(c => pfsOf(c).includes(f)); }
+  else if (s.folder === "groups") list = list.filter(c => c.group);
+  else if (s.folder !== "all" && s.folder !== "archived") { const f = s.folder; list = list.filter(c => pfsOf(c).includes(f)); }
   const by = {
     importance: (a: ChatView, b: ChatView) => (b.prio || 0) - (a.prio || 0),
     recent: (a: ChatView, b: ChatView) => s.order.indexOf(a.id) - s.order.indexOf(b.id),

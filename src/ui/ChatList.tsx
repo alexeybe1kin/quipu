@@ -21,7 +21,9 @@ function Segments() {
     window.addEventListener("resize", fade);
     return () => window.removeEventListener("resize", fade);
   }, []);
-  const unreadIn = (f: "unread" | Platform) => s.chats.filter(c => c.unread && !c.muted && (f === "unread" || pfsOf(c).includes(f))).length;
+  const inbox = s.chats.filter(c => !c.archived);
+  const unreadIn = (f: "unread" | "groups" | Platform) =>
+    inbox.filter(c => c.unread && !c.muted && (f === "unread" || (f === "groups" ? c.group : pfsOf(c).includes(f)))).length;
   const seg = (id: Folder, label: string, n = 0) => (
     <button key={id} className={cx(s.folder === id && "on")} onClick={() => setFolder(id)}>{label}{n ? <small>{n}</small> : null}</button>
   );
@@ -34,7 +36,7 @@ function Segments() {
   };
   return (
     <nav ref={nav} className={cx("seg", more && "more")} aria-label="Filter" onScroll={fade}>
-      {seg("all", "All")}{seg("unread", "Unread", unreadIn("unread"))}{PF_KEYS.map(lseg)}
+      {seg("all", "All")}{seg("unread", "Unread", unreadIn("unread"))}{seg("groups", "Groups", unreadIn("groups"))}{PF_KEYS.map(lseg)}
     </nav>
   );
 }
@@ -42,9 +44,42 @@ function Segments() {
 /** Flags that mean someone is waiting on the owner or going quiet (set by social-core's AI step). */
 const WAITING = new Set(["urg", "wait", "seen", "new", "quiet"]);
 
+/** The row above the chats that opens the Archived list (only when something is archived). */
+function ArchivedRow() {
+  const s = useStore();
+  const archived = s.chats.filter(c => c.archived);
+  if (!archived.length) return null;
+  const unread = archived.filter(c => c.unread && !c.muted).length;
+  return (
+    <button className="archrow press" onClick={() => setFolder("archived")} aria-label={`Archived, ${archived.length} ${archived.length === 1 ? "chat" : "chats"}${unread ? `, ${unread} unread` : ""}`}>
+      <span className="ar-i"><Icon n="archive" c="s20" /></span><b>Archived</b>
+      {unread ? <span className="ar-n">{unread}</span> : <span className="ar-n dim">{archived.length}</span>}
+    </button>
+  );
+}
+
+/** The Archived list: archived chats only, with a way back. */
+function ArchivedList() {
+  const s = useStore();
+  return (
+    <div className="scroll" id="list">
+      <div className="top">
+        <header className="lt">
+          <button className="gc glass press" onClick={() => setFolder("all")} aria-label="Back to Inbox"><Icon n="back" /></button>
+          <h1>Archived</h1>
+        </header>
+        <p className="archnote">These chats stay archived when new messages arrive. Archiving here does not archive them on the phone.</p>
+      </div>
+      {visibleChats(s).map(c => <ChatRow key={c.id} c={c} />)}
+      {visibleChats(s).length ? null : <p className="hint">No archived chats</p>}
+    </div>
+  );
+}
+
 export function ChatList() {
   const s = useStore();
-  const waiting = s.chats.filter(c => c.flag && WAITING.has(c.flag));
+  const waiting = s.chats.filter(c => c.flag && WAITING.has(c.flag) && !c.archived);
+  if (s.folder === "archived") return <ArchivedList />;
   return (
     <div className="scroll" id="list">
       <div className="top">
@@ -61,6 +96,7 @@ export function ChatList() {
       <ModeBanner /><BridgeBanner />
       {waiting.length ? <button className="waitline" onClick={() => openSheet("attn")}><Icon n="clock" c="s18" />
         <span><b>{waiting.length} waiting on you</b> · {waiting.map(c => c.name).join(", ")}</span><Icon n="chev" c="s18 rot" /></button> : null}
+      {s.folder === "all" ? <ArchivedRow /> : null}
       {visibleChats(s).map(c => <ChatRow key={c.id} c={c} />)}
       <p className="hint">Swipe a chat to mark read or mute. Hold it for more</p>
     </div>

@@ -174,6 +174,7 @@ export function mockBackend(): Backend {
     schedule: async (chatId, text, at) => addMessage(chatId, { at, t: text, me: true, sched: true }),
     markRead: async chatId => { patch(chatId, { unread: 0 }); },
     setMuted: async (chatId, muted) => { patch(chatId, { muted }); },
+    setArchived: async (chatId, archived) => { patch(chatId, { archived }); },
     setPriority: async (chatId, prio) => { patch(chatId, { prio }); },
     block: async (chatId, _scope: BlockScope) => { chats = chats.filter(c => c.id !== chatId); },
     getModes: async () => ({ ...modes }),

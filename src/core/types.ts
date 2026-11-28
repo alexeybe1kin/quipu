@@ -98,6 +98,7 @@ export interface Chat {
   seen?: string;       // "3 h"
   pinned?: boolean;
   muted?: boolean;
+  archived?: boolean;  // archived on the phone or here: in the Archived list, not the inbox
   typing?: boolean;
   streak?: number;
   dndPass?: boolean;   // may reach you in Do not disturb

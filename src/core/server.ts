@@ -52,6 +52,7 @@ export function serverBackend(base: string, token?: string): Backend {
     schedule: (chatId, text, at) => call<Message>("POST", `/chats/${id(chatId)}/scheduled`, { text, at }),
     markRead: (chatId, sendReceipt) => call<void>("POST", `/chats/${id(chatId)}/read`, { receipt: sendReceipt }),
     setMuted: (chatId, muted) => call<void>("PATCH", `/chats/${id(chatId)}`, { muted }),
+    setArchived: (chatId, archived) => call<void>("PATCH", `/chats/${id(chatId)}`, { archived }),
     setPriority: (chatId, prio) => call<void>("PATCH", `/chats/${id(chatId)}`, { prio }),
     block: (chatId, scope: BlockScope) => call<void>("POST", `/chats/${id(chatId)}/block`, scope),
     getModes: () => call<Modes>("GET", "/modes"),

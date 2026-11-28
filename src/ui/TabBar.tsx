@@ -12,7 +12,7 @@ export function TabBar({ tab, wide }: { tab: Tab; wide: boolean }) {
   const s = useStore();
   const bar = useRef<HTMLElement>(null);
   const ind = useRef<HTMLSpanElement>(null);
-  const unread = s.chats.filter(c => c.unread && !c.muted).length;
+  const unread = s.chats.filter(c => c.unread && !c.muted && !c.archived).length;
 
   /* Slide to the active tab; `instant` jumps without the spring (first place, resize). */
   const place = (instant: boolean) => {

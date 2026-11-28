@@ -4,7 +4,7 @@ import { ContactSheet } from "./ContactSheet";
 import { useRef } from "react";
 import type { PointerEvent as RPointerEvent } from "react";
 import { closeSheet, endModes, openChat, openSheet, peek, peekNext, sendSeen, setOffline, setReach, setUntil, toast, toggleSoft } from "../state/actions";
-import { hidePerson, markRead, mute, pin, setLabel, setPrio, toggleAi, toggleDndPass, toggleReceipts, toggleSug } from "../state/chatActions";
+import { archive, hidePerson, markRead, mute, pin, setLabel, setPrio, toggleAi, toggleDndPass, toggleReceipts, toggleSug } from "../state/chatActions";
 import { DURS, REACH, REACH_KEYS, chatById, cx, held, pfsOf } from "../state/selectors";
 import { useStore } from "../state/store";
 import type { ChatView, SheetState } from "../state/store";
@@ -74,6 +74,7 @@ function RowSheet({ c }: { c: ChatView }) {
       <SRow icon="checks" t={c.unread ? "Mark as read" : "Mark as unread"} d={c.unread && held(c, s) ? "Only here. They won't see it" : ""} onClick={() => markRead(c.id)} />
       <SRow icon="pin" t={c.pinned ? "Unpin" : "Pin to top"} onClick={() => pin(c.id)} />
       <SRow icon="mute" t={c.muted ? "Unmute" : "Mute"} onClick={() => mute(c.id)} />
+      <SRow icon="archive" t={c.archived ? "Unarchive chat" : "Archive chat"} d={c.archived ? "" : "Out of the inbox. Stays archived when new messages come"} onClick={() => archive(c.id)} />
       <SRow icon="star" t="Priority" d={`${c.prio || 0} of 5`} onClick={() => openSheet("person", c.id)} />
       <SRow icon="user" t="Open person page" onClick={() => openSheet("person", c.id)} />
     </>
@@ -91,6 +92,7 @@ function ChatMenuSheet({ c }: { c: ChatView }) {
       <SRow icon="eyeoff" t={peeking ? "Send seen now" : "Peek next time"} d="Read without read receipts" onClick={peeking ? sendSeen : peekNext} />
       {c.suggest ? <SRow icon="wand" t="AI suggestions" d="A suggested reply in grey inside the message field" onClick={() => toggleSug(c.id)} right={<Toggle on={!c.sugOff} />} /> : null}
       <SRow icon="mute" t={c.muted ? "Unmute" : "Mute"} onClick={() => mute(c.id)} />
+      <SRow icon="archive" t={c.archived ? "Unarchive chat" : "Archive chat"} onClick={() => archive(c.id)} />
       <SRow icon="ban" t="Block" onClick={() => openSheet("block", c.id)} cls="danger" />
     </>
   );

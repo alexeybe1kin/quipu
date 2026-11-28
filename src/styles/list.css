@@ -112,3 +112,12 @@
 .waitline b{color:#e5e5ea;font-weight:500}
 svg.rot{transform:rotate(-90deg)}
 .hint{color:var(--text-2);font-size:13px;text-align:center;margin:12px 0 0}
+
+/* Archived: the row that opens the list, and the note on top of it */
+.archrow{display:flex;align-items:center;gap:14px;width:100%;min-height:52px;padding:0 14px 0 12px;margin:0 0 4px;border-radius:16px;color:#e5e5ea;font-size:16px;text-align:left}
+.archrow:hover{background:var(--surf)}
+.archrow .ar-i{width:52px;display:flex;justify-content:center;color:var(--text-2)}
+.archrow b{flex:1;font-weight:500}
+.archrow .ar-n{min-width:24px;height:24px;padding:0 7px;border-radius:12px;background:var(--btn);color:var(--on-btn);font-size:13.5px;font-weight:500;line-height:24px;text-align:center}
+.archrow .ar-n.dim{background:none;color:var(--text-2)}
+.archnote{margin:0 4px 6px;color:var(--text-2);font-size:13.5px;line-height:1.4}

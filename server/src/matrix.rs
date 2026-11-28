@@ -163,6 +163,17 @@ impl Matrix {
         Ok(out)
     }
 
+    /// The room's tags as `{ "tags": { name: {} } }` (archived, favourite, ...).
+    pub async fn tags(&self, room: &str) -> R<Value> {
+        self.req(reqwest::Method::GET, &format!("/user/{}/rooms/{}/tags", encode(&self.user), encode(room)), None).await
+    }
+
+    /// Adds or removes one room tag.
+    pub async fn set_tag(&self, room: &str, tag: &str, on: bool) -> R<()> {
+        let path = format!("/user/{}/rooms/{}/tags/{}", encode(&self.user), encode(room), encode(tag));
+        if on { self.req(reqwest::Method::PUT, &path, Some(json!({}))).await } else { self.req(reqwest::Method::DELETE, &path, None).await }.map(|_| ())
+    }
+
     /// Adds users to our `m.ignored_user_list`: Matrix then hides everything they send, and they are never told.
     pub async fn ignore(&self, users: &[String]) -> R<()> {
         let path = format!("/user/{}/account_data/m.ignored_user_list", encode(&self.user));

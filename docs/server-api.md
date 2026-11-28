@@ -125,3 +125,13 @@ The Android app has no Web Push either: when notifications are on, a foreground 
 open and shows the server's `notify` events (`{type:"notify", chatId, id, title, body}`, sent with
 every push, already checked against mutes and Modes) while the app is off screen. It reconnects
 with backoff, restarts after a reboot, and asks once to be exempt from battery saving.
+
+## Archived chats
+
+`Chat.archived` (omitted when false). `PATCH /v1/chats/{id} { archived }` archives or unarchives in
+Quipu. The source of truth is the Matrix room tag `m.lowpriority`: the WhatsApp bridge sets it for
+chats archived on the phone (`archive_tag: m.lowpriority`, `tag_only_on_create: false` in its
+config), social-core reads every chat's tags at start and follows `m.tag` changes in the sync.
+Archiving in Quipu does not archive on the phone (bridges cannot send tags back), and a later
+change on the phone wins. Archived chats stay archived when new messages arrive and still notify
+unless muted.

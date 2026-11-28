@@ -14,7 +14,8 @@ export interface ChatView extends Omit<Chat, "msgs"> {
 }
 
 export type Tab = "chats" | "home" | "settings" | "profile";
-export type Folder = "all" | "unread" | Platform;
+/** Inbox filters (chips), plus the Archived list. */
+export type Folder = "all" | "unread" | "groups" | "archived" | Platform;
 export type SortKey = "importance" | "recent" | "unread";
 export type SheetKind = "modes" | "person" | "contact" | "row" | "chatmenu" | "sched" | "block" | "sort" | "attn" | "apps" | "prios" | "new" | "info";
 export interface SheetState { k: SheetKind; id?: string; msg?: string }

@@ -188,7 +188,7 @@ async fn read(State(app): State<Arc<App>>, Path(id): Path<String>, Json(b): Json
 }
 
 #[derive(Deserialize)]
-struct ChatPatch { muted: Option<bool>, prio: Option<i64> }
+struct ChatPatch { muted: Option<bool>, prio: Option<i64>, archived: Option<bool> }
 
 async fn patch_chat(State(app): State<Arc<App>>, Path(id): Path<String>, Json(b): Json<ChatPatch>) -> Res<StatusCode> {
     known(&app, &id)?;
@@ -197,6 +197,7 @@ async fn patch_chat(State(app): State<Arc<App>>, Path(id): Path<String>, Json(b)
         app.store().set_flag(&id, Setting::Prio, p).map_err(internal)?;
     }
     if let Some(m) = b.muted { app.store().set_flag(&id, Setting::Muted, m as i64).map_err(internal)?; }
+    if let Some(a) = b.archived { crate::archive::set(&app, &id, a).await.map_err(upstream)?; }
     Ok(StatusCode::NO_CONTENT)
 }
 

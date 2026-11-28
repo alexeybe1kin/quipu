@@ -27,6 +27,7 @@ export interface Backend {
   schedule(chatId: string, text: string, at: string): Promise<Message>;
   markRead(chatId: string, sendReceipt: boolean): Promise<void>;
   setMuted(chatId: string, muted: boolean): Promise<void>;
+  setArchived(chatId: string, archived: boolean): Promise<void>;
   setPriority(chatId: string, prio: number): Promise<void>;
   block(chatId: string, scope: BlockScope): Promise<void>;
   getModes(): Promise<Modes>;

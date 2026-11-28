@@ -137,6 +137,7 @@ async fn handle_room(app: &App, room: &str, data: &Value, live: bool) -> Result<
         let typing = e["content"]["user_ids"].as_array().into_iter().flatten().any(|u| u.as_str() != Some(app.mx.user.as_str()));
         app.emit(Event::Typing { chat_id: room.into(), typing });
     }
+    for e in events(data, "account_data").iter().filter(|e| e["type"] == "m.tag") { crate::archive::on_tags(app, room, &e["content"]) }
     for e in &timeline { ingest(app, room, e, live) }
     // A busy room: Matrix sent only the newest events of this batch, so read its recent history to fill the gap.
     if data["timeline"]["limited"] == true {
