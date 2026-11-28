@@ -1,7 +1,7 @@
 /* Voice note and audio player: play/pause, a waveform measured from the audio that fills as it plays,
    elapsed / total, and a speed switch (1x, 1.5x, 2x, 0.5x) that is remembered. One plays at a time. */
 import { useEffect, useRef, useState } from "react";
-import type { PointerEvent } from "react";
+import type { KeyboardEvent, PointerEvent } from "react";
 import type { Media } from "../core/types";
 import { measureWave } from "./audioWave";
 import { clock } from "./format";
@@ -79,14 +79,33 @@ export function VoicePlayer({ m, me }: { m: Media; me?: boolean }) {
     if (audio.current) audio.current.playbackRate = rate;
   }
 
-  /** Tap on the waveform to jump there. */
-  function seek(e: PointerEvent<HTMLDivElement>) {
-    e.stopPropagation();
+  /** Jumps to `ms` (kept inside the note). Playing notes keep playing from there; paused ones start there. */
+  function jump(ms: number) {
     const a = audio.current;
     if (!a || !len) return;
+    const t = Math.min(len, Math.max(0, ms));
+    a.currentTime = t / 1000;
+    setPos(t);
+  }
+
+  /** Tap the waveform to jump there, or drag along it to scrub. */
+  const at = (e: PointerEvent<HTMLDivElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
-    a.currentTime = (Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * len) / 1000;
-    setPos(a.currentTime * 1000);
+    return ((e.clientX - r.left) / r.width) * len;
+  };
+  function down(e: PointerEvent<HTMLDivElement>) {
+    e.stopPropagation();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    jump(at(e));
+  }
+  function move(e: PointerEvent<HTMLDivElement>) {
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) jump(at(e));
+  }
+  function key(e: KeyboardEvent<HTMLDivElement>) {
+    const to = { ArrowLeft: pos - 5000, ArrowRight: pos + 5000, Home: 0, End: len }[e.key];
+    if (to === undefined) return;
+    e.preventDefault();
+    jump(to);
   }
 
   const label = m.kind === "voice" ? "voice message" : m.name || "audio";
@@ -97,8 +116,11 @@ export function VoicePlayer({ m, me }: { m: Media; me?: boolean }) {
       </button>
       <div className="vp-body">
         {m.kind === "audio" && m.name ? <div className="vp-name" dir="auto">{m.name}</div> : null}
-        <div ref={box} className="vp-wave" aria-hidden="true" onPointerDown={seek}>
+        <div ref={box} className="vp-wave" role="slider" tabIndex={0} aria-label={`Position in ${label}`}
+          aria-valuemin={0} aria-valuemax={Math.round(len / 1000)} aria-valuenow={Math.round(pos / 1000)} aria-valuetext={clock(pos)}
+          onPointerDown={down} onPointerMove={move} onKeyDown={key} onClick={e => e.stopPropagation()}>
           {levels.map((v, i) => <i key={i} className={i / BARS < done ? "on" : ""} style={{ height: `${Math.round(v * 100)}%` }} />)}
+          {len ? <span className="vp-dot" style={{ left: `${done * 100}%` }} /> : null}
         </div>
         <div className="vp-time">{failed ? "Can't play this" : on || pos ? `${clock(pos)} / ${clock(len)}` : clock(len)}</div>
       </div>
