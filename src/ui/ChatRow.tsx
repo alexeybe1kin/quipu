@@ -7,6 +7,7 @@ import { cx, last } from "../state/selectors";
 import { useStore } from "../state/store";
 import type { ChatView } from "../state/store";
 import { Avatar } from "./Avatar";
+import { Tick } from "./Bubble";
 import { Icon, PF } from "./Icons";
 import { previewLine } from "./format";
 
@@ -92,7 +93,7 @@ export function ChatRow({ c }: { c: ChatView }) {
   }
 
   const m = last(c);
-  const tick = m.me ? <span className="tk"><Icon n={m.read ? "checks" : "check"} c="s16" /></span> : null;
+  const tick = m.me ? <Tick m={m} /> : null;
   const right = c.unread
     ? <span className={cx("badge", c.muted && "muted")}>{c.unread}</span>
     : c.pinned ? <span className="pin"><Icon n="pin" c="s16" /></span> : null;

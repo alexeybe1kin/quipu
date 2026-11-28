@@ -46,7 +46,7 @@ export function Bubble({ c, m, showName, tail }: BubbleProps) {
   const visual = !!md && (md.kind === "image" || md.kind === "video");
   const overlay = !!md && OVERLAY_KINDS.has(md.kind) && !m.t && !m.preview;
 
-  const tick = m.sched ? <Icon n="clock" c="s16" /> : m.me ? <span className="tk"><Icon n={m.read ? "checks" : "check"} c="s16" /></span> : null;
+  const tick = m.sched ? <Icon n="clock" c="s16" /> : m.me ? <Tick m={m} /> : null;
   const meta = (cls?: string) => (
     <span className={cx("meta", cls)} dir="ltr">
       {c.pfs && m.pf ? <Logo pf={m.pf} cls="pfm" /> : null}
@@ -95,4 +95,12 @@ export function Bubble({ c, m, showName, tail }: BubbleProps) {
       {m.deleted ? null : <Reactions chatId={c.id} m={m} />}
     </div>
   );
+}
+
+/** WhatsApp's ticks: one grey = sent, two grey = delivered, two blue = read; a red mark when it failed. */
+export function Tick({ m }: { m: MsgView }) {
+  if (m.tick === "failed" && !m.read) return <span className="tk fail" title="Not sent"><Icon n="alert" c="s16" /></span>;
+  const two = m.read || m.tick === "delivered";
+  const label = m.read ? "Read" : two ? "Delivered" : "Sent";
+  return <span className={m.read ? "tk read" : "tk"} title={label} aria-label={label}><Icon n={two ? "checks" : "check"} c="s16" /></span>;
 }

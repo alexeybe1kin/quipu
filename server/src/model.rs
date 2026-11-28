@@ -15,6 +15,9 @@ pub struct Message {
     pub who: Option<String>,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub read: bool,
+    /// Our message on the platform: "sent", "delivered" or "failed" (none: not reported yet).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tick: Option<&'static str>,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub sched: bool,
     #[serde(skip_serializing_if = "Option::is_none")]

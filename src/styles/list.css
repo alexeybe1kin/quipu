@@ -91,6 +91,8 @@
 .mutedic{color:var(--text-2);display:flex}
 .time{margin-left:auto;font-size:13.5px;color:var(--text-2);display:flex;align-items:center;gap:3px;flex:none;padding-left:6px}
 .time .tk{color:#fff;display:flex}
+.time .tk.read{color:#53bdeb}
+.time .tk.fail{color:var(--red-t)}
 .sub{flex:1;min-width:0;color:var(--text-2);font-size:15.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sub .who{color:#e5e5ea}
 .sub .need,.sub .seen,.sub .typing{color:#fff;font-weight:500}

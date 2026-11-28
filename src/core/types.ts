@@ -44,6 +44,7 @@ export interface Message {
   me?: boolean;        // sent by the owner
   who?: string;        // sender's name, in group chats
   read?: boolean;      // for my messages: the other side read it
+  tick?: "sent" | "delivered" | "failed"; // for my messages: how far it got on the platform
   sched?: boolean;     // scheduled, not sent yet
   pf?: Platform;       // which app it came through, when a person is on several
   media?: Media;

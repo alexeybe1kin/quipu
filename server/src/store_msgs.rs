@@ -11,7 +11,7 @@ use std::collections::HashMap;
 
 /// How many recent messages a chat carries.
 const RECENT: i64 = 60;
-const COLS: &str = "id,ts,me,sender,body,content,reply_to,read,sched,edited,deleted";
+const COLS: &str = "id,ts,me,sender,body,content,reply_to,read,sched,edited,deleted,status";
 
 /// A new Matrix event for the store.
 pub struct NewEvent<'a> { pub room: &'a str, pub id: &'a str, pub ts: i64, pub sender: &'a str, pub me: bool, pub content: &'a Value }
@@ -20,7 +20,7 @@ fn row(r: &rusqlite::Row) -> R<Row> {
     Ok(Row {
         id: r.get(0)?, ts: r.get(1)?, me: r.get(2)?, sender: r.get(3)?, body: r.get(4)?,
         content: r.get::<_, Option<String>>(5)?.and_then(|c| serde_json::from_str(&c).ok()),
-        reply_to: r.get(6)?, read: r.get(7)?, sched: r.get(8)?, edited: r.get(9)?, deleted: r.get(10)?,
+        reply_to: r.get(6)?, read: r.get(7)?, sched: r.get(8)?, edited: r.get(9)?, deleted: r.get(10)?, status: r.get(11)?,
     })
 }
 
@@ -109,6 +109,14 @@ impl Store {
     }
 
     /// The other side read up to `event_id`: marks my earlier messages read and returns their ids.
+    /// The bridge reported how far one of our messages got (sent to the platform, delivered, failed).
+    /// Only moves forward, except to failed. Returns the room when it changed.
+    pub fn set_status(&self, id: &str, status: i64) -> R<Option<String>> {
+        let n = self.0.execute("UPDATE messages SET status=?2 WHERE id=?1 AND me=1 AND (status<?2 OR ?2<0) AND status>=0", params![id, status])?;
+        if n == 0 { return Ok(None) }
+        self.0.query_row("SELECT room FROM messages WHERE id=?1", [id], |r| r.get(0)).optional()
+    }
+
     pub fn read_up_to(&self, room: &str, event_id: &str) -> R<Vec<String>> {
         let ts: Option<i64> = self.0.query_row("SELECT ts FROM messages WHERE id=?1", [event_id], |r| r.get(0)).optional()?;
         let Some(ts) = ts else { return Ok(vec![]) };
@@ -190,6 +198,8 @@ mod tests {
         s.add_event(&ev("$2", 2000, true, &reply), true).unwrap();
         s.add_event(&ev("$3", 3000, false, &json!({ "msgtype": "m.text", "body": "ok" })), true).unwrap();
         assert_eq!(s.read_up_to("!a", "$3").unwrap(), vec!["$2".to_string()]);
+        assert_eq!(s.set_status("$2", 2).unwrap().as_deref(), Some("!a"));
+        assert_eq!(s.set_status("$2", 1).unwrap(), None); // never moves back
         s.add_reaction("$r", "!a", "$2", "👍", "@maya:h", false).unwrap();
         s.edit("$3", &json!({ "msgtype": "m.text", "body": "okay" })).unwrap();
         let c = s.chat("!a", &sig).unwrap().unwrap();

@@ -45,7 +45,30 @@ function onEvent(e: ServerEvent): void {
     const old = chatById(s, e.chat.id);
     return { chats: old ? s.chats.map(c => (c.id === e.chat.id ? fromServer(e.chat, old) : c)) : [...s.chats, fromServer(e.chat)] };
   });
-  else if (e.type === "message") updateChat(e.chatId, c => upsertMessage(c, e.message, getState().open === c.id));
+  else if (e.type === "message") {
+    const before = chatById(getState(), e.chatId);
+    const isNew = !!before && !before.msgs.some(m => m.id === e.message.id);
+    updateChat(e.chatId, c => upsertMessage(c, e.message, getState().open === c.id));
+    if (isNew && !e.message.me && !e.message.sched) readIfWatching(e.chatId);
+  }
+}
+
+/** A message that lands in the chat you are looking at is read, as in WhatsApp; not while peeking or away. */
+const readLater = new Set<string>(); // open chats that got messages while the app was in the background
+function readIfWatching(id: string): void {
+  const s = getState();
+  if (s.open !== id || s.peek === id) return;
+  if (document.visibilityState !== "visible") { readLater.add(id); return; }
+  readLater.delete(id);
+  updateChat(id, x => ({ ...x, unread: 0 }));
+  call(b => b.markRead(id, true));
+}
+
+/** Coming back to the app with a chat open reads what arrived meanwhile. */
+function onVisible(): void {
+  const s = getState(), c = chatById(s, s.open);
+  if (document.visibilityState !== "visible" || !c || s.peek === c.id) return;
+  if (c.unread || readLater.has(c.id)) readIfWatching(c.id);
 }
 
 export async function init(): Promise<void> {
@@ -56,6 +79,7 @@ export async function init(): Promise<void> {
     const [chats, modes, bridges] = await Promise.all([b.listChats(), b.getModes(), b.bridges()]);
     setState({ ready: true, chats: chats.map(c => fromServer(c)), order: chats.map(c => c.id), modes, bridges });
     b.subscribe(onEvent);
+    document.addEventListener("visibilitychange", onVisible);
   } catch {
     setState({ ready: true });
     toast("Couldn't reach your server");

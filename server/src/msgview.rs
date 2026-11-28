@@ -12,6 +12,8 @@ pub struct Row {
     pub id: String, pub ts: i64, pub me: bool, pub sender: String, pub body: String,
     pub content: Option<Value>, pub reply_to: Option<String>,
     pub read: bool, pub sched: bool, pub edited: bool, pub deleted: bool,
+    /// Our message on the platform: 0 unknown, 1 sent, 2 delivered, -1 failed (store_msgs::set_status).
+    pub status: i64,
 }
 
 /// What building a message needs besides its row.
@@ -35,7 +37,9 @@ pub fn build(r: &Row, cx: &Ctx) -> Message {
     let who = (cx.group && !r.me).then(|| name_of(&r.sender, cx.names));
     let mut m = Message {
         id: r.id.clone(), at, ts: (!r.sched).then_some(r.ts), me: r.me, who, read: r.read, sched: r.sched,
-        pf: cx.pf.clone(), edited: r.edited, deleted: r.deleted, ..Default::default()
+        pf: cx.pf.clone(), edited: r.edited, deleted: r.deleted,
+        tick: (r.me && !r.sched).then(|| match r.status { -1 => "failed", 2 => "delivered", 1 => "sent", _ => "" }).filter(|t| !t.is_empty()),
+        ..Default::default()
     };
     if r.deleted { return m }
     let Some(c) = &r.content else { m.t = r.body.clone(); return m };
@@ -136,7 +140,7 @@ mod tests {
 
     fn row(content: Value) -> Row {
         Row { id: "$1".into(), ts: 1000, me: false, sender: "@a:h".into(), body: content["body"].as_str().unwrap_or("").into(),
-              content: Some(content), reply_to: None, read: false, sched: false, edited: false, deleted: false }
+              content: Some(content), reply_to: None, read: false, sched: false, edited: false, deleted: false, status: 0 }
     }
 
     #[test]

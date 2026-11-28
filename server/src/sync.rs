@@ -172,6 +172,18 @@ fn ingest(app: &App, room: &str, e: &Value, live: bool) {
                 let (Some(target), Some(key)) = (rel["event_id"].as_str(), rel["key"].as_str()) else { return };
                 store.add_reaction(id, room, target, key, sender, me).ok().filter(|new| *new).map(|_| target.to_string())
             }
+            // The bridge's report on one of our messages (matrix.message_status_events in its config).
+            "com.beeper.message_send_status" => {
+                let target = content["m.relates_to"]["event_id"].as_str().unwrap_or_default();
+                let delivered = content["delivered_to_users"].as_array().is_some_and(|u| !u.is_empty());
+                let status = match content["status"].as_str() {
+                    Some("SUCCESS") if delivered => 2,
+                    Some("SUCCESS") => 1,
+                    Some("FAIL") => -1,
+                    _ => return,
+                };
+                store.set_status(target, status).ok().flatten().map(|_| target.to_string())
+            }
             "m.room.redaction" => {
                 let redacts = e["redacts"].as_str().or_else(|| content["redacts"].as_str()).unwrap_or_default();
                 store.redact(redacts).ok().flatten().map(|(_, m)| m)
