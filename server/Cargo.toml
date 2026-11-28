@@ -21,6 +21,8 @@ urlencoding = "2"
 hmac = "0.12"
 sha2 = "0.10"
 qrcode = { version = "0.14", default-features = false, features = ["svg"] }
+web-push-native = "0.5"
+base64ct = { version = "1", features = ["alloc"] }
 
 [profile.release]
 lto = true

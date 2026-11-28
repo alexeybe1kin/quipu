@@ -1,5 +1,5 @@
 /* App-level actions: loading, live events, toast with Undo, navigation, sheets and modes. */
-import { notifyMessage } from "./notify";
+import { notifyMessage, startNotify } from "./notify";
 import { getBackend } from "../core/backend";
 import type { Backend } from "../core/backend";
 import type { Chat, Modes, Reach, ServerEvent } from "../core/types";
@@ -83,6 +83,7 @@ export async function init(): Promise<void> {
     setState({ ready: true, chats: chats.map(c => fromServer(c)), order: chats.map(c => c.id), modes, bridges });
     b.subscribe(onEvent);
     document.addEventListener("visibilitychange", onVisible);
+    startNotify();
   } catch {
     setState({ ready: true });
     toast("Couldn't reach your server");

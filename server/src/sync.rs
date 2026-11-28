@@ -221,7 +221,11 @@ fn ingest(app: &App, room: &str, e: &Value, live: bool) {
     if !live { return }
     let Some(target) = touched else { return };
     let found = app.store().message(&target, &app.signer).ok().flatten();
-    if let Some((r, message)) = found { app.emit(Event::Message { chat_id: r, message }) }
+    let Some((r, message)) = found else { return };
+    // A message that just arrived (not an edit, reaction or report on an older one) also goes to closed apps.
+    let fresh = e["origin_server_ts"].as_i64().is_some_and(|ts| when::now_ms() - ts < crate::push::FRESH_MS);
+    if target == id && !me && fresh { crate::push::notify(app, &r, &message) }
+    app.emit(Event::Message { chat_id: r, message })
 }
 
 /// The mautrix bridge bots (`@whatsappbot:…`, `@metabot:…`, …).

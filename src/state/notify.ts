@@ -2,8 +2,10 @@
    the web app through the browser's Notification API. They follow Modes (Everyone / Do not disturb: urgent
    and emergencies / Never disturb: emergencies), skip muted chats and the chat you are looking at, and are
    off until the owner turns them on (the system asks for permission then). They work while Quipu is open
-   or in the background; with the app closed there is no push yet. */
+   or in the background. With the web app closed, social-core pushes through the browser's push service
+   (public/sw.js shows it); the desktop app keeps running in the tray instead. */
 import type { Message } from "../core/types";
+import { getBackend } from "../core/backend";
 import { KIND_LABEL } from "../ui/format";
 import { openChat, toast } from "./actions";
 import { getState, setState } from "./store";
@@ -12,6 +14,56 @@ import type { AppState, ChatView } from "./store";
 const KEY = "quipu.notify";
 const inTauri = () => "__TAURI_INTERNALS__" in window;
 const plugin = () => import("@tauri-apps/plugin-notification");
+
+/** Web Push needs a service worker in a secure context (https or localhost); Tauri's webviews have none. */
+const pushable = () => !inTauri() && isSecureContext && "serviceWorker" in navigator && "PushManager" in window;
+
+function b64url(s: string): Uint8Array<ArrayBuffer> {
+  const raw = atob(s.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - (s.length % 4)) % 4));
+  return Uint8Array.from(raw, ch => ch.charCodeAt(0));
+}
+
+/** Subscribes this browser to pushes from the server. False when it can't (the page keeps notifying). */
+async function pushOn(): Promise<boolean> {
+  if (!pushable()) return false;
+  try {
+    const reg = await navigator.serviceWorker.register("/sw.js");
+    await navigator.serviceWorker.ready;
+    const b = await getBackend();
+    const key = b64url(await b.pushKey());
+    let sub = await reg.pushManager.getSubscription();
+    const same = sub?.options.applicationServerKey && new Uint8Array(sub.options.applicationServerKey).join() === key.join();
+    if (sub && !same) { await sub.unsubscribe(); sub = null; } // the server's key changed
+    sub ??= await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+    await b.pushSubscribe(sub.toJSON());
+    return true;
+  } catch { return false; }
+}
+
+async function pushOff(): Promise<void> {
+  if (!pushable()) return;
+  try {
+    const sub = await (await navigator.serviceWorker.getRegistration("/"))?.pushManager.getSubscription();
+    if (!sub) return;
+    await (await getBackend()).pushUnsubscribe(sub.endpoint).catch(() => {});
+    await sub.unsubscribe();
+  } catch { /* nothing to undo */ }
+}
+
+/** Whether pushes reach this browser now (then a hidden page leaves notifying to the service worker). */
+let pushing = false;
+
+/** At start: renew the push subscription, open a chat a tapped notification asked for. */
+export function startNotify(): void {
+  const m = /^#chat=(.+)$/.exec(location.hash);
+  if (m) { openChat(decodeURIComponent(m[1])); history.replaceState(null, "", location.pathname + location.search); }
+  if (!pushable()) return;
+  navigator.serviceWorker.addEventListener("message", e => {
+    const d = e.data as { type?: string; chatId?: string } | null;
+    if (d?.type === "open" && d.chatId) openChat(d.chatId);
+  });
+  if (notifyState() === "on") void pushOn().then(ok => { pushing = ok; });
+}
 
 export type NotifyState = "on" | "off" | "blocked" | "unsupported";
 
@@ -30,13 +82,14 @@ function save(on: boolean): void {
 
 /** Turns notifications on (asking the system first) or off. */
 export async function toggleNotify(): Promise<void> {
-  if (notifyState() === "on") { save(false); toast("Notifications off"); return; }
+  if (notifyState() === "on") { save(false); pushing = false; void pushOff(); toast("Notifications off"); return; }
   const granted = inTauri()
     ? await plugin().then(async p => (await p.isPermissionGranted()) || (await p.requestPermission()) === "granted").catch(() => false)
     : "Notification" in window && (await Notification.requestPermission()) === "granted";
   if (!granted) { toast("Notifications are blocked. Allow them in your system or browser settings"); setState({}); return; }
   save(true);
-  toast("Notifications on. They follow your Modes");
+  pushing = await pushOn();
+  toast(pushing ? "Notifications on, also with Quipu closed. They follow your Modes" : "Notifications on. They follow your Modes");
 }
 
 /** Whether this message should make a notification: it follows Modes, mutes and what is on screen. */
@@ -58,6 +111,7 @@ function preview(m: Message): string {
 /** Shows one notification for a new message, if the owner wants it. */
 export function notifyMessage(c: ChatView, m: Message): void {
   if (notifyState() !== "on" || !shouldNotify(c, m, getState())) return;
+  if (pushing && document.visibilityState !== "visible") return; // the service worker shows the push
   const title = c.group && m.who ? `${m.who} · ${c.name}` : c.name;
   const body = preview(m);
   if (inTauri()) {

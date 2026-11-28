@@ -61,6 +61,9 @@ export function serverBackend(base: string, token?: string): Backend {
     connectWait: (pf, loginId, step) => call<LoginStep>("POST", `/bridges/${pf}/login/${id(loginId)}/wait`, step ? { step } : {}),
     messageInfo: (chatId, messageId) => call<MessageInfo>("GET", `/chats/${id(chatId)}/messages/${id(messageId)}/info`)
       .then(i => ({ ...i, people: i.people?.map(p => ({ ...p, photo: abs(p.photo) })) })),
+    pushKey: () => call<{ key: string }>("GET", "/push/key").then(r => r.key),
+    pushSubscribe: subscription => call<void>("POST", "/push/subscribe", { subscription }),
+    pushUnsubscribe: endpoint => call<void>("POST", "/push/unsubscribe", { endpoint }),
     clip: url => call<Clip>("POST", "/clips", { url }).then(c => ({ ...c, video: abs(c.video) ?? "" })),
     connectSubmit: (pf, loginId, step, kind, values) =>
       call<LoginStep>("POST", `/bridges/${pf}/login/${id(loginId)}/submit`, { step, kind, values }),

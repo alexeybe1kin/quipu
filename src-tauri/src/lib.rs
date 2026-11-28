@@ -27,6 +27,45 @@ fn cache_search(cache: State<Cache>, query: String, limit: Option<u32>) -> Resul
     cache.search(&query, limit.unwrap_or(30).min(200)).map_err(err)
 }
 
+/// Brings the main window back from the tray.
+#[cfg(desktop)]
+fn show_main(app: &tauri::AppHandle) {
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.unminimize();
+        let _ = w.show();
+        let _ = w.set_focus();
+    }
+}
+
+/// On the desktop, closing the window hides Quipu in the tray, so messages keep arriving and notifying;
+/// "Quit Quipu" in the tray menu really quits.
+#[cfg(desktop)]
+fn tray(app: &tauri::App) -> tauri::Result<()> {
+    use tauri::menu::{Menu, MenuItem};
+    use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+    let open = MenuItem::with_id(app, "open", "Open Quipu", true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", "Quit Quipu", true, None::<&str>)?;
+    let mut tray = TrayIconBuilder::with_id("main")
+        .tooltip("Quipu")
+        .menu(&Menu::with_items(app, &[&open, &quit])?)
+        .show_menu_on_left_click(false)
+        .on_menu_event(|app, e| match e.id.as_ref() {
+            "open" => show_main(app),
+            "quit" => app.exit(0),
+            _ => {}
+        })
+        .on_tray_icon_event(|t, e| {
+            if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = e {
+                show_main(t.app_handle());
+            }
+        });
+    if let Some(icon) = app.default_window_icon() {
+        tray = tray.icon(icon.clone());
+    }
+    tray.build(app)?;
+    Ok(())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -35,7 +74,16 @@ pub fn run() {
         .setup(|app| {
             let dir = app.path().app_data_dir()?;
             app.manage(Cache::open(&dir)?);
+            #[cfg(desktop)]
+            tray(app)?;
             Ok(())
+        })
+        .on_window_event(|_w, _e| {
+            #[cfg(desktop)]
+            if let tauri::WindowEvent::CloseRequested { api, .. } = _e {
+                api.prevent_close();
+                let _ = _w.hide();
+            }
         })
         .invoke_handler(tauri::generate_handler![cache_save, cache_load, cache_search])
         .run(tauri::generate_context!())

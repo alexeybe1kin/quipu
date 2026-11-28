@@ -40,6 +40,10 @@ export interface Backend {
   messageInfo(chatId: string, messageId: string): Promise<MessageInfo>;
   /** Fetches (once) the video behind a TikTok or Instagram link, with its caption, counts and top comments. */
   clip(url: string): Promise<Clip>;
+  /** Push for closed apps: the server's public key, then this browser's subscription in or out. */
+  pushKey(): Promise<string>;
+  pushSubscribe(subscription: PushSubscriptionJSON): Promise<void>;
+  pushUnsubscribe(endpoint: string): Promise<void>;
   connectSubmit(pf: Platform, loginId: string, step: string, kind: "input" | "cookies", values: Record<string, string>): Promise<LoginStep>;
   connectCancel(pf: Platform, loginId: string): Promise<void>;
   /** Live updates. Returns an unsubscribe function. */

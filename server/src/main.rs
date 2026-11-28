@@ -11,6 +11,7 @@ mod model;
 mod msgview;
 mod people;
 mod poll;
+mod push;
 mod receipts;
 mod store;
 mod store_msgs;
@@ -34,6 +35,7 @@ pub struct App {
     pub signer: media::Signer,
     pub clips: clips::Clips,
     pub refresh: sync::Refresher,
+    pub push: push::Pusher,
     tokens: Vec<String>,
     password: String,
 }
@@ -92,6 +94,7 @@ async fn main() {
         signer: media::Signer::new(&cfg.tokens),
         clips: clips::Clips::new(cfg.clips_dir.clone().into(), cfg.ytdlp.clone(), cfg.ytdlp_cookies.clone()),
         refresh: Default::default(),
+        push: Default::default(),
         tokens: cfg.tokens.clone(),
         password: cfg.matrix_password.clone(),
     });
@@ -100,6 +103,7 @@ async fn main() {
 
     tokio::spawn(sync::run(app.clone()));
     tokio::spawn(scheduler(app.clone()));
+    tokio::spawn(push::run(app.clone()));
 
     let listener = match tokio::net::TcpListener::bind(cfg.listen).await { Ok(l) => l, Err(e) => { eprintln!("listen {}: {e}", cfg.listen); std::process::exit(1) } };
     tracing::info!("social-core listening on {}", cfg.listen);

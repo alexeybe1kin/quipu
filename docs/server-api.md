@@ -104,3 +104,19 @@ cleaned of tracking (`https://www.instagram.com/reel/ABC`). Nothing is fetched u
 person: delivered and read). Their message: `got` (reached your server), `seen` (you read it, on any device),
 `told` (they got your read receipt). Times are kept from 2026-11-28 on; a receipt only dates messages up to 3 days
 older than itself.
+
+## Push (notifications with the app closed)
+
+Web Push: RFC 8030, payload encrypted per RFC 8291 (the push service sees only ciphertext), signed
+with the server's VAPID key (RFC 8292), made on first use and kept in the store.
+
+- `GET /v1/push/key` -> `{ key }` (base64url public key for `pushManager.subscribe`)
+- `POST /v1/push/subscribe { subscription }` the browser's `PushSubscription.toJSON()`; https endpoints only; the newest 20 are kept
+- `POST /v1/push/unsubscribe { endpoint }`
+- `POST /v1/push/test` -> `{ devices }` one test notification to every subscription
+
+A new message from someone else (not an edit, reaction or catch-up older than 10 minutes) pushes
+`{ chatId, id, title, body }` unless the chat is muted or Modes is not "Everyone". `public/sw.js`
+shows it only when no Quipu window is visible (a visible one notifies by itself) and opens the chat
+on tap. Endpoints answering 404/410 are dropped. `QUIPU_PUSH_CONTACT` (mailto: or https:) is the
+VAPID contact. The desktop app has no Web Push: it hides in the tray when closed and keeps notifying.
