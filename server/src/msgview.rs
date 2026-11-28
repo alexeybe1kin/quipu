@@ -50,7 +50,8 @@ pub fn build(r: &Row, cx: &Ctx) -> Message {
     m.media = media(c, cx.signer);
     m.t = if m.media.is_some() { caption(c) } else { shown_text(&strip_reply_fallback(&r.body)) };
     m.preview = preview(c, cx.signer);
-    m.poll = crate::poll::view(c, cx.votes.get(&r.id).map(Vec::as_slice).unwrap_or_default());
+    m.poll = crate::poll::view(c, cx.votes.get(&r.id).map(Vec::as_slice).unwrap_or_default())
+        .or_else(|| crate::poll::from_fallback(&r.body));
     if m.poll.is_some() { m.t = String::new() }
     m.reply = r.reply_to.as_ref().and_then(|id| cx.replies.get(id)).map(|t| reply_ref(t, cx.names));
     m.reacts = cx.reacts.get(&r.id).map(|v| v.iter().map(|(k, n, me)| Reaction { k: k.clone(), n: *n, me: *me }).collect()).unwrap_or_default();

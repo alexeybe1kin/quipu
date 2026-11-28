@@ -78,7 +78,9 @@ async fn catch_up(app: &App) {
     for room in rooms {
         if let Err(e) = refresh_room(app, &room).await { tracing::warn!("refreshing {room}: {e}") }
     }
-    backfill_new(app).await;
+    // Recent history of every room is read again in the background: it fills anything missed while away.
+    if let Err(e) = app.store().rescan(None) { tracing::warn!("rescan: {e}") }
+    app.refresh.wake.notify_one();
 }
 
 async fn backfill_new(app: &App) {
@@ -136,6 +138,11 @@ async fn handle_room(app: &App, room: &str, data: &Value, live: bool) -> Result<
         app.emit(Event::Typing { chat_id: room.into(), typing });
     }
     for e in &timeline { ingest(app, room, e, live) }
+    // A busy room: Matrix sent only the newest events of this batch, so read its recent history to fill the gap.
+    if data["timeline"]["limited"] == true {
+        if let Err(e) = app.store().rescan(Some(room)) { tracing::warn!("rescan {room}: {e}") }
+        app.refresh.wake.notify_one();
+    }
     // Receipts last: they may point at messages stored just above.
     for e in ephemeral.iter().filter(|e| e["type"] == "m.receipt") { receipts(app, room, &e["content"]) }
     Ok(())

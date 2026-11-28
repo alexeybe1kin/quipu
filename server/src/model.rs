@@ -94,6 +94,9 @@ pub struct Poll {
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub multi: bool,
     pub voters: i64,
+    /// A poll that arrived as text before real polls were on: shown, but votes are not known here.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub old: bool,
 }
 
 #[derive(Serialize, Clone, Debug, PartialEq)]

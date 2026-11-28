@@ -2,6 +2,7 @@
 import type { LinkPreview, Message, Reaction } from "../core/types";
 import { jumpTo, react, vote } from "../state/msgActions";
 import type { ChatView } from "../state/store";
+import { Icon } from "./Icons";
 import { KIND_LABEL, domainOf, nameColor, safeUrl } from "./format";
 
 const URL_RE = /(https?:\/\/[^\s<]+[^\s<.,:;"')\]!?])/gi;
@@ -63,25 +64,27 @@ export function Reactions({ chatId, m }: { chatId: string; m: Message }) {
   );
 }
 
-/** A poll: tap an option to vote (WhatsApp-style bars show how the votes split). */
+/** A poll, laid out like WhatsApp's: circle on the left, option text, count on the right, a bar for the split.
+ *  The layout stays left-to-right in any language; only the texts follow their own direction. */
 export function PollCard({ chatId, m }: { chatId: string; m: Message }) {
   const p = m.poll;
   if (!p) return null;
   const top = Math.max(1, ...p.opts.map(o => o.n));
   return (
-    <div className="poll" dir="auto">
-      <div className="poll-q">{p.q}</div>
-      <div className="poll-h">{p.multi ? "Select one or more" : "Select one"}</div>
+    <div className="poll" dir="ltr">
+      <div className="poll-q" dir="auto">{p.q}</div>
+      <div className="poll-h"><Icon n="checks" c="s16" />{p.old ? "Poll" : p.multi ? "Select one or more" : "Select one"}</div>
       {p.opts.map(o => (
-        <button key={o.id} type="button" className={o.me ? "poll-o on" : "poll-o"} aria-pressed={!!o.me} disabled={m.deleted}
+        <button key={o.id} type="button" className={o.me ? "poll-o on" : "poll-o"} aria-pressed={!!o.me} disabled={m.deleted || p.old}
+          aria-label={p.old ? o.t : `${o.t}, ${o.n === 1 ? "1 vote" : `${o.n} votes`}`}
           onClick={e => { e.stopPropagation(); vote(chatId, m, o.id); }}>
-          <span className={p.multi ? "poll-box sq" : "poll-box"} aria-hidden="true" />
-          <span className="poll-t">{o.t}</span>
-          <span className="poll-n">{o.n}</span>
-          <span className="poll-bar" aria-hidden="true"><i style={{ width: `${(o.n / top) * 100}%` }} /></span>
+          <span className="poll-box" aria-hidden="true">{o.me ? <Icon n="check" c="s16" /> : null}</span>
+          <span className="poll-t" dir="auto">{o.t}</span>
+          {p.old ? null : <span className="poll-n">{o.n}</span>}
+          {p.old ? null : <span className="poll-bar" aria-hidden="true"><i style={{ width: `${(o.n / top) * 100}%` }} /></span>}
         </button>
       ))}
-      <div className="poll-f">{p.voters === 1 ? "1 vote" : `${p.voters} votes`}</div>
+      <div className="poll-f">{p.old ? "Sent before polls worked here. Vote on your phone" : p.voters === 1 ? "1 person voted" : p.voters ? `${p.voters} people voted` : "No votes yet"}</div>
     </div>
   );
 }

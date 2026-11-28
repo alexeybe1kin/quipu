@@ -93,6 +93,13 @@ impl Store {
     pub fn not_backfilled(&self) -> R<Vec<String>> {
         self.0.prepare("SELECT id FROM rooms WHERE hidden=0 AND backfilled=0")?.query_map([], |r| r.get(0))?.collect()
     }
+    /// Loads a room's recent history again (Matrix skipped part of it, or at start to fill any gap).
+    pub fn rescan(&self, room: Option<&str>) -> R<()> {
+        match room {
+            Some(r) => self.0.execute("UPDATE rooms SET backfilled=0 WHERE id=?1", [r]),
+            None => self.0.execute("UPDATE rooms SET backfilled=0", []),
+        }.map(|_| ())
+    }
     pub fn set_backfilled(&self, room: &str) -> R<()> {
         self.0.execute("UPDATE rooms SET backfilled=1 WHERE id=?1", [room]).map(|_| ())
     }

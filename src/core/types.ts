@@ -36,7 +36,7 @@ export interface LinkPreview { url: string; title?: string; desc?: string; img?:
 /** One emoji under a message: how many people, and whether the owner is one of them. */
 export interface Reaction { k: string; n: number; me?: boolean }
 export interface PollOpt { id: string; t: string; n: number; me?: boolean }
-export interface Poll { q: string; opts: PollOpt[]; multi?: boolean; voters: number }
+export interface Poll { q: string; opts: PollOpt[]; multi?: boolean; voters: number; old?: boolean } // old: arrived as text, no votes here
 
 export interface Message {
   id: string;
