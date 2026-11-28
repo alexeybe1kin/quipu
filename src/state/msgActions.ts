@@ -64,6 +64,8 @@ export function react(chatId: string, msgId: string, key: string): void {
 /* ---------- Menu and viewer ---------- */
 export const openMsgMenu = (chatId: string, msgId: string, x: number, y: number) => setState({ msgMenu: { chatId, msgId, x, y } });
 export const closeMsgMenu = () => setState({ msgMenu: null });
+/** Opens Message info for one message (from its menu). */
+export const openInfo = (chatId: string, msgId: string) => setState({ msgMenu: null, sheet: { k: "info", id: chatId, msg: msgId } });
 export const openViewer = (m: Media) => setState({ viewer: m, msgMenu: null });
 export const closeViewer = () => setState({ viewer: null });
 

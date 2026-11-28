@@ -31,6 +31,7 @@ fn cache_search(cache: State<Cache>, query: String, limit: Option<u32>) -> Resul
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_notification::init())
         .setup(|app| {
             let dir = app.path().app_data_dir()?;
             app.manage(Cache::open(&dir)?);

@@ -1,4 +1,4 @@
-import type { BlockScope, Bridge, Chat, Clip, Contact, ContactCandidate, LoginStep, Message, Modes, Platform, ServerEvent } from "./types";
+import type { BlockScope, Bridge, Chat, Clip, Contact, MessageInfo, ContactCandidate, LoginStep, Message, Modes, Platform, ServerEvent } from "./types";
 
 /**
  * Everything the UI asks of the outside world goes through this interface.
@@ -36,6 +36,8 @@ export interface Backend {
   connectStart(pf: Platform, flow?: string): Promise<LoginStep>;
   connectWait(pf: Platform, loginId: string, step?: string): Promise<LoginStep>;
   /** Sends what the owner typed into a login form; the answer is the next step. */
+  /** When a message was sent, delivered and read. */
+  messageInfo(chatId: string, messageId: string): Promise<MessageInfo>;
   /** Fetches (once) the video behind a TikTok or Instagram link, with its caption, counts and top comments. */
   clip(url: string): Promise<Clip>;
   connectSubmit(pf: Platform, loginId: string, step: string, kind: "input" | "cookies", values: Record<string, string>): Promise<LoginStep>;

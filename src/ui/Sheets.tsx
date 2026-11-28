@@ -12,6 +12,7 @@ import { Avatar } from "./Avatar";
 import { Icon, PF, Pfb } from "./Icons";
 import { Radio, SRow, Toggle } from "./SRow";
 import { AppsSheet, AttnSheet, BlockSheet, NewSheet, PriosSheet, SchedSheet, SortSheet } from "./SheetsMore";
+import { InfoSheet } from "./InfoSheet";
 
 const CLOSE_DRAG = 110;
 
@@ -114,6 +115,7 @@ function Body({ sh }: { sh: SheetState }) {
     case "chatmenu": return <ChatMenuSheet c={c} />;
     case "sched": return <SchedSheet c={c} />;
     case "block": return <BlockSheet c={c} />;
+    case "info": return sh.msg ? <InfoSheet c={c} msgId={sh.msg} /> : null;
   }
   return null;
 }

@@ -80,3 +80,15 @@ ol.lnote{padding-left:22px}
 .lsend{height:48px;border-radius:24px;background:#fff;color:#000;font-weight:600;font-size:16px}
 .lsend:disabled{opacity:.4}
 .lerr{margin:0;color:#ff8a80;font-size:14.5px}
+/* Message info */
+.minfo{padding:2px 20px 16px;display:flex;flex-direction:column}
+.irow{display:flex;justify-content:space-between;gap:16px;padding:11px 0;border-bottom:1px solid rgba(255,255,255,.07);font-size:15px}
+.irow>span:first-child{color:var(--text-2)}
+.irow>span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.irow .dim,.iperson .dim{color:var(--text-2)}
+.iperson{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid rgba(255,255,255,.07)}
+.ip-av{width:32px;height:32px;flex:none;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:#3a3a3c;font-size:14px}
+.ip-av img{width:100%;height:100%;object-fit:cover}
+.ip-n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ip-v{display:flex;flex-direction:column;align-items:flex-end;font-size:13.5px;font-variant-numeric:tabular-nums}
+.inote{margin:12px 0 0;color:var(--text-2);font-size:13.5px}

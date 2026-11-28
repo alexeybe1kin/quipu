@@ -16,8 +16,8 @@ export interface ChatView extends Omit<Chat, "msgs"> {
 export type Tab = "chats" | "home" | "settings" | "profile";
 export type Folder = "all" | "unread" | Platform;
 export type SortKey = "importance" | "recent" | "unread";
-export type SheetKind = "modes" | "person" | "contact" | "row" | "chatmenu" | "sched" | "block" | "sort" | "attn" | "apps" | "prios" | "new";
-export interface SheetState { k: SheetKind; id?: string }
+export type SheetKind = "modes" | "person" | "contact" | "row" | "chatmenu" | "sched" | "block" | "sort" | "attn" | "apps" | "prios" | "new" | "info";
+export interface SheetState { k: SheetKind; id?: string; msg?: string }
 export interface ToastState { id: number; text: string; undo: boolean }
 /** The message menu (Reply, reactions, Copy), opened by right-click, long-press or the bubble's action button. */
 export interface MsgMenuState { chatId: string; msgId: string; x: number; y: number }

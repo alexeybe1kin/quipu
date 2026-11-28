@@ -33,6 +33,17 @@ export interface ReplyRef { id: string; who?: string; t: string; kind?: MediaKin
 /** Link preview the sender's app attached. */
 export interface LinkPreview { url: string; title?: string; desc?: string; img?: string }
 
+/** Message info: when it was sent, delivered and read (times in ms). */
+export interface MessageInfo {
+  me: boolean; at: number;
+  status?: "sent" | "delivered" | "read" | "failed"; // your message; none when sent from another device
+  sent?: number;   // your message reached the platform
+  got?: number;    // their message reached your server
+  seen?: number;   // you read their message
+  told?: boolean;  // they got your read receipt
+  people?: { name: string; photo?: string; delivered?: number; read?: number }[];
+}
+
 /** A TikTok or Instagram video the home server fetched: where to play it, its caption, counts and top comments. */
 export interface Clip {
   url: string; video: string; text?: string; author?: string;

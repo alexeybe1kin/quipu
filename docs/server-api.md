@@ -95,3 +95,12 @@ cleaned of tracking (`https://www.instagram.com/reel/ABC`). Nothing is fetched u
   3 minute limit. Prefers H.264 video (HEVC does not play in every browser). TikTok needs yt-dlp's
   curl_cffi add-on (`pip install "yt-dlp[default,curl-cffi]"`) and gives no comment text, only the count.
 - `GET /v1/clips/{key}/video?s=…` (signed like media, supports Range) plays it.
+
+## Message info
+
+`GET /v1/chats/{id}/messages/{mid}/info` (device token): when a message was sent, delivered and read, times in ms.
+`{me, at, status?, sent?, got?, seen?, told?, people?: [{name, photo?, delivered?, read?}]}`. Your message: `status`
+(sent, delivered, read, failed; none when sent from another device), `sent` (reached the platform), `people` (per
+person: delivered and read). Their message: `got` (reached your server), `seen` (you read it, on any device),
+`told` (they got your read receipt). Times are kept from 2026-11-28 on; a receipt only dates messages up to 3 days
+older than itself.

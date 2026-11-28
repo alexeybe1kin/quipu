@@ -11,6 +11,7 @@ mod model;
 mod msgview;
 mod people;
 mod poll;
+mod receipts;
 mod store;
 mod store_msgs;
 mod sync;

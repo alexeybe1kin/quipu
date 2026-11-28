@@ -1,4 +1,5 @@
 /* App-level actions: loading, live events, toast with Undo, navigation, sheets and modes. */
+import { notifyMessage } from "./notify";
 import { getBackend } from "../core/backend";
 import type { Backend } from "../core/backend";
 import type { Chat, Modes, Reach, ServerEvent } from "../core/types";
@@ -50,6 +51,8 @@ function onEvent(e: ServerEvent): void {
     const isNew = !!before && !before.msgs.some(m => m.id === e.message.id);
     updateChat(e.chatId, c => upsertMessage(c, e.message, getState().open === c.id));
     if (isNew && !e.message.me && !e.message.sched) readIfWatching(e.chatId);
+    const now = isNew ? chatById(getState(), e.chatId) : undefined;
+    if (now) notifyMessage(now, e.message);
   }
 }
 

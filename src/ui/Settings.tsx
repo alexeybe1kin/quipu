@@ -1,6 +1,8 @@
 /* Settings tab: your card, connected apps, notifications, modes, emergency rules, AI, privacy, folders, priorities. */
 import { goTab, openSheet, toast } from "../state/actions";
 import { REACH, isDown, linkedBridges } from "../state/selectors";
+import { notifyState, toggleNotify } from "../state/notify";
+import type { NotifyState } from "../state/notify";
 import { useStore } from "../state/store";
 import { ME } from "./Avatar";
 import { Icon, PF, Pfb } from "./Icons";
@@ -13,6 +15,13 @@ function Row({ sq, t, d, onClick }: { sq: IconName; t: string; d: string; onClic
     </button>
   );
 }
+
+const NOTIFY_LABEL: Record<NotifyState, string> = {
+  on: "On. They follow your Modes. Tap to turn off",
+  off: "Off. Tap to turn on",
+  blocked: "Blocked. Allow them in your browser or system settings",
+  unsupported: "This browser can't show notifications",
+};
 
 export function Settings() {
   const s = useStore();
@@ -31,7 +40,7 @@ export function Settings() {
         <button className="srow" onClick={() => openSheet("apps")}><span className="sq"><Icon n="link" /></span>
           <span><div className="t">Connected apps</div><div className="d">{apps}</div></span>
           <span className="lgs">{linked.map(b => <Pfb key={b.pf} pf={b.pf} size={22} cls={isDown(s, b.pf) ? "off" : ""} />)}</span></button>
-        <Row sq="bell" t="Notifications" d="Digest at 21:00, sounds" />
+        <Row sq="bell" t="Notifications" d={NOTIFY_LABEL[notifyState()]} onClick={() => void toggleNotify()} />
         <Row sq={r.icon} t="Modes" d={`${r.name}${s.modes.offline ? ", appear offline" : ""}`} onClick={() => openSheet("modes")} />
         <Row sq="siren" t="Emergency rules" d="Who can break through and how" />
       </div>

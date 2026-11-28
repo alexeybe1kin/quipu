@@ -202,6 +202,12 @@ fn ingest(app: &App, room: &str, e: &Value, live: bool) {
                     Some("FAIL") => -1,
                     _ => return,
                 };
+                // When it happened, for the message Info sheet.
+                let at = e["origin_server_ts"].as_i64().unwrap_or_else(when::now_ms);
+                if status > 0 { let _ = store.note(target, "", "sent", at); }
+                for user in content["delivered_to_users"].as_array().into_iter().flatten().filter_map(Value::as_str) {
+                    let _ = store.note(target, user, "delivered", at);
+                }
                 store.set_status(target, status).ok().flatten().map(|_| target.to_string())
             }
             "m.room.redaction" => {
@@ -237,6 +243,14 @@ pub fn strip_platform_suffix(name: &str) -> String {
 fn receipts(app: &App, room: &str, content: &Value) {
     let own = app.bridges.own_known();
     for (event, kinds) in content.as_object().into_iter().flatten() {
+        // Who read when, for the message Info sheet (the owner's own receipts date the others' messages).
+        for key in ["m.read", "m.read.private"] {
+            for (user, r) in kinds[key].as_object().into_iter().flatten() {
+                let at = r["ts"].as_i64().unwrap_or_else(when::now_ms);
+                let mine = !is_me(app, &own, user);
+                if let Err(e) = app.store().note_read_up_to(room, event, user, at, mine) { tracing::warn!("receipt time: {e}") }
+            }
+        }
         let by_other = kinds["m.read"].as_object().into_iter().flatten().any(|(u, _)| !is_me(app, &own, u));
         if !by_other { continue }
         let ids = app.store().read_up_to(room, event);

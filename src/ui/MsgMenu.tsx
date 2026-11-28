@@ -1,7 +1,7 @@
 /* Message menu at the pointer: quick reactions, Reply, Copy. Esc or a tap outside closes it. */
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { QUICK_REACTS, closeMsgMenu, copyText, react, startReply } from "../state/msgActions";
+import { QUICK_REACTS, closeMsgMenu, copyText, openInfo, react, startReply } from "../state/msgActions";
 import { chatById } from "../state/selectors";
 import { useStore } from "../state/store";
 import { Icon } from "./Icons";
@@ -42,6 +42,7 @@ export function MsgMenu() {
         </div>
         <button role="menuitem" className="mm-it" onClick={() => startReply(m.id)}><Icon n="reply" c="s20" />Reply</button>
         {m.t ? <button role="menuitem" className="mm-it" onClick={() => copyText(m.t)}><Icon n="copy" c="s20" />Copy text</button> : null}
+        {m.sched ? null : <button role="menuitem" className="mm-it" onClick={() => openInfo(mm.chatId, m.id)}><Icon n="info" c="s20" />Info</button>}
       </div>
     </>,
     document.getElementById("layer") ?? document.body,

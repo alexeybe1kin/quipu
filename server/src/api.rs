@@ -49,6 +49,7 @@ pub fn router(app: Arc<App>, origins: &[String]) -> Router {
         .route("/v1/people/{user}/dm", get(dm))
         .merge(crate::people::routes())
         .merge(crate::clips::owner_routes())
+        .merge(crate::receipts::routes())
         .route("/v1/bridges/{pf}/login", post(login_start))
         .route("/v1/bridges/{pf}/login/{id}/wait", post(login_wait))
         .route("/v1/bridges/{pf}/login/{id}/cancel", post(login_cancel))
@@ -177,6 +178,7 @@ struct ReadBody { receipt: bool }
 async fn read(State(app): State<Arc<App>>, Path(id): Path<String>, Json(b): Json<ReadBody>) -> Res<StatusCode> {
     known(&app, &id)?;
     let newest = app.store().mark_room_read(&id).map_err(internal)?;
+    app.store().note_seen_room(&id, when::now_ms(), b.receipt).map_err(internal)?;
     if let Some(event) = newest {
         app.mx.receipt(&id, &event, !b.receipt).await.map_err(upstream)?;
         if b.receipt { app.bridges.forward_receipt(&id, &event).await }

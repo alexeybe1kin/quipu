@@ -36,6 +36,7 @@ impl Store {
             params![e.id, e.room, e.ts, e.sender, e.me, body, e.content.to_string(), reply],
         )?;
         if n > 0 { self.bump(e.room, e.ts, e.me, live && e.content["msgtype"] != "m.notice")? }
+        if n > 0 && live && !e.me { self.note(e.id, "", "got", crate::when::now_ms())? } // reached your server
         Ok(n > 0)
     }
 
