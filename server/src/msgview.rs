@@ -53,7 +53,7 @@ pub fn build(r: &Row, cx: &Ctx) -> Message {
     let Some(c) = &r.content else { m.t = r.body.clone(); return m };
     m.notice = c["msgtype"] == "m.notice";
     m.media = media(c, cx.signer);
-    m.t = if m.media.is_some() { caption(c) } else { shown_text(&strip_reply_fallback(&r.body)) };
+    m.t = if m.media.is_some() { shown_text(&caption(c)) } else { shown_text(&strip_reply_fallback(&r.body)) };
     m.preview = preview(c, cx.signer);
     m.poll = crate::poll::view(c, cx.votes.get(&r.id).map(Vec::as_slice).unwrap_or_default())
         .or_else(|| crate::poll::from_fallback(&r.body));
@@ -72,7 +72,7 @@ fn reply_ref(t: &Row, names: &HashMap<String, String>) -> ReplyRef {
     if t.deleted { return ReplyRef { id: t.id.clone(), who, t: "Deleted message".into(), kind: None } }
     let (text, kind) = match &t.content {
         Some(c) => match media_kind(c) {
-            Some(k) => (caption(c), Some(k)),
+            Some(k) => (shown_text(&caption(c)), Some(k)),
             None => (shown_text(&strip_reply_fallback(&t.body)), None),
         },
         None => (t.body.clone(), None),

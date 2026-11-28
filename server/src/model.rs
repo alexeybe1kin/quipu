@@ -222,12 +222,38 @@ mod tests {
 /// WhatsApp app" (WhatsApp no longer serves old media). Quipu shows that as a plain line instead.
 pub fn shown_text(body: &str) -> String {
     const MARK: &str = "Failed to bridge "; // may follow a "Forwarded" line
-    let Some(at) = body.find(MARK) else { return body.replace(" (WA)", "") };
+    let Some(at) = body.find(MARK) else { return unmark(&body.replace(" (WA)", "")) };
     let rest = body[at + MARK.len()..].to_lowercase();
     const KINDS: [(&str, &str); 8] = [("photo", "Photo"), ("image", "Photo"), ("video", "Video"), ("sticker", "Sticker"),
         ("voice", "Voice message"), ("audio", "Audio"), ("gif", "GIF"), ("file", "File")];
     let kind = KINDS.iter().find(|(k, _)| rest.starts_with(k)).map(|(_, n)| *n).unwrap_or("Media");
     format!("{kind} (couldn't load)")
+}
+
+/// The Instagram bridge writes shared posts and reels as Markdown: "**caption**\n[url](url?tracking…)".
+/// Shows the link once, without its tracking query, and drops the bold markers.
+fn unmark(body: &str) -> String {
+    let mut out = String::with_capacity(body.len());
+    let mut rest = body;
+    while let Some(open) = rest.find('[') {
+        let (before, tail) = rest.split_at(open);
+        out.push_str(before);
+        let link = tail.find("](").and_then(|mid| {
+            let close = tail[mid + 2..].find(')')? + mid + 2;
+            let (label, url) = (&tail[1..mid], &tail[mid + 2..close]);
+            (url.starts_with("http") && !label.contains('\n')).then_some((label, close))
+        });
+        match link {
+            Some((label, close)) => {
+                let bare = label.starts_with("http");
+                out.push_str(if bare { label.split('?').next().unwrap_or(label) } else { label });
+                rest = &tail[close + 1..];
+            }
+            None => { out.push('['); rest = &tail[1..]; }
+        }
+    }
+    out.push_str(rest);
+    out.replace("**", "")
 }
 
 #[cfg(test)]
@@ -243,5 +269,15 @@ Failed to bridge sticker, view it"), "Sticker (couldn't load)");
         assert_eq!(super::shown_text("Failed to bridge voice message, view it"), "Voice message (couldn't load)");
         assert_eq!(super::shown_text("Maya (WA) sent history"), "Maya sent history");
         assert_eq!(super::shown_text("see you at 8"), "see you at 8");
+    }
+
+    #[test]
+    fn cleans_instagram_markdown() {
+        let reel = "[https://www.instagram.com/reel/Dg1/](https://www.instagram.com/reel/Dg1/?id=4&is_sponsored=false)";
+        assert_eq!(super::shown_text(reel), "https://www.instagram.com/reel/Dg1/");
+        assert_eq!(super::shown_text("**nice post**\n[https://x.co/p/1/](https://x.co/p/1/?a=b)"), "nice post\nhttps://x.co/p/1/");
+        assert_eq!(super::shown_text("see [the docs](https://x.co/d) now"), "see the docs now");
+        assert_eq!(super::shown_text("a [b] c (d)"), "a [b] c (d)");
+        assert_eq!(super::shown_text("[x](not a url)"), "[x](not a url)");
     }
 }
