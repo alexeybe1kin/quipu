@@ -35,6 +35,8 @@ export interface LinkPreview { url: string; title?: string; desc?: string; img?:
 
 /** One emoji under a message: how many people, and whether the owner is one of them. */
 export interface Reaction { k: string; n: number; me?: boolean }
+export interface PollOpt { id: string; t: string; n: number; me?: boolean }
+export interface Poll { q: string; opts: PollOpt[]; multi?: boolean; voters: number }
 
 export interface Message {
   id: string;
@@ -51,6 +53,8 @@ export interface Message {
   reply?: ReplyRef;
   preview?: LinkPreview;
   reacts?: Reaction[];
+  poll?: Poll;
+  was?: string[];      // earlier versions of an edited message, oldest first
   edited?: boolean;
   deleted?: boolean;   // deleted by the sender: show "This message was deleted"
   notice?: boolean;    // a line from the app itself (missed call, "media will load soon"), not from a person

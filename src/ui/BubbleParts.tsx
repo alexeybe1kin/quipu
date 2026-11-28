@@ -1,6 +1,6 @@
 /* Pieces inside a bubble: text with clickable links, the reply quote, the link card and the reaction chips. */
 import type { LinkPreview, Message, Reaction } from "../core/types";
-import { jumpTo, react } from "../state/msgActions";
+import { jumpTo, react, vote } from "../state/msgActions";
 import type { ChatView } from "../state/store";
 import { KIND_LABEL, domainOf, nameColor, safeUrl } from "./format";
 
@@ -59,6 +59,29 @@ export function Reactions({ chatId, m }: { chatId: string; m: Message }) {
           <span className="rx-k">{r.k}</span>{r.n > 1 ? <span className="rx-n">{r.n}</span> : null}
         </button>
       ))}
+    </div>
+  );
+}
+
+/** A poll: tap an option to vote (WhatsApp-style bars show how the votes split). */
+export function PollCard({ chatId, m }: { chatId: string; m: Message }) {
+  const p = m.poll;
+  if (!p) return null;
+  const top = Math.max(1, ...p.opts.map(o => o.n));
+  return (
+    <div className="poll" dir="auto">
+      <div className="poll-q">{p.q}</div>
+      <div className="poll-h">{p.multi ? "Select one or more" : "Select one"}</div>
+      {p.opts.map(o => (
+        <button key={o.id} type="button" className={o.me ? "poll-o on" : "poll-o"} aria-pressed={!!o.me} disabled={m.deleted}
+          onClick={e => { e.stopPropagation(); vote(chatId, m, o.id); }}>
+          <span className={p.multi ? "poll-box sq" : "poll-box"} aria-hidden="true" />
+          <span className="poll-t">{o.t}</span>
+          <span className="poll-n">{o.n}</span>
+          <span className="poll-bar" aria-hidden="true"><i style={{ width: `${(o.n / top) * 100}%` }} /></span>
+        </button>
+      ))}
+      <div className="poll-f">{p.voters === 1 ? "1 vote" : `${p.voters} votes`}</div>
     </div>
   );
 }

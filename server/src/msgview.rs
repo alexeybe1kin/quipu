@@ -14,6 +14,8 @@ pub struct Row {
     pub read: bool, pub sched: bool, pub edited: bool, pub deleted: bool,
     /// Our message on the platform: 0 unknown, 1 sent, 2 delivered, -1 failed (store_msgs::set_status).
     pub status: i64,
+    /// Earlier texts of an edited message, oldest first.
+    pub history: Vec<String>,
 }
 
 /// What building a message needs besides its row.
@@ -23,6 +25,7 @@ pub struct Ctx<'a> {
     pub group: bool,
     pub names: &'a HashMap<String, String>,
     pub reacts: &'a HashMap<String, Vec<(String, i64, bool)>>,
+    pub votes: &'a HashMap<String, Vec<(Vec<String>, bool)>>,
     pub replies: &'a HashMap<String, Row>,
     pub now: chrono::DateTime<chrono::Local>,
 }
@@ -41,12 +44,14 @@ pub fn build(r: &Row, cx: &Ctx) -> Message {
         tick: (r.me && !r.sched).then(|| match r.status { -1 => "failed", 2 => "delivered", 1 => "sent", _ => "" }).filter(|t| !t.is_empty()),
         ..Default::default()
     };
-    if r.deleted { return m }
+    m.was = r.history.iter().map(|h| shown_text(&strip_reply_fallback(h))).collect();
     let Some(c) = &r.content else { m.t = r.body.clone(); return m };
     m.notice = c["msgtype"] == "m.notice";
     m.media = media(c, cx.signer);
     m.t = if m.media.is_some() { caption(c) } else { shown_text(&strip_reply_fallback(&r.body)) };
     m.preview = preview(c, cx.signer);
+    m.poll = crate::poll::view(c, cx.votes.get(&r.id).map(Vec::as_slice).unwrap_or_default());
+    if m.poll.is_some() { m.t = String::new() }
     m.reply = r.reply_to.as_ref().and_then(|id| cx.replies.get(id)).map(|t| reply_ref(t, cx.names));
     m.reacts = cx.reacts.get(&r.id).map(|v| v.iter().map(|(k, n, me)| Reaction { k: k.clone(), n: *n, me: *me }).collect()).unwrap_or_default();
     m
@@ -140,15 +145,15 @@ mod tests {
 
     fn row(content: Value) -> Row {
         Row { id: "$1".into(), ts: 1000, me: false, sender: "@a:h".into(), body: content["body"].as_str().unwrap_or("").into(),
-              content: Some(content), reply_to: None, read: false, sched: false, edited: false, deleted: false, status: 0 }
+              content: Some(content), reply_to: None, read: false, sched: false, edited: false, deleted: false, status: 0, history: vec![] }
     }
 
     #[test]
     fn builds_media_previews_and_names() {
         let signer = Signer::new(&["k".repeat(24)]);
         let names = HashMap::from([("@a:h".to_string(), "Maya".to_string())]);
-        let (reacts, replies) = (HashMap::new(), HashMap::new());
-        let cx = Ctx { signer: &signer, pf: Some("wa".into()), group: true, names: &names, reacts: &reacts, replies: &replies, now: chrono::Local::now() };
+        let (reacts, replies, votes) = (HashMap::new(), HashMap::new(), HashMap::new());
+        let cx = Ctx { signer: &signer, pf: Some("wa".into()), group: true, names: &names, reacts: &reacts, votes: &votes, replies: &replies, now: chrono::Local::now() };
         let voice = build(&row(json!({ "msgtype": "m.audio", "body": "", "filename": "v.ogg", "url": "mxc://h/v",
             "info": { "duration": 64000 }, "org.matrix.msc3245.voice": {}, "org.matrix.msc1767.audio": { "waveform": [0, 512, 1024] } })), &cx);
         let md = voice.media.unwrap();

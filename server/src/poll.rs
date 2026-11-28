@@ -1,0 +1,64 @@
+//! Polls (MSC3381, which the WhatsApp bridge uses with `network.extev_polls: true`): reading a poll and its
+//! votes, and the event the owner's vote is sent as.
+
+use crate::model::{Poll, PollOpt};
+use serde_json::{Value, json};
+use std::collections::HashMap;
+
+pub const START: &str = "org.matrix.msc3381.poll.start";
+pub const RESPONSE: &str = "org.matrix.msc3381.poll.response";
+const TEXT: &str = "org.matrix.msc1767.text";
+
+/// Text of an extensible-event field: plain `org.matrix.msc1767.text`, or the newer `m.text` list.
+fn text(v: &Value) -> String {
+    v[TEXT].as_str().or_else(|| v["body"].as_str()).or_else(|| v["m.text"][0]["body"].as_str()).unwrap_or_default().to_string()
+}
+
+/// The question of a poll's content (from a poll.start event), if it is one.
+pub fn question(content: &Value) -> Option<String> {
+    content.get(START).map(|p| text(&p["question"]))
+}
+
+/// The answer ids of a poll.response event's content.
+pub fn answers(content: &Value) -> Vec<String> {
+    content[RESPONSE]["answers"].as_array().into_iter().flatten().filter_map(|a| a.as_str().map(str::to_string)).collect()
+}
+
+/// The poll as the app shows it. `votes`: each voter's latest answers, with whether the voter is the owner.
+pub fn view(content: &Value, votes: &[(Vec<String>, bool)]) -> Option<Poll> {
+    let p = content.get(START)?;
+    let mut counts: HashMap<&str, (i64, bool)> = HashMap::new();
+    for (ans, me) in votes {
+        for a in ans {
+            let e = counts.entry(a.as_str()).or_default();
+            e.0 += 1;
+            e.1 |= *me;
+        }
+    }
+    let opts = p["answers"].as_array().into_iter().flatten().filter_map(|a| {
+        let id = a["id"].as_str()?;
+        let (n, me) = counts.get(id).copied().unwrap_or_default();
+        Some(PollOpt { id: id.to_string(), t: text(a), n, me })
+    }).collect();
+    let voters = votes.iter().filter(|(a, _)| !a.is_empty()).count() as i64;
+    Some(Poll { q: text(&p["question"]), opts, multi: p["max_selections"].as_i64().unwrap_or(1) > 1, voters })
+}
+
+/// The owner's vote; an empty list takes the vote back.
+pub fn response(poll: &str, answers: &[String]) -> Value {
+    json!({ "m.relates_to": { "rel_type": "m.reference", "event_id": poll }, RESPONSE: { "answers": answers } })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn reads_polls_and_counts_votes() {
+        let c = json!({ START: { "question": { TEXT: "Lunch?" }, "max_selections": 1,
+            "answers": [{ "id": "a", TEXT: "Pizza" }, { "id": "b", "m.text": [{ "body": "Sushi" }] }] } });
+        assert_eq!(question(&c).as_deref(), Some("Lunch?"));
+        let p = view(&c, &[(vec!["a".into()], true), (vec!["a".into()], false), (vec![], false)]).unwrap();
+        assert_eq!((p.opts[0].n, p.opts[0].me, p.opts[1].t.as_str(), p.voters, p.multi), (2, true, "Sushi", 2, false));
+        assert_eq!(answers(&response("$p", &["b".into()])), vec!["b".to_string()]);
+    }
+}

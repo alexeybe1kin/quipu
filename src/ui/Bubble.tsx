@@ -7,7 +7,7 @@ import { openSheet } from "../state/actions";
 import { openMsgMenu, startReply } from "../state/msgActions";
 import { cx } from "../state/selectors";
 import type { ChatView, MsgView } from "../state/store";
-import { LinkCard, Linked, Reactions, ReplyQuote } from "./BubbleParts";
+import { LinkCard, Linked, PollCard, Reactions, ReplyQuote } from "./BubbleParts";
 import { nameColor } from "./format";
 import { Icon, Logo } from "./Icons";
 import { MediaView } from "./MediaView";
@@ -41,7 +41,8 @@ export function Bubble({ c, m, showName, tail }: BubbleProps) {
   const canAct = !m.sched && !m.deleted;
   const menu = (x: number, y: number) => openMsgMenu(c.id, m.id, x, y);
   const hold = useHold(menu);
-  const md = m.deleted ? undefined : m.media;
+  const md = m.media;
+  const kept = !m.deleted || !!(m.t || m.media || m.poll); // a deleted message whose content Quipu saw first
   const sticker = md?.kind === "sticker";
   const visual = !!md && (md.kind === "image" || md.kind === "video");
   const overlay = !!md && OVERLAY_KINDS.has(md.kind) && !m.t && !m.preview;
@@ -66,15 +67,18 @@ export function Bubble({ c, m, showName, tail }: BubbleProps) {
   }
 
   let body;
-  if (m.deleted) body = <div className="tx del" dir="auto">This message was deleted{meta()}</div>;
+  if (m.deleted && !kept) body = <div className="tx del" dir="auto">This message was deleted{meta()}</div>;
   else {
     const textLast = !!m.t && !m.preview;
     body = (
       <>
+        {m.deleted ? <div className="gone-h"><Icon n="ban" c="s16" />{m.me ? "You deleted this" : "Deleted. Only you still see it"}</div> : null}
         {m.reply ? <ReplyQuote c={c} m={m} /> : null}
         {md ? <MediaView m={md} me={m.me} over={overlay ? meta("over") : undefined} /> : null}
         {m.t ? <div className="tx" dir="auto"><Linked t={m.t} />{textLast ? meta() : null}</div> : null}
         {m.preview ? <LinkCard p={m.preview} /> : null}
+        {m.poll ? <PollCard chatId={c.id} m={m} /> : null}
+        {m.was?.length ? <Earlier was={m.was} /> : null}
         {!overlay && !textLast ? <div className="mrow">{meta()}</div> : null}
       </>
     );
@@ -104,3 +108,16 @@ export function Tick({ m }: { m: MsgView }) {
   const label = m.read ? "Read" : two ? "Delivered" : "Sent";
   return <span className={m.read ? "tk read" : "tk"} title={label} aria-label={label}><Icon n={two ? "checks" : "check"} c="s16" /></span>;
 }
+
+/** What an edited message said before: the first version always shows; more versions open on tap. */
+function Earlier({ was }: { was: string[] }) {
+  const first = <><span className="was-l">Before:</span> <span dir="auto">{was[0] || "(empty)"}</span></>;
+  if (was.length === 1) return <div className="was">{first}</div>;
+  return (
+    <details className="was" onClick={e => e.stopPropagation()}>
+      <summary>{first}<span className="was-n"> · {was.length} versions</span></summary>
+      <ol>{was.slice(1).map((w, i) => <li key={i} dir="auto">{w || "(empty)"}</li>)}</ol>
+    </details>
+  );
+}
+

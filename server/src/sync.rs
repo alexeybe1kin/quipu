@@ -167,6 +167,19 @@ fn ingest(app: &App, room: &str, e: &Value, live: bool) {
                 let ev = NewEvent { room, id, ts, sender, me, content: &c };
                 store.add_event(&ev, live && when::now_ms() - ts < NEWS_AGE_MS).ok().filter(|new| *new).map(|_| id.to_string())
             }
+            t if t == crate::poll::START => {
+                let mut c = content.clone();
+                c["body"] = format!("Poll: {}", crate::poll::question(content).unwrap_or_default()).into();
+                let ts = e["origin_server_ts"].as_i64().unwrap_or_else(when::now_ms);
+                let ev = NewEvent { room, id, ts, sender, me, content: &c };
+                store.add_event(&ev, live && when::now_ms() - ts < NEWS_AGE_MS).ok().filter(|new| *new).map(|_| id.to_string())
+            }
+            t if t == crate::poll::RESPONSE => {
+                let Some(poll) = content["m.relates_to"]["event_id"].as_str() else { return };
+                let ts = e["origin_server_ts"].as_i64().unwrap_or_else(when::now_ms);
+                let answers = crate::poll::answers(content);
+                store.add_vote(room, poll, sender, me, &answers, ts).ok().filter(|ch| *ch).map(|_| poll.to_string())
+            }
             "m.reaction" => {
                 let rel = &content["m.relates_to"];
                 let (Some(target), Some(key)) = (rel["event_id"].as_str(), rel["key"].as_str()) else { return };
@@ -191,6 +204,7 @@ fn ingest(app: &App, room: &str, e: &Value, live: bool) {
             _ => None,
         }
     };
+    if e["unsigned"]["redacted_because"].is_object() { let _ = app.store().redact(id); }
     if !live { return }
     let Some(target) = touched else { return };
     let found = app.store().message(&target, &app.signer).ok().flatten();

@@ -8,6 +8,10 @@
 //   node dev/maya.mjs typing         Maya types for a few seconds
 //   node dev/maya.mjs read           Maya reads the owner's latest message
 //   node dev/maya.mjs last           print the latest messages in the chat (as Maya sees it)
+//   node dev/maya.mjs poll Q A B ... Maya starts a poll (answers get ids a1, a2, ...)
+//   node dev/maya.mjs vote ID a1     Maya votes on poll ID
+//   node dev/maya.mjs edit ID text   Maya edits her message ID
+//   node dev/maya.mjs delete ID      Maya deletes her message ID
 
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -88,10 +92,28 @@ else if (cmd === "say") {
     const r = await mx("POST", `/rooms/${encodeURIComponent(state.room)}/receipt/m.read/${encodeURIComponent(mine.event_id)}`, {}, state.token);
     console.log(r.status === 200 ? `read ${mine.event_id}` : `failed ${r.status}`);
   }
+} else if (["poll", "vote", "edit", "delete"].includes(cmd)) {
+  need();
+  const T = "org.matrix.msc1767.text";
+  const room = encodeURIComponent(state.room), txn = `m${Date.now()}`;
+  const send = (type, content) => mx("PUT", `/rooms/${room}/send/${type}/${txn}`, content, state.token);
+  const [id, ...words] = rest;
+  const r = cmd === "poll"
+    ? await send("org.matrix.msc3381.poll.start", { [T]: `${id}`, "org.matrix.msc3381.poll.start": {
+        question: { [T]: id }, kind: "org.matrix.msc3381.poll.disclosed", max_selections: 1,
+        answers: words.map((w, i) => ({ id: `a${i + 1}`, [T]: w })) } })
+    : cmd === "vote"
+    ? await send("org.matrix.msc3381.poll.response", { "m.relates_to": { rel_type: "m.reference", event_id: id },
+        "org.matrix.msc3381.poll.response": { answers: words } })
+    : cmd === "edit"
+    ? await send("m.room.message", { msgtype: "m.text", body: `* ${words.join(" ")}`,
+        "m.new_content": { msgtype: "m.text", body: words.join(" ") }, "m.relates_to": { rel_type: "m.replace", event_id: id } })
+    : await mx("PUT", `/rooms/${room}/redact/${encodeURIComponent(id)}/${txn}`, {}, state.token);
+  console.log(r.status === 200 ? `${cmd} ${r.json.event_id}` : `failed ${r.status} ${JSON.stringify(r.json)}`);
 } else if (cmd === "last") {
   need();
   for (const e of (await messages()).reverse()) console.log(`${e.sender}: ${e.content.body}`);
 } else {
-  console.log("usage: node dev/maya.mjs setup | say <text> | typing | read | last");
+  console.log("usage: node dev/maya.mjs setup | say <text> | typing | read | last | poll Q A B | vote ID a1 | edit ID text | delete ID");
   process.exit(1);
 }

@@ -1,4 +1,5 @@
 /* Per-message actions: reply, reactions, the message menu, the photo viewer, jump to a quoted message, live upserts. */
+import { withVote } from "../core/poll";
 import type { Media, Message, Reaction } from "../core/types";
 import { call, toast } from "./actions";
 import { chatById } from "./selectors";
@@ -39,6 +40,18 @@ export const cancelReply = () => setState({ replyTo: null });
 export function replyTarget(): MsgView | undefined {
   const s = getState();
   return s.replyTo ? chatById(s, s.open)?.msgs.find(m => m.id === s.replyTo) : undefined;
+}
+
+/* ---------- Polls ---------- */
+/** Tap an option: one-answer polls switch to it (tap again to take the vote back); others toggle it. */
+export function vote(chatId: string, m: Message, optId: string): void {
+  if (!m.poll) return;
+  const mine = m.poll.opts.filter(o => o.me).map(o => o.id);
+  const answers = m.poll.multi
+    ? (mine.includes(optId) ? mine.filter(x => x !== optId) : [...mine, optId])
+    : (mine.includes(optId) ? [] : [optId]);
+  updateChat(chatId, c => ({ ...c, msgs: c.msgs.map(x => (x.id === m.id && x.poll ? { ...x, poll: withVote(x.poll, answers) } : x)) }));
+  call(b => b.vote(chatId, m.id, answers));
 }
 
 /* ---------- Reactions ---------- */

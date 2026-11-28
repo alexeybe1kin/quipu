@@ -44,6 +44,7 @@ pub fn router(app: Arc<App>, origins: &[String]) -> Router {
         .route("/v1/chats/{id}/block", post(block))
         .route("/v1/modes", get(get_modes).patch(patch_modes))
         .route("/v1/chats/{id}/messages/{mid}/react", post(react))
+        .route("/v1/chats/{id}/messages/{mid}/vote", post(vote))
         .route("/v1/bridges", get(bridges))
         .route("/v1/bridges/{pf}/login", post(login_start))
         .route("/v1/bridges/{pf}/login/{id}/wait", post(login_wait))
@@ -128,6 +129,17 @@ async fn react(State(app): State<Arc<App>>, Path((id, mid)): Path<(String, Strin
         }
     }
     Ok(StatusCode::NO_CONTENT) // the change reaches the apps through sync
+}
+
+#[derive(Deserialize)]
+struct VoteBody { answers: Vec<String> }
+
+/// The owner's vote on a poll (an empty list takes it back). It reaches the apps through sync.
+async fn vote(State(app): State<Arc<App>>, Path((id, mid)): Path<(String, String)>, Json(b): Json<VoteBody>) -> Res<StatusCode> {
+    known(&app, &id)?;
+    if b.answers.len() > 12 || b.answers.iter().any(|a| a.is_empty() || a.len() > 128) { return Err(bad("Pick an answer")) }
+    app.mx.send(&id, crate::poll::RESPONSE, &crate::poll::response(&mid, &b.answers)).await.map_err(upstream)?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 #[derive(Deserialize)]

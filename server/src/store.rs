@@ -25,11 +25,13 @@ const CACHE: &str = "
 CREATE TABLE IF NOT EXISTS messages(id TEXT PRIMARY KEY, room TEXT NOT NULL, ts INTEGER NOT NULL,
   sender TEXT NOT NULL DEFAULT '', me INTEGER NOT NULL, body TEXT NOT NULL, content TEXT, reply_to TEXT,
   read INTEGER NOT NULL DEFAULT 0, sched INTEGER NOT NULL DEFAULT 0,
-  edited INTEGER NOT NULL DEFAULT 0, deleted INTEGER NOT NULL DEFAULT 0, status INTEGER NOT NULL DEFAULT 0);
+  edited INTEGER NOT NULL DEFAULT 0, deleted INTEGER NOT NULL DEFAULT 0, status INTEGER NOT NULL DEFAULT 0, history TEXT);
 CREATE INDEX IF NOT EXISTS messages_room_ts ON messages(room, ts);
 CREATE TABLE IF NOT EXISTS reactions(id TEXT PRIMARY KEY, room TEXT NOT NULL, target TEXT NOT NULL,
   key TEXT NOT NULL, sender TEXT NOT NULL, me INTEGER NOT NULL);
 CREATE INDEX IF NOT EXISTS reactions_target ON reactions(target);
+CREATE TABLE IF NOT EXISTS votes(poll TEXT NOT NULL, sender TEXT NOT NULL, room TEXT NOT NULL, me INTEGER NOT NULL,
+  answers TEXT NOT NULL, ts INTEGER NOT NULL, PRIMARY KEY(poll, sender));
 CREATE TABLE IF NOT EXISTS members(room TEXT NOT NULL, user TEXT NOT NULL, name TEXT NOT NULL, PRIMARY KEY(room, user));
 ";
 
@@ -57,6 +59,8 @@ impl Store {
         c.execute_batch(CACHE)?;
         // Added after version 2: how far one of our messages got on the platform (see store_msgs::Status).
         let _ = c.execute("ALTER TABLE messages ADD COLUMN status INTEGER NOT NULL DEFAULT 0", []);
+        // Earlier texts of an edited message, oldest first (JSON list).
+        let _ = c.execute("ALTER TABLE messages ADD COLUMN history TEXT", []);
         c.execute_batch(&format!("PRAGMA user_version={VERSION}"))?;
         Ok(Self(c))
     }

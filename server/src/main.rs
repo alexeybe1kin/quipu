@@ -8,6 +8,7 @@ mod matrix;
 mod media;
 mod model;
 mod msgview;
+mod poll;
 mod store;
 mod store_msgs;
 mod sync;

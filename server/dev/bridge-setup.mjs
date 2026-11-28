@@ -51,6 +51,7 @@ c = set(c, "database", "uri", "file:/data/mautrix-whatsapp.db?_txlock=immediate&
 c = set(c, "provisioning", "shared_secret", env.WA_PROVISION_SECRET);
 // Contacts by the name saved in the owner's phone first, not the name they gave themselves.
 c = c.replace(/displayname_template: .*/, `displayname_template: '{{or .FullName .BusinessName .PushName .Phone .RedactedPhone "Unknown user"}} (WA)'`);
+c = set(c, "network", "extev_polls", "true"); // real polls you can vote on, not a text fallback
 c = set(c, "matrix", "message_status_events", "true"); // sent / delivered / failed ticks
 c = set(c, "backfill", "enabled", "true"); // bring recent messages of existing chats after login
 c = c.replace(/^(\s+)"example\.com": user\n(\s+)"@admin:example\.com": admin$/m,

@@ -14,6 +14,7 @@ export interface Backend {
   send(chatId: string, text: string, pf: Platform, replyTo?: string): Promise<Message>;
   /** Add the owner's emoji under a message, or take it away if it is already there. */
   react(chatId: string, messageId: string, key: string): Promise<void>;
+  vote(chatId: string, messageId: string, answers: string[]): Promise<void>;
   schedule(chatId: string, text: string, at: string): Promise<Message>;
   markRead(chatId: string, sendReceipt: boolean): Promise<void>;
   setMuted(chatId: string, muted: boolean): Promise<void>;

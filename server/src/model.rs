@@ -30,6 +30,11 @@ pub struct Message {
     pub preview: Option<LinkPreview>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub reacts: Vec<Reaction>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub poll: Option<Poll>,
+    /// Earlier versions of an edited message, oldest first.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub was: Vec<String>,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub edited: bool,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
@@ -79,6 +84,25 @@ pub struct LinkPreview {
     pub desc: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub img: Option<String>,
+}
+
+/// A poll: the question, each option with its vote count, and whether more than one answer is allowed.
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub struct Poll {
+    pub q: String,
+    pub opts: Vec<PollOpt>,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub multi: bool,
+    pub voters: i64,
+}
+
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub struct PollOpt {
+    pub id: String,
+    pub t: String,
+    pub n: i64,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub me: bool,
 }
 
 #[derive(Serialize, Clone, Debug, PartialEq)]

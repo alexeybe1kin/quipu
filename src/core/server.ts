@@ -39,6 +39,7 @@ export function serverBackend(base: string, token?: string): Backend {
     send: (chatId, text, pf: Platform, replyTo?: string) =>
       call<Message>("POST", `/chats/${id(chatId)}/messages`, { text, pf, ...(replyTo ? { replyTo } : {}) }).then(fixMsg),
     react: (chatId, messageId, key) => call<void>("POST", `/chats/${id(chatId)}/messages/${id(messageId)}/react`, { key }),
+    vote: (chatId, messageId, answers) => call<void>("POST", `/chats/${id(chatId)}/messages/${id(messageId)}/vote`, { answers }),
     schedule: (chatId, text, at) => call<Message>("POST", `/chats/${id(chatId)}/scheduled`, { text, at }),
     markRead: (chatId, sendReceipt) => call<void>("POST", `/chats/${id(chatId)}/read`, { receipt: sendReceipt }),
     setMuted: (chatId, muted) => call<void>("PATCH", `/chats/${id(chatId)}`, { muted }),

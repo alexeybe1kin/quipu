@@ -50,7 +50,7 @@ const KIND_ICON: Partial<Record<MediaKind, string>> = { image: "ðŸ“·", video: "ð
 
 /** One line for the chat list: text, or what the media is when there is no text. */
 export function previewLine(m: Message): string {
-  if (m.deleted) return "This message was deleted";
+  if (m.deleted) return m.t ? `Deleted: ${m.t}` : "This message was deleted";
   const md = m.media;
   if (!md) return m.t;
   if (md.kind === "sticker") return m.t || "Sticker";

@@ -11,7 +11,7 @@ use std::collections::HashMap;
 
 /// How many recent messages a chat carries.
 const RECENT: i64 = 60;
-const COLS: &str = "id,ts,me,sender,body,content,reply_to,read,sched,edited,deleted,status";
+const COLS: &str = "id,ts,me,sender,body,content,reply_to,read,sched,edited,deleted,status,history";
 
 /// A new Matrix event for the store.
 pub struct NewEvent<'a> { pub room: &'a str, pub id: &'a str, pub ts: i64, pub sender: &'a str, pub me: bool, pub content: &'a Value }
@@ -21,6 +21,7 @@ fn row(r: &rusqlite::Row) -> R<Row> {
         id: r.get(0)?, ts: r.get(1)?, me: r.get(2)?, sender: r.get(3)?, body: r.get(4)?,
         content: r.get::<_, Option<String>>(5)?.and_then(|c| serde_json::from_str(&c).ok()),
         reply_to: r.get(6)?, read: r.get(7)?, sched: r.get(8)?, edited: r.get(9)?, deleted: r.get(10)?, status: r.get(11)?,
+        history: r.get::<_, Option<String>>(12)?.and_then(|h| serde_json::from_str(&h).ok()).unwrap_or_default(),
     })
 }
 
@@ -61,22 +62,38 @@ impl Store {
         self.0.execute(sql, params![room, ts]).map(|_| ())
     }
 
+    /// A vote on a poll; a voter's newer vote replaces their older one. Returns whether anything changed.
+    pub fn add_vote(&self, room: &str, poll: &str, sender: &str, me: bool, answers: &[String], ts: i64) -> R<bool> {
+        let n = self.0.execute(
+            "INSERT INTO votes(poll,sender,room,me,answers,ts) VALUES(?1,?2,?3,?4,?5,?6)
+             ON CONFLICT(poll,sender) DO UPDATE SET answers=excluded.answers, ts=excluded.ts WHERE excluded.ts>=votes.ts",
+            params![poll, sender, room, me, serde_json::to_string(answers).unwrap_or_default(), ts],
+        )?;
+        Ok(n > 0)
+    }
+
     pub fn remove_message(&self, id: &str) -> R<()> {
         self.0.execute("DELETE FROM messages WHERE id=?1", [id]).map(|_| ())
     }
 
     /// An edit (m.replace): the new content replaces the old, the reply link stays. Returns the room.
     pub fn edit(&self, target: &str, new_content: &Value) -> R<Option<String>> {
-        let old: Option<(String, Option<String>)> = self.0.query_row(
-            "SELECT room, content FROM messages WHERE id=?1 AND deleted=0", [target], |r| Ok((r.get(0)?, r.get(1)?)),
+        type Old = (String, Option<String>, String, Option<String>);
+        let old: Option<Old> = self.0.query_row(
+            "SELECT room, content, body, history FROM messages WHERE id=?1 AND deleted=0", [target],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
         ).optional()?;
-        let Some((room, old)) = old else { return Ok(None) };
+        let Some((room, old, old_body, history)) = old else { return Ok(None) };
         let mut content = new_content.clone();
         if let Some(t) = old.and_then(|o| serde_json::from_str::<Value>(&o).ok()).and_then(|o| o.get("_t").cloned()) {
             content["_t"] = t; // keeps "m.sticker"
         }
         let body = content["body"].as_str().unwrap_or_default().to_string();
-        self.0.execute("UPDATE messages SET content=?2, body=?3, edited=1 WHERE id=?1", params![target, content.to_string(), body])?;
+        // The owner keeps what it said before (the same edit arriving twice adds nothing).
+        let mut history: Vec<String> = history.and_then(|h| serde_json::from_str(&h).ok()).unwrap_or_default();
+        if old_body != body && history.last() != Some(&old_body) { history.push(old_body) }
+        self.0.execute("UPDATE messages SET content=?2, body=?3, edited=1, history=?4 WHERE id=?1",
+                       params![target, content.to_string(), body, serde_json::to_string(&history).unwrap_or_default()])?;
         Ok(Some(room))
     }
 
@@ -103,7 +120,8 @@ impl Store {
             self.0.execute("DELETE FROM reactions WHERE id=?1", [id])?;
             return Ok(Some(hit));
         }
-        if self.0.execute("UPDATE messages SET deleted=1, content=NULL, body='' WHERE id=?1", [id])? == 0 { return Ok(None) }
+        // What it said stays in the owner's own copy, shown as deleted.
+        if self.0.execute("UPDATE messages SET deleted=1 WHERE id=?1", [id])? == 0 { return Ok(None) }
         let room: String = self.0.query_row("SELECT room FROM messages WHERE id=?1", [id], |r| r.get(0))?;
         Ok(Some((room, id.to_string())))
     }
@@ -166,12 +184,18 @@ impl Store {
             let (target, k, n, me) = r?;
             reacts.entry(target).or_default().push((k, n, me));
         }
+        let mut votes: HashMap<String, Vec<(Vec<String>, bool)>> = HashMap::new();
+        let mut q = self.0.prepare("SELECT poll, answers, me FROM votes WHERE room=?1")?;
+        for r in q.query_map([room], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get(2)?)))? {
+            let (poll, answers, me) = r?;
+            votes.entry(poll).or_default().push((serde_json::from_str(&answers).unwrap_or_default(), me));
+        }
         let mut replies = HashMap::new();
         for id in rows.iter().filter_map(|r| r.reply_to.clone()) {
             let hit = self.0.query_row(&format!("SELECT {COLS} FROM messages WHERE id=?1"), [&id], row).optional()?;
             if let Some(hit) = hit { replies.insert(id, hit); }
         }
-        let ctx = msgview::Ctx { signer, pf: (pf != "mx").then(|| pf.to_string()), group, names: &names, reacts: &reacts, replies: &replies, now: chrono::Local::now() };
+        let ctx = msgview::Ctx { signer, pf: (pf != "mx").then(|| pf.to_string()), group, names: &names, reacts: &reacts, votes: &votes, replies: &replies, now: chrono::Local::now() };
         Ok(rows.iter().map(|r| msgview::build(r, &ctx)).collect())
     }
 }
@@ -208,10 +232,12 @@ mod tests {
         assert_eq!(c.msgs[1].reply.as_ref().unwrap().t, "hi");
         assert_eq!(c.msgs[1].reacts[0].k, "👍");
         assert!(c.msgs[2].edited && c.msgs[2].t == "okay");
+        let first = c.msgs[2].was.first().cloned().unwrap_or_default();
+        assert!(!first.is_empty() && first != "okay"); // the text before the edit is kept
         assert_eq!(s.redact("$r").unwrap(), Some(("!a".into(), "$2".into())));
         assert_eq!(s.redact("$3").unwrap(), Some(("!a".into(), "$3".into())));
         let (_, m) = s.message("$3", &sig).unwrap().unwrap();
-        assert!(m.deleted && m.t.is_empty());
+        assert!(m.deleted && m.t == "okay"); // the owner still sees what a deleted message said
         s.add_message("!a", "sched-1", 5000, true, "later", true).unwrap();
         assert_eq!(s.due(4000).unwrap().len(), 0);
         assert_eq!(s.due(6000).unwrap().len(), 1);

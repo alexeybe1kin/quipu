@@ -1,5 +1,6 @@
 /* Mock backend: the Smart Social mock's sample people, chats and messages, kept in memory, with live events. */
 import type { Backend } from "./backend";
+import { withVote } from "./poll";
 import type { BlockScope, Bridge, Chat, Message, Modes, Platform, Reaction, ReplyRef, ServerEvent } from "./types";
 
 const photo = (p: string) => `https://randomuser.me/api/portraits/${p}.jpg`;
@@ -149,6 +150,12 @@ export function mockBackend(): Backend {
       patch(chatId, { msgs });
       const message = msgs.find(m => m.id === messageId);
       /* The server pushes the changed message back; so does the mock, and the app replaces the one it shows. */
+      if (message) emit({ type: "message", chatId, message: structuredClone(message) });
+    },
+    vote: async (chatId, messageId, answers) => {
+      const msgs = find(chatId).msgs.map(m => (m.id === messageId && m.poll ? { ...m, poll: withVote(m.poll, answers) } : m));
+      patch(chatId, { msgs });
+      const message = msgs.find(m => m.id === messageId);
       if (message) emit({ type: "message", chatId, message: structuredClone(message) });
     },
     schedule: async (chatId, text, at) => addMessage(chatId, { at, t: text, me: true, sched: true }),
