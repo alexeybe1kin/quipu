@@ -48,7 +48,8 @@ function onEvent(e: ServerEvent): void {
     if (c.msgs.some(m => m.id === e.message.id)) return c;
     const open = getState().open === c.id;
     return { ...c, msgs: [...c.msgs, e.message], time: e.message.sched ? c.time : e.message.at,
-      unread: open || e.message.me ? c.unread : c.unread + 1 };
+      unread: open || e.message.me ? c.unread : c.unread + 1,
+      typing: e.message.me ? c.typing : false }; // their message arrived, so they stopped typing
   });
 }
 

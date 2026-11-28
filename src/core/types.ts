@@ -1,7 +1,8 @@
 /** Shared data shapes. The UI, the mock backend, the server backend and the Rust cache all use these. */
 
-/** Messaging apps, bridged on the home server (mautrix bridges over Matrix). */
-export type Platform = "wa" | "ig" | "dc" | "tt" | "tg";
+/** Messaging apps, bridged on the home server (mautrix bridges over Matrix).
+ *  "mx" is a plain Matrix room with no bridge (for example the local test server). */
+export type Platform = "wa" | "ig" | "dc" | "tt" | "tg" | "mx";
 
 /** Who can reach you: everyone, do not disturb (urgent + emergencies), never disturb (emergencies only). */
 export type Reach = "all" | "dnd" | "never";

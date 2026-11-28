@@ -1,0 +1,18 @@
+# Local development only: a Matrix homeserver for social-core to talk to, no bridges, no federation.
+# Values come from server/.env (git-ignored); see server/.env.example.
+services:
+  matrix:
+    image: ghcr.io/continuwuity/continuwuity:latest
+    restart: unless-stopped
+    ports: ["127.0.0.1:6167:6167"]
+    volumes: ["matrix-db:/var/lib/continuwuity"]
+    environment:
+      CONTINUWUITY_SERVER_NAME: quipu.localhost
+      CONTINUWUITY_DATABASE_PATH: /var/lib/continuwuity
+      CONTINUWUITY_ADDRESS: 0.0.0.0
+      CONTINUWUITY_PORT: "6167"
+      CONTINUWUITY_ALLOW_FEDERATION: "false"
+      CONTINUWUITY_ALLOW_REGISTRATION: "true"
+      CONTINUWUITY_REGISTRATION_TOKEN: ${MATRIX_REGISTRATION_TOKEN:?set it in server/.env}
+volumes:
+  matrix-db:

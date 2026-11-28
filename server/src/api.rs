@@ -1,0 +1,177 @@
+//! The owner API the apps call (docs/server-api.md). Every route but /v1/events needs a device token.
+
+use crate::model::{BlockScope, Chat, Event, Message, Modes, ModesPatch};
+use crate::store::Setting;
+use crate::{App, config, when};
+use axum::extract::{Path, Request, State};
+use axum::http::{HeaderValue, Method, StatusCode, header};
+use axum::middleware::{self, Next};
+use axum::response::{IntoResponse, Response};
+use axum::routing::{get, post};
+use axum::{Json, Router};
+use serde::Deserialize;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
+use tower_http::cors::CorsLayer;
+
+type Res<T> = Result<T, (StatusCode, String)>;
+
+/// Longest message text accepted, in bytes.
+const MAX_TEXT: usize = 32 * 1024;
+
+fn internal<E: std::fmt::Display>(e: E) -> (StatusCode, String) {
+    tracing::error!("{e}");
+    (StatusCode::INTERNAL_SERVER_ERROR, "Server error".into())
+}
+fn upstream<E: std::fmt::Display>(e: E) -> (StatusCode, String) {
+    tracing::warn!("Matrix: {e}");
+    (StatusCode::BAD_GATEWAY, "The message server did not answer".into())
+}
+fn bad(msg: &str) -> (StatusCode, String) { (StatusCode::BAD_REQUEST, msg.into()) }
+
+pub fn router(app: Arc<App>, origins: &[String]) -> Router {
+    let cors = CorsLayer::new()
+        .allow_origin(origins.iter().filter_map(|o| HeaderValue::from_str(o).ok()).collect::<Vec<_>>())
+        .allow_methods([Method::GET, Method::POST, Method::PATCH])
+        .allow_headers([header::AUTHORIZATION, header::CONTENT_TYPE]);
+    let owner = Router::new()
+        .route("/v1/chats", get(list_chats))
+        .route("/v1/chats/{id}", get(get_chat).patch(patch_chat))
+        .route("/v1/chats/{id}/messages", post(send))
+        .route("/v1/chats/{id}/scheduled", post(schedule))
+        .route("/v1/chats/{id}/read", post(read))
+        .route("/v1/chats/{id}/block", post(block))
+        .route("/v1/modes", get(get_modes).patch(patch_modes))
+        .route("/v1/bridges", get(bridges))
+        .route_layer(middleware::from_fn_with_state(app.clone(), require_token));
+    owner
+        .route("/v1/events", get(crate::ws::events))
+        .route("/health", get(|| async { "ok" }))
+        .layer(cors)
+        .with_state(app)
+}
+
+async fn require_token(State(app): State<Arc<App>>, req: Request, next: Next) -> Response {
+    let given = req.headers().get(header::AUTHORIZATION).and_then(|v| v.to_str().ok()).and_then(|v| v.strip_prefix("Bearer "));
+    match given {
+        Some(t) if app.token_ok(t) => next.run(req).await,
+        _ => (StatusCode::UNAUTHORIZED, "Missing or wrong device token").into_response(),
+    }
+}
+
+impl App {
+    pub fn token_ok(&self, t: &str) -> bool { self.tokens.iter().any(|k| config::same_secret(k, t)) }
+}
+
+fn known(app: &App, id: &str) -> Res<()> {
+    if app.store().has_room(id).map_err(internal)? { Ok(()) } else { Err((StatusCode::NOT_FOUND, "No such chat".into())) }
+}
+
+async fn list_chats(State(app): State<Arc<App>>) -> Res<Json<Vec<Chat>>> {
+    app.store().chats().map(Json).map_err(internal)
+}
+
+async fn get_chat(State(app): State<Arc<App>>, Path(id): Path<String>) -> Res<Json<Chat>> {
+    app.store().chat(&id).map_err(internal)?.map(Json).ok_or((StatusCode::NOT_FOUND, "No such chat".into()))
+}
+
+fn check_text(text: &str) -> Res<()> {
+    if text.trim().is_empty() { return Err(bad("Empty message")) }
+    if text.len() > MAX_TEXT { return Err(bad("Message too long")) }
+    Ok(())
+}
+
+#[derive(Deserialize)]
+struct SendBody { text: String }
+
+async fn send(State(app): State<Arc<App>>, Path(id): Path<String>, Json(b): Json<SendBody>) -> Res<Json<Message>> {
+    known(&app, &id)?;
+    check_text(&b.text)?;
+    // Stage 1 has one room per chat, so `pf` (which bridge to use) has only one possible answer.
+    let event = app.mx.send_text(&id, &b.text).await.map_err(upstream)?;
+    Ok(Json(app.record_sent(&id, &event, &b.text)?))
+}
+
+impl App {
+    /// Stores and announces a message we just sent, so every open app sees it at once.
+    pub fn record_sent(&self, room: &str, event: &str, text: &str) -> Res<Message> {
+        let ts = when::now_ms();
+        let pf = self.store().room_pf(room).map_err(internal)?.filter(|p| p != "mx");
+        self.store().add_message(room, event, ts, true, text, false).map_err(internal)?;
+        let m = Message { id: event.into(), at: when::label(ts, chrono::Local::now()), t: text.into(), me: true, read: false, sched: false, pf };
+        self.emit(Event::Message { chat_id: room.into(), message: m.clone() });
+        Ok(m)
+    }
+}
+
+#[derive(Deserialize)]
+struct ScheduleBody { text: String, at: String }
+
+static SCHED_SEQ: AtomicU64 = AtomicU64::new(0);
+
+async fn schedule(State(app): State<Arc<App>>, Path(id): Path<String>, Json(b): Json<ScheduleBody>) -> Res<Json<Message>> {
+    known(&app, &id)?;
+    check_text(&b.text)?;
+    let now = chrono::Local::now();
+    let due = when::parse_due(&b.at, now).ok_or_else(|| bad("Pick a time in the future"))?;
+    let sid = format!("sched-{}-{}", when::now_ms(), SCHED_SEQ.fetch_add(1, Ordering::Relaxed));
+    app.store().add_message(&id, &sid, due.timestamp_millis(), true, &b.text, true).map_err(internal)?;
+    Ok(Json(Message { id: sid, at: when::due_label(due.timestamp_millis(), now), t: b.text, me: true, read: false, sched: true, pf: None }))
+}
+
+#[derive(Deserialize)]
+struct ReadBody { receipt: bool }
+
+async fn read(State(app): State<Arc<App>>, Path(id): Path<String>, Json(b): Json<ReadBody>) -> Res<StatusCode> {
+    known(&app, &id)?;
+    let newest = app.store().mark_room_read(&id).map_err(internal)?;
+    if let Some(event) = newest {
+        app.mx.receipt(&id, &event, !b.receipt).await.map_err(upstream)?;
+    }
+    Ok(StatusCode::NO_CONTENT)
+}
+
+#[derive(Deserialize)]
+struct ChatPatch { muted: Option<bool>, prio: Option<i64> }
+
+async fn patch_chat(State(app): State<Arc<App>>, Path(id): Path<String>, Json(b): Json<ChatPatch>) -> Res<StatusCode> {
+    known(&app, &id)?;
+    if let Some(p) = b.prio {
+        if !(0..=5).contains(&p) { return Err(bad("Priority is 0 to 5")) }
+        app.store().set_flag(&id, Setting::Prio, p).map_err(internal)?;
+    }
+    if let Some(m) = b.muted { app.store().set_flag(&id, Setting::Muted, m as i64).map_err(internal)?; }
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn block(State(app): State<Arc<App>>, Path(id): Path<String>, Json(scope): Json<BlockScope>) -> Res<StatusCode> {
+    known(&app, &id)?;
+    match scope {
+        BlockScope::Hide => {
+            let users: Vec<String> = app.mx.others(&id).await.map_err(upstream)?.into_iter().map(|(u, _)| u).collect();
+            app.mx.ignore(&users).await.map_err(upstream)?;
+            app.store().set_flag(&id, Setting::Hidden, 1).map_err(internal)?;
+            Ok(StatusCode::NO_CONTENT)
+        }
+        // No bridge with a block command is wired up yet, so a real block must happen in the platform's own app.
+        BlockScope::Platform { .. } | BlockScope::Everywhere => Err((
+            StatusCode::NOT_IMPLEMENTED,
+            "This chat's bridge can't block yet. Block them in the app itself".into(),
+        )),
+    }
+}
+
+fn modes(app: &App) -> Res<Modes> {
+    Ok(app.store().get("modes").map_err(internal)?.and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default())
+}
+
+async fn get_modes(State(app): State<Arc<App>>) -> Res<Json<Modes>> { modes(&app).map(Json) }
+
+async fn patch_modes(State(app): State<Arc<App>>, Json(p): Json<ModesPatch>) -> Res<Json<Modes>> {
+    let next = modes(&app)?.apply(p).map_err(|e| bad(&e))?;
+    app.store().set("modes", &serde_json::to_string(&next).map_err(internal)?).map_err(internal)?;
+    Ok(Json(next))
+}
+
+/// No bridges run in stage 1, so there is nothing to report as down.
+async fn bridges() -> Json<Vec<serde_json::Value>> { Json(vec![]) }

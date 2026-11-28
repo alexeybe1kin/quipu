@@ -1,5 +1,8 @@
 # Server API (what social-core implements)
 
+social-core lives in [../server](../server). In stage 1 it implements every route below except real
+platform blocks (no bridges yet: `501`), and one chat is one Matrix room.
+
 The app talks to one server, **social-core**, which runs on your home machine next to a Matrix
 homeserver and the mautrix bridges. This file is the whole contract: the client side lives in
 `src/core/server.ts` and the shapes in `src/core/types.ts`. Change all three together.
@@ -15,7 +18,9 @@ homeserver and the mautrix bridges. This file is the whole contract: the client 
   state.
 - Live updates: a WebSocket at `{base}/v1/events`. The first frame from the client is
   `{"type":"auth","token":"..."}`. After that the server sends one `ServerEvent` JSON object per
-  frame. The client reconnects with backoff (1 s doubling to 30 s).
+  frame. The client reconnects with backoff (1 s doubling to 30 s). Events sent while it was
+  disconnected are not replayed: after a reconnect the client reloads `GET /chats` and applies
+  each chat as a `chat` event.
 
 ## Routes
 
@@ -61,6 +66,12 @@ Real blocks act on the outside world, so the app asks the owner to confirm first
 
 ## Mapping to Matrix (implementation notes for social-core)
 
+- `Platform` comes from the bridge's puppet users in the room (`@whatsapp_…` → `wa`, `@discord_…` →
+  `dc`). A plain Matrix room with no bridge is `mx`.
+- Messages are Matrix events: `Message.id` is the event id, so the echo of a message the app just
+  sent is recognised and not shown twice.
+- `read` with `receipt: false` sends a private receipt (`m.read.private`): it clears unread on
+  every device of the owner without telling the other side.
 - One Quipu `Chat` is one *person*, who may span several bridged Matrix rooms (`pfs`). social-core
   merges them; `Message.pf` says which room a message came through.
 - `prio`, `label`, `muted`, `receipts`, `dndPass` and `aiOff` are Quipu settings. Store them in

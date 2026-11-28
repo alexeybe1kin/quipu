@@ -39,8 +39,12 @@ function Segments() {
   );
 }
 
+/** Flags that mean someone is waiting on the owner or going quiet (set by social-core's AI step). */
+const WAITING = new Set(["urg", "wait", "seen", "new", "quiet"]);
+
 export function ChatList() {
   const s = useStore();
+  const waiting = s.chats.filter(c => c.flag && WAITING.has(c.flag));
   return (
     <div className="scroll" id="list">
       <div className="top">
@@ -55,8 +59,8 @@ export function ChatList() {
       </div>
       <LiveCapsule open={s.emOpen} onToggle={toggleEm} />
       <ModeBanner /><BridgeBanner />
-      <button className="waitline" onClick={() => openSheet("attn")}><Icon n="clock" c="s18" />
-        <span><b>4 waiting on you</b> · Maya, Tomás, Alex, Sam</span><Icon n="chev" c="s18 rot" /></button>
+      {waiting.length ? <button className="waitline" onClick={() => openSheet("attn")}><Icon n="clock" c="s18" />
+        <span><b>{waiting.length} waiting on you</b> · {waiting.map(c => c.name).join(", ")}</span><Icon n="chev" c="s18 rot" /></button> : null}
       {visibleChats(s).map(c => <ChatRow key={c.id} c={c} />)}
       <p className="hint">Swipe a chat to mark read or mute. Hold it for more</p>
     </div>

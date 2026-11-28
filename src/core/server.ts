@@ -38,9 +38,19 @@ export function serverBackend(base: string, token?: string): Backend {
       let ws: WebSocket | null = null;
       let stopped = false;
       let delay = 1000;
+      let connected = false;
+      /* Events sent while the socket was down are lost, so after a reconnect reload every chat. */
+      const catchUp = () => call<Chat[]>("GET", "/chats")
+        .then(chats => { if (!stopped) chats.forEach(chat => onEvent({ type: "chat", chat })); })
+        .catch(() => { /* the next reconnect tries again */ });
       const open = () => {
         ws = new WebSocket(`${root.replace(/^http/, "ws")}/v1/events`);
-        ws.onopen = () => { delay = 1000; if (token) ws?.send(JSON.stringify({ type: "auth", token })); };
+        ws.onopen = () => {
+          delay = 1000;
+          if (token) ws?.send(JSON.stringify({ type: "auth", token }));
+          if (connected) void catchUp();
+          connected = true;
+        };
         ws.onmessage = m => { try { onEvent(JSON.parse(String(m.data)) as ServerEvent); } catch { /* ignore malformed frame */ } };
         ws.onclose = () => { if (!stopped) setTimeout(open, (delay = Math.min(delay * 2, 30000))); };
       };

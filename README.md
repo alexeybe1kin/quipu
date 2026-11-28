@@ -29,9 +29,11 @@ message system without letters. Quipu ties all your threads into one cord.
   picks one of two implementations:
   - `mock.ts`: sample people and chats. It runs with no server and is the default.
   - `server.ts`: talks to **social-core** on your home server over HTTP and WebSocket.
-- **Server** is a separate project, not in this repo. social-core sits in front of a Matrix
-  homeserver and the mautrix bridges. The app never talks to Matrix or the bridges directly;
-  social-core turns them into the small API in [docs/server-api.md](docs/server-api.md).
+- **Server** (`server/`) is **social-core**, a separate Rust program that runs on your home machine.
+  It sits in front of a Matrix homeserver and the mautrix bridges. The app never talks to Matrix or
+  the bridges directly; social-core turns them into the small API in
+  [docs/server-api.md](docs/server-api.md). How to run it, with a local Matrix server and a test
+  person to chat with: [server/README.md](server/README.md).
 
 ## Quick start
 
@@ -54,7 +56,9 @@ VITE_QUIPU_SERVER=http://quipu-home:8787   # your social-core address (a Tailsca
 VITE_QUIPU_TOKEN=...                       # device token from social-core
 ```
 
-If `VITE_QUIPU_SERVER` is unset, the app uses the sample data. Git ignores `.env.local`. Never
+If `VITE_QUIPU_SERVER` is unset, the app uses the sample data. To try the real thing on one
+computer, start the local test server from [server/README.md](server/README.md) and use
+`VITE_QUIPU_SERVER=http://127.0.0.1:8787`. Git ignores `.env.local`. Never
 commit server addresses or tokens: this repo is meant to be public.
 
 [docs/server-api.md](docs/server-api.md) lists what social-core must answer: about a dozen REST
@@ -90,8 +94,10 @@ src-tauri/
   src/lib.rs     Tauri commands: cache_save, cache_load, cache_search
   src/cache.rs   SQLite + FTS5 cache, with a unit test
   gen/android/   generated Android project
+server/          social-core, the home server (Rust: axum, Matrix sync, SQLite); see server/README.md
 docs/
   server-api.md  the contract social-core implements
+  shots/         screenshots (live-*.png: the app on the local test server)
 ```
 
 ## Checks
@@ -99,6 +105,7 @@ docs/
 ```bash
 npm run build                          # TypeScript + production bundle
 cd src-tauri && cargo test             # Rust core tests
+cd server && cargo test                # social-core tests
 ```
 
 ## Principles

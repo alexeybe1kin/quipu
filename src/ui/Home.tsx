@@ -3,11 +3,11 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 import { openChat, openSheet, toast, toggleSummary } from "../state/actions";
 import { sayHi } from "../state/chatActions";
-import { REACH, chatById, isDown, isEm, last } from "../state/selectors";
+import { REACH, chatById, isEm, last } from "../state/selectors";
 import { useStore } from "../state/store";
 import { Avatar } from "./Avatar";
 import { ModePill } from "./Banners";
-import { Icon, PF_KEYS } from "./Icons";
+import { Icon } from "./Icons";
 import { LiveCapsule } from "./LiveCapsule";
 
 function Row({ id, a, b, btn, act }: { id: string; a: ReactNode; b: ReactNode; btn?: string; act?: () => void }) {
@@ -38,14 +38,16 @@ export function Home({ inPane }: { inPane: boolean }) {
   const em = s.chats.find(c => isEm(c, s));
   const parts = [em ? "1 emergency" : "", needs.length ? `${needs.length} ${needs.length === 1 ? "person" : "people"} waiting` : ""].filter(Boolean);
   const title = parts.length ? parts.join(" and ") : "Nothing needs you";
-  const up = PF_KEYS.filter(p => !isDown(s, p)).length;
+  const up = s.bridges.filter(b => b.up).length;
+  const apps = s.bridges.length ? `${up} of ${s.bridges.length} apps` : "No apps connected";
+  const has = (...ids: string[]) => ids.some(id => chatById(s, id));
   const modes = () => openSheet("modes");
   return (
     <div className="scroll home"><div className="home-pad">
       {inPane ? <h1 className="htitle">{title}</h1> : <><header className="lt"><h1>Home</h1><ModePill /></header><p className="htitle sm">{title}</p></>}
       <p className="hstat"><button onClick={modes}>{s.modes.reach === "all" ? "Everyone can reach you" : REACH[s.modes.reach].name}</button>
         {" · "}<button onClick={modes}>{s.modes.offline ? "Offline" : "Online"}</button>
-        {" · "}<button onClick={() => openSheet("apps")}>{up} of 5 apps</button> · Digest 21:00</p>
+        {" · "}<button onClick={() => openSheet("apps")}>{apps}</button> · Digest 21:00</p>
       {em ? <LiveCapsule open={emOpen} onToggle={() => setEmOpen(!emOpen)} />
         : s.handled ? <p className="hnote">Irina's emergency marked handled</p> : null}
       <div className="aichips">
@@ -58,11 +60,11 @@ export function Home({ inPane }: { inPane: boolean }) {
       <h4 className="hh">Needs you</h4>
       {needs.length ? needs.map(c => <Row key={c.id} id={c.id} a={<><b>{c.name}</b> {last(c).t}</>} b={`Suggested: ${c.suggest?.[0]}`} btn="Reply" />)
         : <p className="hnote">Nobody right now</p>}
-      <h4 className="hh">Waiting and going quiet</h4>
+      {has("tomas", "sam", "alex") ? <h4 className="hh">Waiting and going quiet</h4> : null}
       <Row id="tomas" a={<><b>Tomás</b> saw you read it 3 h ago</>} b="“are you coming on saturday?”" btn="Answer" />
       <Row id="sam" a={<><b>Sam</b> hasn't answered in 3 days</>} b="You checked in on Wednesday" btn="Say hi" act={() => sayHi("sam")} />
       <Row id="alex" a={<><b>Alex</b> is new, 3 messages in 40 min</>} b="Read receipts held" btn="Review" />
-      <h4 className="hh">Today</h4>
+      {has("lena", "jonas") ? <h4 className="hh">Today</h4> : null}
       <Row id="lena" a={<>Streak with <b>Lena</b>, 23 days</>} b="Send something between 19:00 and 21:00" />
       <Row id="jonas" a={<>To <b>Jonas</b> at 09:00</>} b="“checked it, looks good”" />
     </div></div>

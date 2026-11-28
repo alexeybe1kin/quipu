@@ -1,0 +1,93 @@
+//! social-core: the Quipu server. It sits between the Quipu apps and a Matrix homeserver (with its
+//! mautrix bridges), keeps its own store and turns Matrix into the small API in docs/server-api.md.
+
+mod api;
+mod config;
+mod matrix;
+mod model;
+mod store;
+mod sync;
+mod when;
+mod ws;
+
+use model::Event;
+use std::sync::{Arc, Mutex, MutexGuard};
+use std::time::Duration;
+use tokio::sync::broadcast;
+
+/// How often due scheduled messages are looked for.
+const SCHEDULE_TICK: Duration = Duration::from_secs(10);
+
+pub struct App {
+    store: Mutex<store::Store>,
+    pub mx: matrix::Matrix,
+    pub tx: broadcast::Sender<Event>,
+    tokens: Vec<String>,
+    password: String,
+}
+
+impl App {
+    pub fn store(&self) -> MutexGuard<'_, store::Store> {
+        self.store.lock().unwrap_or_else(|p| p.into_inner())
+    }
+    pub fn emit(&self, e: Event) { let _ = self.tx.send(e); } // no listeners is fine
+
+    /// Uses the saved Matrix session when it still works, else logs in with the password.
+    pub async fn login(&self) -> Result<(), String> {
+        let saved = self.store().get("mx_token").map_err(|e| e.to_string())?;
+        if let Some(t) = saved {
+            self.mx.set_token(&t);
+            if self.mx.whoami().await.is_ok_and(|u| u == self.mx.user) { return Ok(()) }
+        }
+        let token = self.mx.login(&self.password).await.map_err(|e| e.to_string())?;
+        self.store().set("mx_token", &token).map_err(|e| e.to_string())
+    }
+}
+
+/// Sends scheduled messages when they fall due. A failed send stays queued and is tried next tick.
+async fn scheduler(app: Arc<App>) {
+    loop {
+        tokio::time::sleep(SCHEDULE_TICK).await;
+        let due = match app.store().due(when::now_ms()) { Ok(d) => d, Err(e) => { tracing::error!("{e}"); continue } };
+        for (id, room, text) in due {
+            match app.mx.send_text(&room, &text).await {
+                Ok(event) => {
+                    let _ = app.store().remove_message(&id);
+                    if let Err(e) = app.record_sent(&room, &event, &text) { tracing::error!("{e:?}") }
+                    let chat = app.store().chat(&room).ok().flatten();
+                    if let Some(chat) = chat { app.emit(Event::Chat { chat }) } // drops the "scheduled" bubble
+                }
+                Err(e) => tracing::warn!("scheduled send to {room}: {e}"),
+            }
+        }
+    }
+}
+
+#[tokio::main]
+async fn main() {
+    tracing_subscriber::fmt()
+        .with_env_filter(tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "quipu_server=info".into()))
+        .init();
+    let cfg = match config::Config::from_env() { Ok(c) => c, Err(e) => { eprintln!("{e}"); std::process::exit(2) } };
+    let store = match store::Store::open(&cfg.db) { Ok(s) => s, Err(e) => { eprintln!("opening {}: {e}", cfg.db); std::process::exit(2) } };
+    let (tx, _) = broadcast::channel(256);
+    let app = Arc::new(App {
+        store: Mutex::new(store),
+        mx: matrix::Matrix::new(&cfg.matrix_url, &cfg.matrix_user),
+        tx,
+        tokens: cfg.tokens.clone(),
+        password: cfg.matrix_password.clone(),
+    });
+    if let Err(e) = app.login().await { eprintln!("Matrix login as {}: {e}", cfg.matrix_user); std::process::exit(1) }
+    tracing::info!("signed in to Matrix as {}", cfg.matrix_user);
+
+    tokio::spawn(sync::run(app.clone()));
+    tokio::spawn(scheduler(app.clone()));
+
+    let listener = match tokio::net::TcpListener::bind(cfg.listen).await { Ok(l) => l, Err(e) => { eprintln!("listen {}: {e}", cfg.listen); std::process::exit(1) } };
+    tracing::info!("social-core listening on {}", cfg.listen);
+    let shutdown = async { let _ = tokio::signal::ctrl_c().await; };
+    if let Err(e) = axum::serve(listener, api::router(app, &cfg.origins)).with_graceful_shutdown(shutdown).await {
+        eprintln!("server: {e}");
+    }
+}

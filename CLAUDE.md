@@ -5,8 +5,9 @@ Read README.md first (architecture, commands), then docs/server-api.md if you to
 ## Rules
 - The UI reaches the outside world only through `src/core/backend.ts`. Never call `fetch` or
   Tauri `invoke` from components: use `getBackend()` or `src/core/cache.ts`.
-- Changing a data shape means changing `src/core/types.ts`, `docs/server-api.md` and
-  `src/core/server.ts` together, and the mock too if the field is shown.
+- Changing a data shape means changing `src/core/types.ts`, `docs/server-api.md`,
+  `src/core/server.ts` and `server/src/model.rs` together, and the mock too if the field is shown.
+- `server/` is social-core. Its secrets live only in the git-ignored `server/.env`.
 - Rust core: Tauri commands go in `src-tauri/src/lib.rs`, and each piece of logic gets its own
   module with a unit test. No network code in Rust unless a feature truly needs it; the backend
   layer reaches the server.
@@ -17,5 +18,5 @@ Read README.md first (architecture, commands), then docs/server-api.md if you to
 - Use a branch per change. Once the first release exists, never commit to `main` directly.
 
 ## Done means
-`npm run build` and `cargo test` (in src-tauri) pass. UI work also needs screenshots at 390, 768
+`npm run build`, `cargo test` in `src-tauri` and `cargo test` in `server` pass. UI work also needs screenshots at 390, 768
 and 1440 px wide, with a clean browser console.
