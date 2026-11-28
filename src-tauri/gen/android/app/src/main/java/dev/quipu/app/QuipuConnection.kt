@@ -140,7 +140,7 @@ class QuipuConnection : Service() {
     if (appVisible) return
     val chat = e.optString("chatId")
     val n = NotificationCompat.Builder(this, CH_MESSAGES)
-      .setSmallIcon(R.drawable.ic_stat_quipu).setColor(0xFFFF8A65.toInt()) // the logo's warm accent
+      .setSmallIcon(R.drawable.ic_stat_quipu)
       .setContentTitle(e.optString("title", "Quipu")).setContentText(e.optString("body"))
       .setStyle(NotificationCompat.BigTextStyle().bigText(e.optString("body")))
       .setCategory(NotificationCompat.CATEGORY_MESSAGE).setPriority(NotificationCompat.PRIORITY_HIGH)

@@ -1,5 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="80 96 352 352">
-<!-- One-colour silhouette for small notification icons: the bubble in white, the quipu cut out. -->
-<defs><mask id="m"><path d="M176 112 H336 A80 80 0 0 1 416 192 V284 A80 80 0 0 1 336 364 H214 L138 418 L150 352 A80 80 0 0 1 96 284 V192 A80 80 0 0 1 176 112 Z" fill="#fff"/><g fill="none" stroke="#000" stroke-linecap="round"><path d="M168 184 Q256 162 344 184" stroke-width="22"/><path d="M200 180 V300" stroke-width="15"/><path d="M256 172 V318" stroke-width="15"/><path d="M312 180 V290" stroke-width="15"/></g><g fill="#000"><circle cx="200" cy="262" r="19"/><circle cx="256" cy="232" r="19"/><circle cx="256" cy="282" r="19"/><circle cx="312" cy="222" r="16"/><circle cx="312" cy="258" r="16"/></g></mask></defs>
-<rect x="0" y="0" width="512" height="512" fill="#fff" mask="url(#m)"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="88 88 336 336">
+<!-- The mark alone, white on transparent: notification icons, badges and the wordmark. -->
+<path d="M256 96 A160 160 0 0 0 96 256 A160 160 0 0 0 256 416 H416 V256 A160 160 0 0 0 256 96 Z M256 172 A84 84 0 0 1 340 256 A84 84 0 0 1 256 340 A84 84 0 0 1 172 256 V172 Z" fill="#fff" fill-rule="evenodd"/>
 </svg>

@@ -1,8 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-<!-- Quipu icon: a chat bubble holding a quipu (one main cord with knotted cords hanging from it).
-     Warm accent (--warm-1 #ffb46b to --warm-2 #ff6f61) on black (--bg). Source for every app icon. -->
-<defs><linearGradient id="w" x1="0" y1="0" x2="512" y2="512" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ffb46b"/><stop offset="1" stop-color="#ff6f61"/></linearGradient></defs>
+<!-- Quipu icon. The mark is a Q and a chat bubble at once: a round bubble whose one square corner is
+     the Q's tail; the hole is a smaller bubble cornered the other way (a reply). White on black. -->
 <rect width="512" height="512" rx="114" fill="#000"/>
-<path d="M176 112 H336 A80 80 0 0 1 416 192 V284 A80 80 0 0 1 336 364 H214 L138 418 L150 352 A80 80 0 0 1 96 284 V192 A80 80 0 0 1 176 112 Z" fill="url(#w)"/>
-<g fill="none" stroke="#000" stroke-linecap="round"><path d="M168 184 Q256 162 344 184" stroke-width="22"/><path d="M200 180 V300" stroke-width="15"/><path d="M256 172 V318" stroke-width="15"/><path d="M312 180 V290" stroke-width="15"/></g><g fill="#000"><circle cx="200" cy="262" r="19"/><circle cx="256" cy="232" r="19"/><circle cx="256" cy="282" r="19"/><circle cx="312" cy="222" r="16"/><circle cx="312" cy="258" r="16"/></g>
+<path d="M256 96 A160 160 0 0 0 96 256 A160 160 0 0 0 256 416 H416 V256 A160 160 0 0 0 256 96 Z M256 172 A84 84 0 0 1 340 256 A84 84 0 0 1 256 340 A84 84 0 0 1 172 256 V172 Z" transform="translate(256 256) scale(.78) translate(-256 -256)" fill="#fff" fill-rule="evenodd"/>
 </svg>
