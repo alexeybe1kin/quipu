@@ -48,6 +48,7 @@ pub fn router(app: Arc<App>, origins: &[String]) -> Router {
         .route("/v1/bridges", get(bridges))
         .route("/v1/people/{user}/dm", get(dm))
         .merge(crate::people::routes())
+        .merge(crate::clips::owner_routes())
         .route("/v1/bridges/{pf}/login", post(login_start))
         .route("/v1/bridges/{pf}/login/{id}/wait", post(login_wait))
         .route("/v1/bridges/{pf}/login/{id}/cancel", post(login_cancel))
@@ -56,6 +57,7 @@ pub fn router(app: Arc<App>, origins: &[String]) -> Router {
     owner
         .route("/v1/events", get(crate::ws::events))
         .route("/v1/media/{server}/{mid}", get(crate::media::get))
+        .merge(crate::clips::public_routes())
         .route("/health", get(|| async { "ok" }))
         .layer(cors)
         .with_state(app)

@@ -39,6 +39,10 @@ impl Signer {
         if let Some((w, h)) = thumb { p.push_str(&format!("&w={w}&h={h}")) }
         Some(p)
     }
+
+    /// A fetched clip's video: `/v1/clips/{key}/video?s=…` (signed apart from Matrix media by the "clip" prefix).
+    pub fn clip_path(&self, key: &str) -> String { format!("/v1/clips/{key}/video?s={}", self.sig("clip", key)) }
+    pub fn clip_ok(&self, key: &str, sig: &str) -> bool { self.ok("clip", key, sig) }
 }
 
 #[derive(Deserialize)]

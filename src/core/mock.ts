@@ -181,6 +181,7 @@ export function mockBackend(): Backend {
     bridges: async () => bridgeList.map(b => ({ ...b })),
     connectStart: async () => { throw new Error("Connecting an app needs your own server"); },
     connectWait: async () => { throw new Error("Connecting an app needs your own server"); },
+    clip: async () => { throw new Error("Playing videos needs your own server"); },
     connectSubmit: async () => { throw new Error("Connecting an app needs your own server"); },
     connectCancel: async () => {},
     subscribe(onEvent) {

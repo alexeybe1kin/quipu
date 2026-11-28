@@ -55,6 +55,7 @@ pub fn build(r: &Row, cx: &Ctx) -> Message {
     m.media = media(c, cx.signer);
     m.t = if m.media.is_some() { shown_text(&caption(c)) } else { shown_text(&strip_reply_fallback(&r.body)) };
     m.preview = preview(c, cx.signer);
+    m.clip = crate::clips::first_clip(&m.t).or_else(|| m.preview.as_ref().and_then(|p| crate::clips::clip_url(&p.url)));
     m.poll = crate::poll::view(c, cx.votes.get(&r.id).map(Vec::as_slice).unwrap_or_default())
         .or_else(|| crate::poll::from_fallback(&r.body));
     if m.poll.is_some() { m.t = String::new() }

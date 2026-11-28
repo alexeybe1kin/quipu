@@ -1,5 +1,5 @@
 import type { Backend } from "./backend";
-import type { BlockScope, Bridge, Chat, Contact, ContactCandidate, LoginStep, Message, Modes, Platform, ServerEvent } from "./types";
+import type { BlockScope, Bridge, Chat, Clip, Contact, ContactCandidate, LoginStep, Message, Modes, Platform, ServerEvent } from "./types";
 
 /**
  * Backend that talks to social-core, the Quipu server on the home machine (Raspberry Pi).
@@ -59,6 +59,7 @@ export function serverBackend(base: string, token?: string): Backend {
     bridges: () => call<Bridge[]>("GET", "/bridges"),
     connectStart: (pf, flow) => call<LoginStep>("POST", `/bridges/${pf}/login`, flow ? { flow } : {}),
     connectWait: (pf, loginId, step) => call<LoginStep>("POST", `/bridges/${pf}/login/${id(loginId)}/wait`, step ? { step } : {}),
+    clip: url => call<Clip>("POST", "/clips", { url }).then(c => ({ ...c, video: abs(c.video) ?? "" })),
     connectSubmit: (pf, loginId, step, kind, values) =>
       call<LoginStep>("POST", `/bridges/${pf}/login/${id(loginId)}/submit`, { step, kind, values }),
     connectCancel: (pf, loginId) => call<void>("POST", `/bridges/${pf}/login/${id(loginId)}/cancel`),

@@ -33,6 +33,13 @@ export interface ReplyRef { id: string; who?: string; t: string; kind?: MediaKin
 /** Link preview the sender's app attached. */
 export interface LinkPreview { url: string; title?: string; desc?: string; img?: string }
 
+/** A TikTok or Instagram video the home server fetched: where to play it, its caption, counts and top comments. */
+export interface Clip {
+  url: string; video: string; text?: string; author?: string;
+  likes?: number; commentCount?: number; views?: number;
+  comments: { who: string; t: string; likes?: number }[];
+}
+
 /** One emoji under a message: how many people, and whether the owner is one of them. */
 export interface Reaction { k: string; n: number; me?: boolean }
 export interface PollOpt { id: string; t: string; n: number; me?: boolean; who?: string[] } // who: voters, "You" first
@@ -52,6 +59,7 @@ export interface Message {
   media?: Media;
   reply?: ReplyRef;
   preview?: LinkPreview;
+  clip?: string;       // a TikTok or Instagram video link the server can fetch and play here
   reacts?: Reaction[];
   uid?: string;        // groups: the sender's account id (tap the name to open your chat with them)
   face?: string;       // groups: the sender's photo

@@ -11,6 +11,10 @@ pub struct Config {
     pub matrix_password: String,
     pub origins: Vec<String>,
     pub bridges: Vec<crate::bridges::BridgeConf>,
+    /// Where fetched TikTok and Instagram videos are kept, and how to run yt-dlp (optional cookies file for it).
+    pub clips_dir: String,
+    pub ytdlp: Vec<String>,
+    pub ytdlp_cookies: Option<String>,
 }
 
 /// Loads `KEY=value` lines from `.env` into the process environment unless already set.
@@ -64,6 +68,9 @@ impl Config {
             matrix_password: need("MATRIX_PASSWORD")?,
             origins,
             bridges,
+            clips_dir: env::var("QUIPU_CLIPS_DIR").unwrap_or_else(|_| "clips".into()),
+            ytdlp: env::var("QUIPU_YTDLP").unwrap_or_else(|_| "yt-dlp".into()).split_whitespace().map(str::to_string).collect(),
+            ytdlp_cookies: env::var("QUIPU_YTDLP_COOKIES").ok().filter(|c| !c.is_empty()),
         })
     }
 }

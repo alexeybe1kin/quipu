@@ -3,6 +3,7 @@
 
 mod api;
 mod bridges;
+mod clips;
 mod config;
 mod matrix;
 mod media;
@@ -30,6 +31,7 @@ pub struct App {
     pub tx: broadcast::Sender<Event>,
     pub bridges: bridges::Bridges,
     pub signer: media::Signer,
+    pub clips: clips::Clips,
     pub refresh: sync::Refresher,
     tokens: Vec<String>,
     password: String,
@@ -87,6 +89,7 @@ async fn main() {
         tx,
         bridges: bridges::Bridges::new(std::mem::take(&mut cfg.bridges), &cfg.matrix_user),
         signer: media::Signer::new(&cfg.tokens),
+        clips: clips::Clips::new(cfg.clips_dir.clone().into(), cfg.ytdlp.clone(), cfg.ytdlp_cookies.clone()),
         refresh: Default::default(),
         tokens: cfg.tokens.clone(),
         password: cfg.matrix_password.clone(),

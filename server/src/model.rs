@@ -33,6 +33,9 @@ pub struct Message {
     pub reply: Option<ReplyRef>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub preview: Option<LinkPreview>,
+    /// A TikTok or Instagram video link the server can fetch and play (POST /v1/clips).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub clip: Option<String>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub reacts: Vec<Reaction>,
     #[serde(skip_serializing_if = "Option::is_none")]

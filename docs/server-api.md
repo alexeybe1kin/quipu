@@ -82,3 +82,15 @@ Real blocks act on the outside world, so the app asks the owner to confirm first
 - `prio`, `label`, `muted`, `receipts`, `dndPass` and `aiOff` are Quipu settings. Store them in
   social-core (or in Matrix room account data), never on the platforms.
 - AI fields (`flag`, `wait`, `suggest`) come from social-core's AI step. The app only displays them.
+
+## Clips (TikTok and Instagram videos)
+
+A message whose text or link preview holds a TikTok video or Instagram post/reel link carries `clip`: the link,
+cleaned of tracking (`https://www.instagram.com/reel/ABC`). Nothing is fetched until the owner asks:
+
+- `POST /v1/clips {url}` (device token) fetches the video once with yt-dlp (`QUIPU_YTDLP`, default `yt-dlp`;
+  optional `QUIPU_YTDLP_COOKIES`), keeps it in `QUIPU_CLIPS_DIR` (default `clips/`) and answers
+  `{url, video, text?, author?, likes?, commentCount?, views?, comments: [{who, t, likes?}]}` (top 30 comments
+  by likes). 400 for any other link, 502 when the site would not give the video. One fetch at a time, 100 MB cap,
+  3 minute limit.
+- `GET /v1/clips/{key}/video?s=…` (signed like media, supports Range) plays it.
