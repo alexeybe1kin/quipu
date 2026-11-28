@@ -82,6 +82,33 @@ async fn handle_room(app: &App, room: &str, data: &Value) -> Result<(), String> 
     Ok(())
 }
 
+/// The mautrix bridge bots (`@whatsappbot:…`, `@metabot:…`, …).
+fn is_bridge_bot(user: &str) -> bool {
+    const BOTS: [&str; 6] = ["whatsappbot", "metabot", "instagrambot", "discordbot", "telegrambot", "tiktokbot"];
+    let local = user.trim_start_matches('@').split(':').next().unwrap_or_default();
+    BOTS.contains(&local)
+}
+
+/// Bridges mark contact names with the platform, like "Maya (WA)"; Quipu shows the platform as a badge.
+fn strip_platform_suffix(name: &str) -> String {
+    for s in [" (WA)", " (WhatsApp)", " (Instagram)", " (Discord)", " (Telegram)"] {
+        if let Some(n) = name.strip_suffix(s) { return n.to_string() }
+    }
+    name.to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn tells_bridge_bots_and_names() {
+        assert!(is_bridge_bot("@whatsappbot:home"));
+        assert!(!is_bridge_bot("@whatsapp_4917:home"));
+        assert_eq!(strip_platform_suffix("Maya (WA)"), "Maya");
+        assert_eq!(strip_platform_suffix("Maya"), "Maya");
+    }
+}
+
 /// `content` is `{ "$event": { "m.read": { "@user": {...} } } }`; only receipts from others count.
 fn receipts(app: &App, room: &str, content: &Value) {
     for (event, kinds) in content.as_object().into_iter().flatten() {
@@ -96,16 +123,21 @@ fn receipts(app: &App, room: &str, content: &Value) {
 
 /// Names a room after its m.room.name, or else the other people in it, and finds its platform.
 async fn refresh_room(app: &App, room: &str, timeline: &[Value], state: &[Value]) -> Result<(), String> {
-    let others = app.mx.others(room).await.map_err(|e| e.to_string())?;
+    let all = app.mx.others(room).await.map_err(|e| e.to_string())?;
+    let (bots, people): (Vec<_>, Vec<_>) = all.into_iter().partition(|(id, _)| is_bridge_bot(id));
     let explicit = state.iter().chain(timeline).filter(|e| e["type"] == "m.room.name")
         .filter_map(|e| e["content"]["name"].as_str()).last().map(str::to_string);
     let name = explicit
-        .or_else(|| (!others.is_empty()).then(|| others.iter().map(|(_, n)| n.as_str()).collect::<Vec<_>>().join(", ")))
+        .or_else(|| (!people.is_empty()).then(|| people.iter().map(|(_, n)| n.as_str()).collect::<Vec<_>>().join(", ")))
+        .map(|n| strip_platform_suffix(&n))
         .unwrap_or_else(|| "Empty chat".into());
-    let ids: Vec<String> = others.into_iter().map(|(id, _)| id).collect();
+    let ids: Vec<String> = people.into_iter().map(|(id, _)| id).collect();
+    // A room with only a bridge bot in it is the bridge's own (its command chat or its space), not a person.
+    let bridge_room = ids.is_empty() && !bots.is_empty();
     let chat = {
         let store = app.store();
         store.upsert_room(room, &name, platform_of(&ids)).map_err(|e| e.to_string())?;
+        if bridge_room { store.set_flag(room, crate::store::Setting::Hidden, 1).map_err(|e| e.to_string())?; }
         store.chat(room).ok().flatten()
     };
     if let Some(chat) = chat { app.emit(Event::Chat { chat }) }

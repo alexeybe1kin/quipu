@@ -1,9 +1,9 @@
 /* Settings tab: your card, connected apps, notifications, modes, emergency rules, AI, privacy, folders, priorities. */
 import { goTab, openSheet, toast } from "../state/actions";
-import { REACH, isDown } from "../state/selectors";
+import { REACH, isDown, linkedBridges } from "../state/selectors";
 import { useStore } from "../state/store";
 import { ME } from "./Avatar";
-import { Icon, PF_KEYS, Pfb } from "./Icons";
+import { Icon, PF, Pfb } from "./Icons";
 import type { IconName } from "./Icons";
 
 function Row({ sq, t, d, onClick }: { sq: IconName; t: string; d: string; onClick?: () => void }) {
@@ -17,7 +17,10 @@ function Row({ sq, t, d, onClick }: { sq: IconName; t: string; d: string; onClic
 export function Settings() {
   const s = useStore();
   const r = REACH[s.modes.reach];
-  const dcDown = isDown(s, "dc");
+  const linked = linkedBridges(s);
+  const down = linked.filter(b => isDown(s, b.pf));
+  const apps = !linked.length ? "None connected yet"
+    : down.length ? `${down.map(b => PF[b.pf].name).join(", ")} disconnected` : `All ${linked.length} connected`;
   return (
     <div className="scroll">
       <header className="ph"><span className="sp" /><h2>Settings</h2>
@@ -26,8 +29,8 @@ export function Settings() {
         <span><b>You</b><span>{s.modes.offline ? "appear offline" : "online"} · {r.name}</span></span></button></div>
       <div className="grp">
         <button className="srow" onClick={() => openSheet("apps")}><span className="sq"><Icon n="link" /></span>
-          <span><div className="t">Connected apps</div><div className="d">{dcDown ? "Discord disconnected" : "All 5 connected"}</div></span>
-          <span className="lgs">{PF_KEYS.map(p => <Pfb key={p} pf={p} size={22} cls={isDown(s, p) ? "off" : ""} />)}</span></button>
+          <span><div className="t">Connected apps</div><div className="d">{apps}</div></span>
+          <span className="lgs">{linked.map(b => <Pfb key={b.pf} pf={b.pf} size={22} cls={isDown(s, b.pf) ? "off" : ""} />)}</span></button>
         <Row sq="bell" t="Notifications" d="Digest at 21:00, sounds" />
         <Row sq={r.icon} t="Modes" d={`${r.name}${s.modes.offline ? ", appear offline" : ""}`} onClick={() => openSheet("modes")} />
         <Row sq="siren" t="Emergency rules" d="Who can break through and how" />

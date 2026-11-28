@@ -1,5 +1,5 @@
 import type { Backend } from "./backend";
-import type { BlockScope, Bridge, Chat, Message, Modes, Platform, ServerEvent } from "./types";
+import type { BlockScope, Bridge, Chat, LoginStep, Message, Modes, Platform, ServerEvent } from "./types";
 
 /**
  * Backend that talks to social-core, the Quipu server on the home machine (Raspberry Pi).
@@ -34,6 +34,9 @@ export function serverBackend(base: string, token?: string): Backend {
     getModes: () => call<Modes>("GET", "/modes"),
     setModes: modes => call<Modes>("PATCH", "/modes", modes),
     bridges: () => call<Bridge[]>("GET", "/bridges"),
+    connectStart: pf => call<LoginStep>("POST", `/bridges/${pf}/login`),
+    connectWait: (pf, loginId) => call<LoginStep>("POST", `/bridges/${pf}/login/${id(loginId)}/wait`),
+    connectCancel: (pf, loginId) => call<void>("POST", `/bridges/${pf}/login/${id(loginId)}/cancel`),
     subscribe(onEvent: (e: ServerEvent) => void) {
       let ws: WebSocket | null = null;
       let stopped = false;

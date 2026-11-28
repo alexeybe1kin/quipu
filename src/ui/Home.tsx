@@ -3,7 +3,7 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 import { openChat, openSheet, toast, toggleSummary } from "../state/actions";
 import { sayHi } from "../state/chatActions";
-import { REACH, chatById, isEm, last } from "../state/selectors";
+import { REACH, chatById, isEm, last, linkedBridges } from "../state/selectors";
 import { useStore } from "../state/store";
 import { Avatar } from "./Avatar";
 import { ModePill } from "./Banners";
@@ -38,8 +38,8 @@ export function Home({ inPane }: { inPane: boolean }) {
   const em = s.chats.find(c => isEm(c, s));
   const parts = [em ? "1 emergency" : "", needs.length ? `${needs.length} ${needs.length === 1 ? "person" : "people"} waiting` : ""].filter(Boolean);
   const title = parts.length ? parts.join(" and ") : "Nothing needs you";
-  const up = s.bridges.filter(b => b.up).length;
-  const apps = s.bridges.length ? `${up} of ${s.bridges.length} apps` : "No apps connected";
+  const linked = linkedBridges(s);
+  const apps = linked.length ? `${linked.filter(x => x.up).length} of ${linked.length} apps` : "No apps connected";
   const has = (...ids: string[]) => ids.some(id => chatById(s, id));
   const modes = () => openSheet("modes");
   return (

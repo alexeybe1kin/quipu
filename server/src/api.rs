@@ -1,5 +1,6 @@
 //! The owner API the apps call (docs/server-api.md). Every route but /v1/events needs a device token.
 
+use crate::bridges::{BridgeConf, BridgeStatus, LoginStep};
 use crate::model::{BlockScope, Chat, Event, Message, Modes, ModesPatch};
 use crate::store::Setting;
 use crate::{App, config, when};
@@ -43,6 +44,9 @@ pub fn router(app: Arc<App>, origins: &[String]) -> Router {
         .route("/v1/chats/{id}/block", post(block))
         .route("/v1/modes", get(get_modes).patch(patch_modes))
         .route("/v1/bridges", get(bridges))
+        .route("/v1/bridges/{pf}/login", post(login_start))
+        .route("/v1/bridges/{pf}/login/{id}/wait", post(login_wait))
+        .route("/v1/bridges/{pf}/login/{id}/cancel", post(login_cancel))
         .route_layer(middleware::from_fn_with_state(app.clone(), require_token));
     owner
         .route("/v1/events", get(crate::ws::events))
@@ -173,5 +177,24 @@ async fn patch_modes(State(app): State<Arc<App>>, Json(p): Json<ModesPatch>) -> 
     Ok(Json(next))
 }
 
-/// No bridges run in stage 1, so there is nothing to report as down.
-async fn bridges() -> Json<Vec<serde_json::Value>> { Json(vec![]) }
+async fn bridges(State(app): State<Arc<App>>) -> Json<Vec<BridgeStatus>> { Json(app.bridges.status().await) }
+
+fn bridge<'a>(app: &'a App, pf: &str) -> Res<&'a BridgeConf> {
+    app.bridges.find(pf).ok_or((StatusCode::NOT_FOUND, "That app isn't set up on your server".into()))
+}
+/// A bridge's own error text is shown to the owner (for example "finish on your phone").
+fn login_err(e: String) -> (StatusCode, String) { tracing::warn!("login: {e}"); (StatusCode::BAD_GATEWAY, e) }
+
+async fn login_start(State(app): State<Arc<App>>, Path(pf): Path<String>) -> Res<Json<LoginStep>> {
+    let b = bridge(&app, &pf)?;
+    app.bridges.start_qr(b).await.map(Json).map_err(login_err)
+}
+async fn login_wait(State(app): State<Arc<App>>, Path((pf, id)): Path<(String, String)>) -> Res<Json<LoginStep>> {
+    let b = bridge(&app, &pf)?;
+    app.bridges.wait(b, &id).await.map(Json).map_err(login_err)
+}
+async fn login_cancel(State(app): State<Arc<App>>, Path((pf, id)): Path<(String, String)>) -> Res<StatusCode> {
+    let b = bridge(&app, &pf)?;
+    app.bridges.cancel(b, &id).await.map_err(login_err)?;
+    Ok(StatusCode::NO_CONTENT)
+}

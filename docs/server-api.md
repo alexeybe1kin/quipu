@@ -1,7 +1,7 @@
 # Server API (what social-core implements)
 
-social-core lives in [../server](../server). In stage 1 it implements every route below except real
-platform blocks (no bridges yet: `501`), and one chat is one Matrix room.
+social-core lives in [../server](../server). It implements every route below except real platform
+blocks (`501`), and one chat is one Matrix room. Stage 2 adds the WhatsApp bridge and linking it.
 
 The app talks to one server, **social-core**, which runs on your home machine next to a Matrix
 homeserver and the mautrix bridges. This file is the whole contract: the client side lives in
@@ -35,7 +35,10 @@ homeserver and the mautrix bridges. This file is the whole contract: the client 
 | POST | `/chats/{id}/block` | `BlockScope` | 204 | See below |
 | GET | `/modes` | – | `Modes` | |
 | PATCH | `/modes` | `Partial<Modes>` | `Modes` | Reach, duration, appear offline, soft landing |
-| GET | `/bridges` | – | `Bridge[]` | Up/down per platform, for the "Discord disconnected" banner |
+| GET | `/bridges` | – | `Bridge[]` | One per bridge set up on the server: `{ pf, up, since?, unlinked? }`. `unlinked: true` = running, no account linked yet (not "down") |
+| POST | `/bridges/{pf}/login` | – | `LoginStep` | Starts a QR login: `{ id, done: false, qr }`, `qr` is SVG text. `404` if that app isn't set up |
+| POST | `/bridges/{pf}/login/{id}/wait` | – | `LoginStep` | Blocks until the phone scans (`done: true`) or the code changes (new `qr`). `502` with the bridge's words on failure |
+| POST | `/bridges/{pf}/login/{id}/cancel` | – | 204 | Called when the owner closes the QR |
 
 ## Events (`ServerEvent`)
 

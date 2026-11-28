@@ -10,6 +10,7 @@ pub struct Config {
     pub matrix_user: String,
     pub matrix_password: String,
     pub origins: Vec<String>,
+    pub bridges: Vec<crate::bridges::BridgeConf>,
 }
 
 /// Loads `KEY=value` lines from `.env` into the process environment unless already set.
@@ -42,6 +43,13 @@ impl Config {
         let origins = env::var("QUIPU_ORIGINS")
             .unwrap_or_else(|_| "http://localhost:1420,http://tauri.localhost,tauri://localhost".into())
             .split(',').map(|o| o.trim().to_string()).filter(|o| !o.is_empty()).collect();
+        // A bridge is used when both its provisioning URL and secret are set (only WhatsApp so far).
+        let mut bridges = Vec::new();
+        if let (Ok(url), Ok(secret)) = (env::var("WA_PROVISION_URL"), env::var("WA_PROVISION_SECRET")) {
+            if !url.is_empty() && secret.len() >= 16 {
+                bridges.push(crate::bridges::BridgeConf { pf: "wa", url: url.trim_end_matches('/').to_string(), secret });
+            }
+        }
         Ok(Self {
             listen: env::var("QUIPU_LISTEN").unwrap_or_else(|_| "127.0.0.1:8787".into()).parse().map_err(|e| format!("QUIPU_LISTEN: {e}"))?,
             db: env::var("QUIPU_DB").unwrap_or_else(|_| "quipu-server.sqlite".into()),
@@ -50,6 +58,7 @@ impl Config {
             matrix_user: need("MATRIX_USER")?,
             matrix_password: need("MATRIX_PASSWORD")?,
             origins,
+            bridges,
         })
     }
 }

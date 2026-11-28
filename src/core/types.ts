@@ -52,7 +52,11 @@ export interface Modes {
   softLanding: boolean;
 }
 
-export interface Bridge { pf: Platform; up: boolean; since?: string }
+/** A bridge on the home server. `unlinked`: it runs, but no account is connected yet (offer Connect). */
+export interface Bridge { pf: Platform; up: boolean; since?: string; unlinked?: boolean }
+
+/** One step of connecting an app: a QR code (SVG) to scan with the phone, or done. */
+export interface LoginStep { id: string; done: boolean; qr?: string }
 
 /** How far a block goes. hide = only in Quipu, the other side is never told. */
 export type BlockScope = { kind: "hide" } | { kind: "platform"; pf: Platform } | { kind: "everywhere" };

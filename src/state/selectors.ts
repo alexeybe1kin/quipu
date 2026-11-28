@@ -1,5 +1,5 @@
 /* Derived values and fixed tables: reach modes, durations, last message, emergency, sorting. */
-import type { Platform, Reach } from "../core/types";
+import type { Bridge, Platform, Reach } from "../core/types";
 import type { IconName } from "../ui/Icons";
 import type { AppState, ChatView, MsgView } from "./store";
 
@@ -19,7 +19,9 @@ export const last = (c: ChatView): MsgView => c.msgs.filter(m => !m.sched).slice
 export const isEm = (c: ChatView, s: AppState): boolean => c.flag === "em" && !s.handled;
 export const held = (c: ChatView, s: AppState): boolean => s.modes.offline || c.receipts === "hold";
 export const pfsOf = (c: ChatView): Platform[] => c.pfs || [c.pf];
-export const isDown = (s: AppState, pf: Platform): boolean => s.bridges.some(b => b.pf === pf && !b.up);
+export const isDown = (s: AppState, pf: Platform): boolean => s.bridges.some(b => b.pf === pf && !b.up && !b.unlinked);
+/** Bridges with an account connected (an unlinked bridge only offers Connect). */
+export const linkedBridges = (s: AppState): Bridge[] => s.bridges.filter(b => !b.unlinked);
 export const downSince = (s: AppState, pf: Platform): string => s.bridges.find(b => b.pf === pf)?.since || "just now";
 export const isWide = (): boolean => window.innerWidth >= 700;
 

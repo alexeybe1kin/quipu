@@ -71,6 +71,9 @@ export function mockBackend(): Backend {
     getModes: async () => ({ ...modes }),
     setModes: async p => { modes = { ...modes, ...p }; return { ...modes }; },
     bridges: async () => bridgeList.map(b => ({ ...b })),
+    connectStart: async () => { throw new Error("Connecting an app needs your own server"); },
+    connectWait: async () => { throw new Error("Connecting an app needs your own server"); },
+    connectCancel: async () => {},
     subscribe(onEvent) {
       listeners.add(onEvent);
       /* Maya is typing in the sample scene; the event says so the way the server would. */

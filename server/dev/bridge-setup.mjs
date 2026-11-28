@@ -1,0 +1,86 @@
+#!/usr/bin/env node
+// Local dev only: prepares the mautrix-whatsapp bridge for the local Matrix server in dev/compose.yml.
+//   1. generates the bridge's default config in dev/whatsapp/ (git-ignored: it holds secrets)
+//   2. points it at the local homeserver, SQLite, the owner as admin, the provisioning secret from .env
+//   3. generates the appservice registration and registers it with continuwuity (admin room command)
+// Run from server/:  node dev/bridge-setup.mjs     then: docker compose ... up -d whatsapp
+
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+export const BRIDGE_IMAGE = "dock.mau.dev/mautrix/whatsapp:v0.2611.0";
+
+const here = dirname(fileURLToPath(import.meta.url));
+const dataDir = resolve(here, "whatsapp");
+const env = Object.fromEntries(readFileSync(join(here, "..", ".env"), "utf8").split(/\r?\n/)
+  .map(l => l.split(" #")[0].trim()).filter(l => l && !l.startsWith("#") && l.includes("="))
+  .map(l => [l.slice(0, l.indexOf("=")).trim(), l.slice(l.indexOf("=") + 1).trim()]));
+for (const k of ["MATRIX_URL", "MATRIX_USER", "MATRIX_PASSWORD", "WA_PROVISION_SECRET"]) {
+  if (!env[k]) throw new Error(`${k} is missing in server/.env`);
+}
+const domain = env.MATRIX_USER.split(":")[1];
+const runBridgeOnce = () => execFileSync("docker", ["run", "--rm", "-v", `${dataDir}:/data`, BRIDGE_IMAGE],
+  { stdio: "pipe", env: { ...process.env, MSYS_NO_PATHCONV: "1" } });
+
+/** Replaces `key: value` inside the top-level `section`, keeping indentation. Fails loudly if absent. */
+function set(text, section, key, value) {
+  const start = text.search(new RegExp(`^${section}:`, "m"));
+  if (start < 0) throw new Error(`no section ${section}`);
+  const from = text.indexOf("\n", start) + 1;
+  const next = text.slice(from).search(/^[a-z_]+:/m);
+  const end = next < 0 ? text.length : from + next;
+  const body = text.slice(start, end);
+  const re = new RegExp(`^(\\s+${key}:) .*$`, "m");
+  if (!re.test(body)) throw new Error(`no ${section}.${key}`);
+  return text.slice(0, start) + body.replace(re, `$1 ${value}`) + text.slice(end);
+}
+
+mkdirSync(dataDir, { recursive: true });
+const configPath = join(dataDir, "config.yaml");
+const regPath = join(dataDir, "registration.yaml");
+if (!existsSync(configPath)) runBridgeOnce();
+let c = readFileSync(configPath, "utf8");
+c = set(c, "homeserver", "address", "http://matrix:6167");
+c = set(c, "homeserver", "domain", domain);
+c = set(c, "appservice", "address", "http://whatsapp:29318");
+c = set(c, "appservice", "hostname", "0.0.0.0");
+c = set(c, "database", "type", "sqlite3-fk-wal");
+c = set(c, "database", "uri", "file:/data/mautrix-whatsapp.db?_txlock=immediate");
+c = set(c, "provisioning", "shared_secret", env.WA_PROVISION_SECRET);
+c = set(c, "backfill", "enabled", "true"); // bring recent messages of existing chats after login
+c = c.replace(/^(\s+)"example\.com": user\n(\s+)"@admin:example\.com": admin$/m,
+  `$1"${domain}": user\n$2"${env.MATRIX_USER}": admin`);
+if (!c.includes(`"${env.MATRIX_USER}": admin`)) throw new Error("could not set bridge permissions");
+writeFileSync(configPath, c);
+if (!existsSync(regPath)) runBridgeOnce(); // writes registration.yaml and the tokens into config.yaml
+if (!existsSync(regPath)) throw new Error("the bridge did not write registration.yaml");
+console.log("bridge config and registration ready in dev/whatsapp/");
+
+// Register the appservice in continuwuity's admin room. The owner is the server's first user, so an admin.
+const base = env.MATRIX_URL.replace(/\/$/, "") + "/_matrix/client/v3";
+const mx = async (method, path, body, token) => {
+  const r = await fetch(base + path, { method,
+    headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    body: body === undefined ? undefined : JSON.stringify(body) });
+  return { status: r.status, json: await r.json().catch(() => ({})) };
+};
+const owner = env.MATRIX_USER.slice(1).split(":")[0];
+const login = await mx("POST", "/login", { type: "m.login.password", identifier: { type: "m.id.user", user: owner }, password: env.MATRIX_PASSWORD });
+if (login.status !== 200) throw new Error(`owner login failed: ${login.status}`);
+const token = login.json.access_token;
+try {
+  const room = (await mx("GET", `/directory/room/${encodeURIComponent(`#admins:${domain}`)}`, undefined, token)).json.room_id;
+  if (!room) throw new Error("admin room #admins not found");
+  const send = body => mx("PUT", `/rooms/${encodeURIComponent(room)}/send/m.room.message/q${Date.now()}${Math.random()}`, { msgtype: "m.text", body }, token);
+  const yaml = readFileSync(regPath, "utf8").trim();
+  const r = await send("!admin appservices register\n```\n" + yaml + "\n```");
+  if (r.status !== 200) throw new Error(`register command failed: ${r.status}`);
+  await new Promise(res => setTimeout(res, 1500));
+  const msgs = (await mx("GET", `/rooms/${encodeURIComponent(room)}/messages?dir=b&limit=3`, undefined, token)).json.chunk ?? [];
+  const reply = msgs.find(e => e.sender !== env.MATRIX_USER && e.type === "m.room.message");
+  console.log("server says:", reply?.content?.body?.split("\n")[0] ?? "(no reply yet)");
+} finally {
+  await mx("POST", "/logout", {}, token);
+}

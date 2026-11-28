@@ -48,3 +48,11 @@
  .sheet .grab{display:none}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* Connect an app: the QR from the bridge, on white so phones can read it, with the steps under it. */
+.qrbox{display:flex;flex-direction:column;align-items:center;gap:14px;margin:4px 20px 14px}
+.qrbox .qr{width:240px;height:240px;padding:12px;border-radius:18px;background:#fff;box-sizing:content-box}
+.qrbox .qrmsg{margin:24px 0 0;color:var(--text-2);font-size:14.5px;text-align:center}
+.qrbox ol{align-self:stretch;margin:0;padding-left:22px;color:var(--text-2);font-size:14.5px;line-height:1.6}
+.qrbox .qrrow{display:flex;gap:8px}
+.srow.off .t,.srow.off .d{opacity:.55}

@@ -17,6 +17,7 @@ chrono = { version = "0.4", default-features = false, features = ["clock", "std"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 urlencoding = "2"
+qrcode = { version = "0.14", default-features = false, features = ["svg"] }
 
 [profile.release]
 lto = true

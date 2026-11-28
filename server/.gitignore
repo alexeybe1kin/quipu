@@ -3,3 +3,4 @@ target/
 *.sqlite
 *.sqlite-*
 dev/.state.json
+dev/whatsapp/

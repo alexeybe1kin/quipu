@@ -22,8 +22,21 @@ the mautrix bridges, keeps its own small SQLite store, and turns Matrix into the
 - One chat is one Matrix room. A room with a bridge puppet (`@whatsapp_…`, `@discord_…`) gets that
   platform; a plain Matrix room is `mx`.
 
-Not yet: bridges (so `GET /bridges` is empty and real platform blocks answer `501`), merging one
-person's rooms from several apps into one chat, photos, the AI fields (`flag`, `wait`, `suggest`).
+## What works (stage 2: WhatsApp)
+
+- mautrix-whatsapp runs next to the Matrix server. `GET /v1/bridges` reports it: `unlinked` until
+  an account is linked, then up or down from the bridge's own login state.
+- Linking from the app: Settings, Connected apps, Connect. social-core asks the bridge for a QR
+  login, draws the QR as SVG and waits for the phone to scan it (the code refreshes by itself).
+  No password ever passes through Quipu; the phone approves the link.
+- Bridge bots and their command rooms are hidden; " (WA)" is dropped from contact names (the
+  platform shows as a badge).
+
+Not yet: other bridges, real platform blocks (`501`), merging one person's rooms from several apps
+into one chat, photos, the AI fields (`flag`, `wait`, `suggest`).
+
+WhatsApp may ban accounts that look automated, and a linked device drops after the phone has been
+offline for 14 days. Quipu only reads and sends what you do.
 
 ## Try it locally
 
@@ -61,6 +74,16 @@ node dev/maya.mjs read        # Maya reads your latest message: the app shows it
 node dev/maya.mjs last
 ```
 
+### Add the WhatsApp bridge
+
+```bash
+node dev/bridge-setup.mjs     # writes dev/whatsapp/config.yaml + registration (git ignores both) and registers it
+docker compose -f dev/compose.yml --env-file .env --profile bridges up -d whatsapp
+```
+
+Then restart social-core and press Connect next to WhatsApp in the app. It needs
+`WA_PROVISION_URL` and `WA_PROVISION_SECRET` in `.env` (see `.env.example`).
+
 ## Settings
 
 All from the environment (or `server/.env`):
@@ -72,6 +95,7 @@ All from the environment (or `server/.env`):
 | `QUIPU_TOKENS` | Comma-separated device tokens, at least 24 characters each. One per device; remove one to revoke it. |
 | `QUIPU_ORIGINS` | Browser origins allowed by CORS. Default: the Vite dev server and the Tauri app. |
 | `MATRIX_URL`, `MATRIX_USER`, `MATRIX_PASSWORD` | The owner's Matrix account. |
+| `WA_PROVISION_URL`, `WA_PROVISION_SECRET` | The WhatsApp bridge's provisioning API and its shared secret (16+ characters). Leave out to run without WhatsApp. |
 
 ## Checks
 
@@ -88,6 +112,7 @@ src/api.rs      the REST routes and the device-token check
 src/ws.rs       live events (token in the first frame)
 src/sync.rs     the Matrix sync loop
 src/matrix.rs   the Matrix client calls social-core uses
+src/bridges.rs  bridge status and QR login through the bridges' provisioning API
 src/store.rs    SQLite: rooms, messages, settings, scheduled messages
 src/model.rs    wire shapes, matching src/core/types.ts in the app
 src/when.rs     time labels and schedule parsing

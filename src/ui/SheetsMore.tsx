@@ -1,5 +1,5 @@
 /* The remaining sheets: send later / scheduled, block, sort, waiting on you, connected apps, priorities, new message. */
-import { closeSheet, fixBridge, openChat, openSheet, setNewPf, setSort } from "../state/actions";
+import { closeSheet, openChat, openSheet, setNewPf, setSort } from "../state/actions";
 import { blockGo, sayHi, schedCancel, schedEdit, schedNow, schedule } from "../state/chatActions";
 import { chatById, cx, downSince, isDown, pfsOf } from "../state/selectors";
 import { useStore } from "../state/store";
@@ -7,6 +7,9 @@ import type { ChatView, SortKey } from "../state/store";
 import { Avatar } from "./Avatar";
 import { Icon, PF, PF_KEYS, Pfb } from "./Icons";
 import { Radio, SRow } from "./SRow";
+import { ConnectQr } from "./Connect";
+import { useState } from "react";
+import type { Platform } from "../core/types";
 
 export function SchedSheet({ c }: { c: ChatView }) {
   const { draft } = useStore();
@@ -71,15 +74,25 @@ export function AttnSheet() {
 
 export function AppsSheet() {
   const s = useStore();
+  const [linking, setLinking] = useState<Platform | null>(null);
   return (
     <>
       <h3>Connected apps</h3><p className="sd">One inbox for all of them. Each runs on your own server.</p>
       {PF_KEYS.map(k => {
+        const b = s.bridges.find(x => x.pf === k);
         const down = isDown(s, k);
+        const state = !b ? "Not set up on your server" : b.unlinked ? "Not connected" : down ? `Disconnected ${downSince(s, k)}`
+          : k === "tt" ? "Connected · messages only" : "Connected";
+        const action = !b ? null
+          : b.unlinked || down ? <button className="mini press" onClick={() => setLinking(k)}>{b.unlinked ? "Connect" : "Reconnect"}</button>
+          : <span className="ck"><Icon n="check" c="s20" /></span>;
         return (
-          <div key={k} className="srow"><Pfb pf={k} size={36} />
-            <span><div className="t">{PF[k].name}</div><div className="d">{down ? `Disconnected ${downSince(s, k)}` : k === "tt" ? "Connected · messages only" : "Connected"}</div></span>
-            {down && k === "dc" ? <button className="mini press" onClick={fixBridge}>Fix</button> : <span className="ck"><Icon n="check" c="s20" /></span>}
+          <div key={k}>
+            <div className={cx("srow", !b && "off")}><Pfb pf={k} size={36} cls={b ? "" : "off"} />
+              <span><div className="t">{PF[k].name}</div><div className="d">{state}</div></span>
+              {linking === k ? null : action}
+            </div>
+            {linking === k ? <ConnectQr pf={k} onClose={() => setLinking(null)} /> : null}
           </div>
         );
       })}

@@ -1,0 +1,150 @@
+//! The mautrix bridges, reached through their provisioning API (bridgev2, /_matrix/provision/v3):
+//! which ones run, whether an account is linked and connected, and the QR login.
+
+use serde::Serialize;
+use serde_json::Value;
+use std::time::Duration;
+use urlencoding::encode;
+
+/// One bridge social-core may talk to.
+pub struct BridgeConf {
+    pub pf: &'static str,
+    pub url: String,
+    pub secret: String,
+}
+
+/// `Bridge` in the app. `unlinked: true` = the bridge runs but no account is connected yet.
+#[derive(Serialize, Debug, PartialEq)]
+pub struct BridgeStatus {
+    pub pf: &'static str,
+    pub up: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub since: Option<String>,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub unlinked: bool,
+}
+
+/// One step of a login, for the app: a QR to show, or done.
+#[derive(Serialize, Debug)]
+pub struct LoginStep {
+    pub id: String,
+    pub done: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub qr: Option<String>,
+}
+
+/// A bridge waits up to about a minute before it rotates the QR, so waits get a long time limit.
+const WAIT_LIMIT: Duration = Duration::from_secs(150);
+const QR_STEP: &str = "fi.mau.whatsapp.login.qr";
+
+pub struct Bridges {
+    list: Vec<BridgeConf>,
+    http: reqwest::Client,
+    owner: String,
+}
+
+/// Login states in which messages flow (see mautrix-go bridgev2/status).
+fn is_up(state: &str) -> bool { matches!(state, "CONNECTED" | "BACKFILLING") }
+
+impl Bridges {
+    pub fn new(list: Vec<BridgeConf>, owner: &str) -> Self {
+        let http = reqwest::Client::builder().timeout(WAIT_LIMIT).build().expect("HTTP client");
+        Self { list, http, owner: owner.to_string() }
+    }
+
+    pub fn find(&self, pf: &str) -> Option<&BridgeConf> { self.list.iter().find(|b| b.pf == pf) }
+
+    async fn call(&self, b: &BridgeConf, method: reqwest::Method, path: &str) -> Result<Value, String> {
+        let url = format!("{}/_matrix/provision/v3{path}?user_id={}", b.url, encode(&self.owner));
+        let mut rb = self.http.request(method.clone(), url).bearer_auth(&b.secret);
+        if method == reqwest::Method::POST { rb = rb.header("Content-Type", "application/json").body("{}") }
+        let res = rb.send().await.map_err(|e| format!("{} bridge: {e}", b.pf))?;
+        let status = res.status();
+        let v: Value = res.json().await.unwrap_or(Value::Null);
+        if !status.is_success() {
+            return Err(format!("{} bridge {path}: {status} {}", b.pf, v["errcode"].as_str().unwrap_or("")));
+        }
+        Ok(v)
+    }
+
+    /// Every configured bridge. A bridge that does not answer counts as down.
+    pub async fn status(&self) -> Vec<BridgeStatus> {
+        let mut out = Vec::new();
+        for b in &self.list {
+            out.push(match self.call(b, reqwest::Method::GET, "/whoami").await {
+                Ok(v) => status_of(b.pf, &v),
+                Err(e) => { tracing::warn!("{e}"); BridgeStatus { pf: b.pf, up: false, since: None, unlinked: false } }
+            });
+        }
+        out
+    }
+
+    pub async fn start_qr(&self, b: &BridgeConf) -> Result<LoginStep, String> {
+        step(&self.call(b, reqwest::Method::POST, "/login/start/qr").await?)
+    }
+
+    /// Waits for the phone to scan, or for the next QR.
+    pub async fn wait(&self, b: &BridgeConf, id: &str) -> Result<LoginStep, String> {
+        let path = format!("/login/step/{}/{QR_STEP}/display_and_wait", encode(id));
+        step(&self.call(b, reqwest::Method::POST, &path).await?)
+    }
+
+    pub async fn cancel(&self, b: &BridgeConf, id: &str) -> Result<(), String> {
+        self.call(b, reqwest::Method::POST, &format!("/login/cancel/{}", encode(id))).await.map(|_| ())
+    }
+}
+
+fn status_of(pf: &'static str, whoami: &Value) -> BridgeStatus {
+    let logins = whoami["logins"].as_array().cloned().unwrap_or_default();
+    let Some(login) = logins.first() else { return BridgeStatus { pf, up: false, since: None, unlinked: true } };
+    let state = login["state_event"].as_str().unwrap_or("UNKNOWN");
+    let up = is_up(state);
+    let since = (!up).then(|| login["state_ts"].as_i64()).flatten()
+        .map(|s| crate::when::label(s * 1000, chrono::Local::now()));
+    BridgeStatus { pf, up, since, unlinked: false }
+}
+
+/// Turns a bridge login step into what the app shows. Anything but a QR or "complete" is an error
+/// the owner must finish elsewhere (for example a passkey prompt on the phone).
+fn step(v: &Value) -> Result<LoginStep, String> {
+    let id = v["login_id"].as_str().ok_or("login step without login_id")?.to_string();
+    match (v["type"].as_str(), v["display_and_wait"]["type"].as_str()) {
+        (Some("complete"), _) => Ok(LoginStep { id, done: true, qr: None }),
+        (Some("display_and_wait"), Some("qr")) => {
+            let data = v["display_and_wait"]["data"].as_str().ok_or("QR step without data")?;
+            Ok(LoginStep { id, done: false, qr: Some(qr_svg(data)?) })
+        }
+        _ => Err(v["instructions"].as_str().unwrap_or("The app asked for a step Quipu can't show yet").to_string()),
+    }
+}
+
+/// The QR as a small SVG image, drawn on the server so the app needs no QR library.
+pub fn qr_svg(data: &str) -> Result<String, String> {
+    let code = qrcode::QrCode::new(data.as_bytes()).map_err(|e| e.to_string())?;
+    Ok(code.render::<qrcode::render::svg::Color>().min_dimensions(240, 240).quiet_zone(true).build())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn reads_bridge_state() {
+        let none = status_of("wa", &json!({ "logins": [] }));
+        assert!(none.unlinked && !none.up);
+        let ok = status_of("wa", &json!({ "logins": [{ "state_event": "CONNECTED", "state_ts": 1 }] }));
+        assert!(ok.up && !ok.unlinked && ok.since.is_none());
+        let down = status_of("wa", &json!({ "logins": [{ "state_event": "TRANSIENT_DISCONNECT", "state_ts": 1 }] }));
+        assert!(!down.up && down.since.is_some());
+        assert_eq!(serde_json::to_string(&none).unwrap(), r#"{"pf":"wa","up":false,"unlinked":true}"#);
+    }
+
+    #[test]
+    fn reads_login_steps() {
+        let qr = step(&json!({ "login_id": "l1", "type": "display_and_wait", "display_and_wait": { "type": "qr", "data": "2@abc" } })).unwrap();
+        assert!(!qr.done && qr.qr.unwrap().contains("<svg"));
+        assert!(step(&json!({ "login_id": "l1", "type": "complete" })).unwrap().done);
+        assert!(step(&json!({ "login_id": "l1", "type": "user_input", "instructions": "Enter it" })).is_err());
+    }
+}

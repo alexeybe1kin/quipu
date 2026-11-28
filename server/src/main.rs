@@ -2,6 +2,7 @@
 //! mautrix bridges), keeps its own store and turns Matrix into the small API in docs/server-api.md.
 
 mod api;
+mod bridges;
 mod config;
 mod matrix;
 mod model;
@@ -22,6 +23,7 @@ pub struct App {
     store: Mutex<store::Store>,
     pub mx: matrix::Matrix,
     pub tx: broadcast::Sender<Event>,
+    pub bridges: bridges::Bridges,
     tokens: Vec<String>,
     password: String,
 }
@@ -68,13 +70,14 @@ async fn main() {
     tracing_subscriber::fmt()
         .with_env_filter(tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "quipu_server=info".into()))
         .init();
-    let cfg = match config::Config::from_env() { Ok(c) => c, Err(e) => { eprintln!("{e}"); std::process::exit(2) } };
+    let mut cfg = match config::Config::from_env() { Ok(c) => c, Err(e) => { eprintln!("{e}"); std::process::exit(2) } };
     let store = match store::Store::open(&cfg.db) { Ok(s) => s, Err(e) => { eprintln!("opening {}: {e}", cfg.db); std::process::exit(2) } };
     let (tx, _) = broadcast::channel(256);
     let app = Arc::new(App {
         store: Mutex::new(store),
         mx: matrix::Matrix::new(&cfg.matrix_url, &cfg.matrix_user),
         tx,
+        bridges: bridges::Bridges::new(std::mem::take(&mut cfg.bridges), &cfg.matrix_user),
         tokens: cfg.tokens.clone(),
         password: cfg.matrix_password.clone(),
     });

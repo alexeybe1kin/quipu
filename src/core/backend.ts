@@ -1,4 +1,4 @@
-import type { BlockScope, Bridge, Chat, Message, Modes, Platform, ServerEvent } from "./types";
+import type { BlockScope, Bridge, Chat, LoginStep, Message, Modes, Platform, ServerEvent } from "./types";
 
 /**
  * Everything the UI asks of the outside world goes through this interface.
@@ -19,6 +19,10 @@ export interface Backend {
   getModes(): Promise<Modes>;
   setModes(modes: Partial<Modes>): Promise<Modes>;
   bridges(): Promise<Bridge[]>;
+  /** Connect an app account: start shows a QR; wait returns when it is scanned or the QR changes. */
+  connectStart(pf: Platform): Promise<LoginStep>;
+  connectWait(pf: Platform, loginId: string): Promise<LoginStep>;
+  connectCancel(pf: Platform, loginId: string): Promise<void>;
   /** Live updates. Returns an unsubscribe function. */
   subscribe(onEvent: (e: ServerEvent) => void): () => void;
 }
