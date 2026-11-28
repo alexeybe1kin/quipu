@@ -11,20 +11,55 @@ export type Reach = "all" | "dnd" | "never";
  *  seen = they saw you read it, no reply; new = new sender; quiet = going quiet. */
 export type Flag = "em" | "urg" | "wait" | "seen" | "new" | "quiet";
 
+export type MediaKind = "image" | "video" | "voice" | "audio" | "file" | "sticker";
+
+/** A photo, video, voice note, file or sticker. `src`/`thumb` are URLs on the server that need no token
+ *  (they carry their own signature), so <img>, <video> and <audio> can load them directly. */
+export interface Media {
+  kind: MediaKind;
+  src: string;
+  thumb?: string;      // small image for photos, videos and stickers
+  mime?: string;
+  w?: number; h?: number;  // pixels, for the bubble's aspect ratio before it loads
+  dur?: number;        // milliseconds (video, voice, audio)
+  name?: string;       // file name (files)
+  size?: number;       // bytes
+  wave?: number[];     // voice notes: loudness samples 0..1
+}
+
+/** The message this one answers. */
+export interface ReplyRef { id: string; who?: string; t: string; kind?: MediaKind }
+
+/** Link preview the sender's app attached. */
+export interface LinkPreview { url: string; title?: string; desc?: string; img?: string }
+
+/** One emoji under a message: how many people, and whether the owner is one of them. */
+export interface Reaction { k: string; n: number; me?: boolean }
+
 export interface Message {
   id: string;
   at: string;          // display time from the server ("08:30", "Wed", "Tomorrow 09:00")
-  t: string;           // text
+  ts?: number;         // sent time, ms since epoch (day dividers)
+  t: string;           // text; for media the caption (may be empty)
   me?: boolean;        // sent by the owner
+  who?: string;        // sender's name, in group chats
   read?: boolean;      // for my messages: the other side read it
   sched?: boolean;     // scheduled, not sent yet
   pf?: Platform;       // which app it came through, when a person is on several
+  media?: Media;
+  reply?: ReplyRef;
+  preview?: LinkPreview;
+  reacts?: Reaction[];
+  edited?: boolean;
+  deleted?: boolean;   // deleted by the sender: show "This message was deleted"
+  notice?: boolean;    // a line from the app itself (missed call, "media will load soon"), not from a person
 }
 
 export interface Chat {
   id: string;
   name: string;
   photo?: string;      // avatar URL
+  group?: boolean;     // a group chat: show who wrote each message
   pf: Platform;        // main platform
   pfs?: Platform[];    // every platform this person is on
   prio: number;        // 0-5, owner-set
@@ -63,7 +98,7 @@ export type BlockScope = { kind: "hide" } | { kind: "platform"; pf: Platform } |
 
 /** Live events pushed by the server (WebSocket) or the mock. */
 export type ServerEvent =
-  | { type: "message"; chatId: string; message: Message }
+  | { type: "message"; chatId: string; message: Message }   // a known id replaces that message (edit, reaction, delete, media arrived)
   | { type: "typing"; chatId: string; typing: boolean }
   | { type: "read"; chatId: string; messageId: string }
   | { type: "bridge"; bridge: Bridge }

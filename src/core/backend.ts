@@ -10,7 +10,10 @@ import type { BlockScope, Bridge, Chat, LoginStep, Message, Modes, Platform, Ser
 export interface Backend {
   listChats(): Promise<Chat[]>;
   getChat(id: string): Promise<Chat>;
-  send(chatId: string, text: string, pf: Platform): Promise<Message>;
+  /** `replyTo`: id of the message this one answers. */
+  send(chatId: string, text: string, pf: Platform, replyTo?: string): Promise<Message>;
+  /** Add the owner's emoji under a message, or take it away if it is already there. */
+  react(chatId: string, messageId: string, key: string): Promise<void>;
   schedule(chatId: string, text: string, at: string): Promise<Message>;
   markRead(chatId: string, sendReceipt: boolean): Promise<void>;
   setMuted(chatId: string, muted: boolean): Promise<void>;

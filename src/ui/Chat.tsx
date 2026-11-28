@@ -1,4 +1,4 @@
-/* Open chat: thread with bubbles and system cards, glass top bar, pinned bar (emergency, peek, streak), composer. */
+/* Open chat: thread (Thread.tsx) and system cards, message menu, photo viewer, glass top bar, pinned bar (emergency, peek, streak), composer. */
 import { useLayoutEffect, useRef } from "react";
 import { back, openSheet, sendSeen, toast } from "../state/actions";
 import { ghost, pushy, sayHi, applySuggestion, streakNow } from "../state/chatActions";
@@ -7,26 +7,10 @@ import { useStore } from "../state/store";
 import type { ChatView } from "../state/store";
 import { Avatar } from "./Avatar";
 import { Composer } from "./Composer";
-import { Icon, Logo, PF } from "./Icons";
-
-function Messages({ c }: { c: ChatView }) {
-  const multi = !!c.pfs;
-  return (
-    <>
-      {c.msgs.map((m, i) => {
-        const nx = c.msgs[i + 1], lastInGroup = !nx || !!nx.me !== !!m.me;
-        const tick = m.sched ? <Icon n="clock" c="s16" /> : m.me ? <span className="tk"><Icon n={m.read ? "checks" : "check"} c="s16" /></span> : null;
-        return (
-          <div key={m.id} className={cx("m", m.me && "me", lastInGroup && !m.sched && !c.typing && "last", m.sched && "sched", m.fresh && "new")}
-            onClick={m.sched ? () => openSheet("sched", c.id) : undefined}>
-            {m.t}<span className="meta">{multi && m.pf ? <Logo pf={m.pf} cls="pfm" /> : null}{m.at}{tick}</span>
-          </div>
-        );
-      })}
-      {c.typing ? <div className="m typing last"><span className="dots"><i /><i /><i /></span></div> : null}
-    </>
-  );
-}
+import { Icon, PF } from "./Icons";
+import { MsgMenu } from "./MsgMenu";
+import { Thread } from "./Thread";
+import { Viewer } from "./Viewer";
 
 function Cards({ c }: { c: ChatView }) {
   if (c.flag === "new") return (
@@ -71,16 +55,16 @@ export function Chat({ c }: { c: ChatView }) {
   const pin = isEm(c, s) ? "em" : s.peek === c.id ? "peek" : c.streak ? "streak" : null;
   const sug = !c.sugOff && !!c.suggest && !s.draft;
   const cur = c.cur || c.pf;
-  const status = c.typing ? "typing…" : multi ? `on ${pfsOf(c).map(p => PF[p].name).join(" and ")}`
+  const status = c.typing ? "typing…" : c.group ? `${PF[c.pf].name} group` : multi ? `on ${pfsOf(c).map(p => PF[p].name).join(" and ")}`
     : `${PF[c.pf].name} · ${held(c, s) ? "read receipts held" : "last seen recently"}`;
   useLayoutEffect(() => {
     const t = thread.current;
     if (t) t.scrollTop = t.scrollHeight;
-  }, [c.msgs.length, c.typing, pin, c.flag]);
+  }, [c.msgs.length, c.typing, pin, c.flag, s.replyTo]);
   return (
     <>
-      <div ref={thread} className={cx("thread", pin && "pinned", sug && "sug")} id="thread">
-        <div className="msgs"><div className="day">Today</div><Messages c={c} /><Cards c={c} /></div>
+      <div ref={thread} className={cx("thread", pin && "pinned", sug && "sug", s.replyTo && "replying")} id="thread">
+        <div className="msgs"><Thread c={c} /><Cards c={c} /></div>
       </div>
       <div className="ctop">
         <button className="gc glass back press" onClick={back} aria-label="Back"><Icon n="back" /></button>
@@ -93,6 +77,8 @@ export function Chat({ c }: { c: ChatView }) {
       </div>
       {pin ? <PinBar c={c} kind={pin} /> : null}
       <Composer c={c} />
+      <MsgMenu />
+      <Viewer />
     </>
   );
 }

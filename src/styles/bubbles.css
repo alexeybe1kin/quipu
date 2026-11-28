@@ -1,0 +1,116 @@
+/* Bubble contents: media, voice player, reply quote, link card, reactions, notices, the message menu and the photo viewer. */
+/* This file loads before base.css and chat.css (imported by Bubble.tsx), so rules that override them carry an extra class. */
+.mw{display:flex;flex-direction:column;align-items:flex-start}
+.mw.me{align-items:flex-end}
+.mw .m{align-self:auto}
+.m{-webkit-touch-callout:none}
+.m .tx{white-space:pre-wrap}
+.m .tx a,.m .lp-t{color:#8fc2ff}
+.m .tx a{text-decoration:underline;text-underline-offset:2px;overflow-wrap:anywhere}
+.m .tx.del{font-style:italic;color:var(--text-2)}
+.m .meta .ed{margin-right:2px}
+.mn{font-size:14.5px;font-weight:500;line-height:19px;margin-bottom:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mrow{display:flex;justify-content:flex-end}
+.m .mrow .meta{float:none;margin:2px 0 -3px 10px}
+
+/* Highlight after jumping to a quoted message */
+.m.hl{animation:hl 1.4s var(--ease)}
+@keyframes hl{0%,40%{box-shadow:0 0 0 3px rgba(255,255,255,.35)}100%{box-shadow:0 0 0 3px rgba(255,255,255,0)}}
+
+/* Photo, video, sticker */
+.m.vis{width:min(280px,75%);padding:3px}
+.m.vis .mn,.m.vis .rq{margin:4px 8px 4px}
+.m.vis .tx{padding:4px 8px 3px}
+.m.vis .mrow{padding:0 8px 3px}
+.m.vis .lp{margin:6px 6px 4px}
+.mm{position:relative;border-radius:15px;overflow:hidden;background:var(--surf-2);max-height:440px;min-height:80px;display:grid}
+.mm img,.mm video{width:100%;height:100%;object-fit:cover;display:block}
+.mm video{background:#000}
+.mm-open{display:block;width:100%;height:100%;cursor:zoom-in}
+.mm-miss{display:grid;place-items:center;padding:24px;color:var(--text-2);font-size:14px}
+.mm-dur{position:absolute;top:8px;left:8px;padding:0 7px;border-radius:10px;font-size:12.5px;line-height:20px;background:rgba(0,0,0,.55);color:#fff;pointer-events:none}
+.m .meta.over{position:absolute;right:8px;bottom:8px;float:none;margin:0;padding:0 7px;border-radius:10px;background:rgba(0,0,0,.55);color:#fff;pointer-events:none}
+.m.vis .mm:has(video) .meta.over{bottom:auto;top:8px}
+.msgs .m.stk{background:transparent;padding:0;width:160px;max-width:160px}
+.m.stk .mm{background:transparent;border-radius:0;min-height:0}
+.m.stk .mm img{object-fit:contain}
+.m.stk .mn{padding:2px 8px;border-radius:10px;background:var(--in);align-self:flex-start;width:max-content;max-width:100%}
+
+/* Voice and audio */
+.m.att{min-width:min(260px,75vw)}
+.vp{display:flex;align-items:center;gap:10px;padding:2px 0}
+.vp-btn{width:42px;height:42px;border-radius:50%;flex:none;display:grid;place-items:center;background:rgba(255,255,255,.14);color:#fff}
+.vp-btn:disabled{opacity:.45;cursor:default}
+.vp-body{flex:1;min-width:0}
+.vp-name{font-size:14.5px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vp-wave{display:flex;align-items:center;gap:2px;height:26px}
+.vp-wave i{flex:1;min-width:2px;max-width:3px;border-radius:2px;background:rgba(255,255,255,.3)}
+.vp-wave i.on{background:#fff}
+.vp-time{font-size:12.5px;color:var(--text-2);line-height:16px;margin-top:2px}
+.m.me .vp-time{color:var(--own-meta)}
+
+/* File */
+.mf{display:flex;align-items:center;gap:10px;padding:2px 0;color:inherit;text-decoration:none;min-width:0}
+.mf-ic{width:42px;height:42px;border-radius:50%;flex:none;display:grid;place-items:center;background:rgba(255,255,255,.14)}
+.mf-t{display:flex;flex-direction:column;min-width:0}
+.mf-n{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mf-s{font-size:13px;color:var(--text-2)}
+a.mf:hover .mf-n{text-decoration:underline}
+
+/* Reply quote */
+.rq{display:flex;flex-direction:column;width:100%;min-width:120px;margin:1px 0 4px;padding:3px 8px 4px 10px;border-radius:8px;text-align:left;
+ background:rgba(255,255,255,.07);box-shadow:inset 3px 0 0 var(--qc,#8e8e93);font-size:14.5px;line-height:18px}
+.rq-w{font-weight:500;color:var(--qc,#fff);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rq-t{color:#d1d1d6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rq:hover{background:rgba(255,255,255,.11)}
+
+/* Link card */
+.lp{display:flex;flex-direction:column;gap:1px;margin:6px 0 2px;padding:6px 10px 8px;border-radius:10px;background:rgba(255,255,255,.07);box-shadow:inset 3px 0 0 #8fc2ff;color:inherit;text-decoration:none;font-size:14.5px;line-height:19px;overflow:hidden}
+.lp img{width:calc(100% + 10px);margin:-2px -4px 6px 0;max-height:160px;object-fit:cover;border-radius:6px;display:block}
+.lp-d{font-size:13px;color:var(--text-2)}
+.lp-t{font-weight:500}
+.lp-x{color:#d1d1d6;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.lp:hover .lp-t{text-decoration:underline}
+
+/* Reactions under the bubble */
+.rx{display:flex;flex-wrap:wrap;gap:4px;margin:3px 8px 4px;max-width:min(30rem,82%)}
+.mw.me .rx{justify-content:flex-end}
+.rx button{height:28px;padding:0 9px;border-radius:14px;display:flex;align-items:center;gap:4px;background:var(--surf-2);font-size:14px;transition:transform .35s var(--spring)}
+.rx button:active{transform:scale(.9)}
+.rx button.on{background:#3d4a5c;box-shadow:inset 0 0 0 1px #8fc2ff}
+.rx-k{font-size:15px;line-height:1}
+.rx-n{font-weight:500;font-size:13px}
+
+/* Hover/focus action button beside the bubble (desktop); touch uses long-press */
+.mact{position:absolute;top:50%;right:-38px;margin-top:-16px;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;color:var(--text-2);background:var(--surf-2);opacity:0;transition:opacity .15s}
+.m.me .mact{right:auto;left:-38px}
+.m:hover .mact,.mact:focus-visible{opacity:1}
+.mact:hover{color:#fff}
+@media (hover:none){.mact{display:none}}
+
+/* App notices */
+.notice{align-self:center;max-width:80%;margin:6px 0;padding:0 12px;font-size:13.5px;line-height:24px;text-align:center;color:var(--text-2);border-radius:12px;background:var(--surf)}
+
+/* Reply bar above the field */
+.rbar{max-width:740px;margin:0 auto 8px;display:flex;align-items:center;gap:10px;min-height:48px;border-radius:24px;padding:4px 4px 4px 16px;color:var(--text-2)}
+.rb-t{flex:1;min-width:0;font-size:14px;line-height:18px;box-shadow:inset 3px 0 0 #8fc2ff;padding-left:10px}
+.rb-t b{display:block;font-weight:500;color:#fff}
+.rb-t span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#d1d1d6}
+.thread.replying{padding-bottom:142px}
+
+/* Message menu */
+.mscrim{position:fixed;inset:0;z-index:30}
+.mmenu.glass{position:fixed;z-index:31;width:max-content;min-width:236px;padding:6px;border-radius:20px;display:flex;flex-direction:column;animation:fade .15s}
+.mm-rx{display:flex;gap:2px;padding:2px 2px 6px;border-bottom:1px solid rgba(255,255,255,.08);margin-bottom:4px}
+.mm-rx button{flex:none;width:36px;height:36px;border-radius:50%;font-size:21px;line-height:1;display:grid;place-items:center;transition:transform .35s var(--spring),background .2s}
+.mm-rx button:hover{background:rgba(255,255,255,.1);transform:scale(1.12)}
+.mm-rx button.on{background:rgba(143,194,255,.25)}
+.mm-it{display:flex;align-items:center;gap:12px;height:42px;padding:0 12px;border-radius:12px;font-size:15.5px;text-align:left}
+.mm-it:hover,.mm-it:focus-visible{background:rgba(255,255,255,.08)}
+
+/* Photo viewer */
+.viewer{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.92);display:grid;place-items:center;padding:16px;animation:fade .2s;cursor:zoom-out}
+.viewer img{max-width:100%;max-height:100%;object-fit:contain;border-radius:4px}
+.viewer .vw-x{position:absolute;top:calc(12px + env(safe-area-inset-top,0px));right:12px;z-index:1}
+/* Sticker time: a small pill under the sticker, at the bubble's side. */
+.msgs .m.stk > .meta, .msgs .m.stk .meta{display:inline-flex;align-self:flex-end;margin-top:2px;padding:1px 8px;border-radius:10px;background:var(--in)}

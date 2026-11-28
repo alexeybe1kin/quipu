@@ -8,6 +8,7 @@ import { useStore } from "../state/store";
 import type { ChatView } from "../state/store";
 import { Avatar } from "./Avatar";
 import { Icon, PF } from "./Icons";
+import { previewLine } from "./format";
 
 const SWIPE = 80;
 const HOLD_MS = 480;
@@ -17,17 +18,18 @@ const LIMIT = 130;
 const Typing = () => <span className="typing">typing<span className="dots"><i /><i /><i /></span></span>;
 
 function SubLine({ c }: { c: ChatView }) {
-  const m = last(c);
+  const m = last(c), t = previewLine(m);
   if (c.typing) return <Typing />;
   if (c.flag === "seen") return <span className="seen"><Icon n="ghost" c="s14" />Seen {c.seen} ago, no reply</span>;
-  if (c.flag === "wait") return <><span className="wait">{c.wait}</span> · {m.t}</>;
-  if (c.flag === "urg") return <><span className="who">Urgent:</span> {m.t}</>;
-  if (c.flag === "new") return <><span className="who">New on {PF[c.pf].name}:</span> {m.t}</>;
-  if (c.flag === "quiet") return <><span className="wait">No answer in 3 days</span> · You: {m.t}</>;
-  if (c.peeked) return <><span className="wait">Peeked, they don't know</span> · {m.t}</>;
-  if (c.streak) return <><span className="who">Streak {c.streak} days</span> · {m.t}</>;
-  if (c.msgs.some(x => x.sched)) return <><span className="wait">Scheduled for tomorrow 09:00</span> · You: {m.t}</>;
-  return <>{m.me ? <><span className="who">You:</span> </> : null}{m.t}</>;
+  if (c.flag === "wait") return <><span className="wait">{c.wait}</span> · {t}</>;
+  if (c.flag === "urg") return <><span className="who">Urgent:</span> {t}</>;
+  if (c.flag === "new") return <><span className="who">New on {PF[c.pf].name}:</span> {t}</>;
+  if (c.flag === "quiet") return <><span className="wait">No answer in 3 days</span> · You: {t}</>;
+  if (c.peeked) return <><span className="wait">Peeked, they don't know</span> · {t}</>;
+  if (c.streak) return <><span className="who">Streak {c.streak} days</span> · {t}</>;
+  if (c.msgs.some(x => x.sched)) return <><span className="wait">Scheduled for tomorrow 09:00</span> · You: {t}</>;
+  const by = m.me ? "You" : c.group && m.who && !m.notice ? m.who : "";
+  return <>{by ? <><span className="who">{by}:</span> </> : null}{t}</>;
 }
 
 interface Drag { x0: number; y0: number; dx: number; drag: boolean; pid: number }

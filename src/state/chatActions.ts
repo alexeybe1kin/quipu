@@ -31,10 +31,10 @@ export function send(): void {
   const s = getState(), c = openOne();
   if (!c) return;
   if (!s.draft) { toast("Hold to record a voice message"); return; }
-  const text = s.draft, pf = c.cur || c.pf;
+  const text = s.draft, pf = c.cur || c.pf, replyTo = s.replyTo ?? undefined;
   updateChat(c.id, x => ({ ...x, flag: x.flag === "em" ? x.flag : undefined, suggest: undefined, typing: false, peeked: false }));
-  setState({ draft: "", peek: null });
-  call(b => b.send(c.id, text, pf).then(m => updateChat(c.id, x => appendFresh(x, m))));
+  setState({ draft: "", peek: null, replyTo: null });
+  call(b => b.send(c.id, text, pf, replyTo).then(m => updateChat(c.id, x => appendFresh(x, m))));
   if (isEm(c, s)) {
     setState({ handled: true });
     toast(`Sent. ${c.name}'s emergency marked handled`, () => setState({ handled: false }));

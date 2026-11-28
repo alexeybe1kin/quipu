@@ -5,8 +5,11 @@ mod api;
 mod bridges;
 mod config;
 mod matrix;
+mod media;
 mod model;
+mod msgview;
 mod store;
+mod store_msgs;
 mod sync;
 mod when;
 mod ws;
@@ -24,6 +27,7 @@ pub struct App {
     pub mx: matrix::Matrix,
     pub tx: broadcast::Sender<Event>,
     pub bridges: bridges::Bridges,
+    pub signer: media::Signer,
     tokens: Vec<String>,
     password: String,
 }
@@ -52,11 +56,12 @@ async fn scheduler(app: Arc<App>) {
         tokio::time::sleep(SCHEDULE_TICK).await;
         let due = match app.store().due(when::now_ms()) { Ok(d) => d, Err(e) => { tracing::error!("{e}"); continue } };
         for (id, room, text) in due {
-            match app.mx.send_text(&room, &text).await {
+            let content = matrix::text_content(&text, None);
+            match app.mx.send(&room, "m.room.message", &content).await {
                 Ok(event) => {
                     let _ = app.store().remove_message(&id);
-                    if let Err(e) = app.record_sent(&room, &event, &text) { tracing::error!("{e:?}") }
-                    let chat = app.store().chat(&room).ok().flatten();
+                    if let Err(e) = app.record_sent(&room, &event, &content) { tracing::error!("{e:?}") }
+                    let chat = app.store().chat(&room, &app.signer).ok().flatten();
                     if let Some(chat) = chat { app.emit(Event::Chat { chat }) } // drops the "scheduled" bubble
                 }
                 Err(e) => tracing::warn!("scheduled send to {room}: {e}"),
@@ -78,6 +83,7 @@ async fn main() {
         mx: matrix::Matrix::new(&cfg.matrix_url, &cfg.matrix_user),
         tx,
         bridges: bridges::Bridges::new(std::mem::take(&mut cfg.bridges), &cfg.matrix_user),
+        signer: media::Signer::new(&cfg.tokens),
         tokens: cfg.tokens.clone(),
         password: cfg.matrix_password.clone(),
     });

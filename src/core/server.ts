@@ -22,10 +22,23 @@ export function serverBackend(base: string, token?: string): Backend {
   }
   const id = encodeURIComponent;
 
+  /* The server sends media and avatars as paths ("/v1/media/..."); they live on the server, not on the app's origin. */
+  const abs = (u?: string) => (u && u.startsWith("/") ? root + u : u);
+  const fixMsg = (m: Message): Message => ({
+    ...m,
+    ...(m.media ? { media: { ...m.media, src: abs(m.media.src) ?? "", thumb: abs(m.media.thumb) } } : {}),
+    ...(m.preview ? { preview: { ...m.preview, img: abs(m.preview.img) } } : {}),
+  });
+  const fixChat = (c: Chat): Chat => ({ ...c, photo: abs(c.photo), msgs: c.msgs.map(fixMsg) });
+  const fixEvent = (e: ServerEvent): ServerEvent =>
+    e.type === "message" ? { ...e, message: fixMsg(e.message) } : e.type === "chat" ? { ...e, chat: fixChat(e.chat) } : e;
+
   return {
-    listChats: () => call<Chat[]>("GET", "/chats"),
-    getChat: chatId => call<Chat>("GET", `/chats/${id(chatId)}`),
-    send: (chatId, text, pf: Platform) => call<Message>("POST", `/chats/${id(chatId)}/messages`, { text, pf }),
+    listChats: () => call<Chat[]>("GET", "/chats").then(cs => cs.map(fixChat)),
+    getChat: chatId => call<Chat>("GET", `/chats/${id(chatId)}`).then(fixChat),
+    send: (chatId, text, pf: Platform, replyTo?: string) =>
+      call<Message>("POST", `/chats/${id(chatId)}/messages`, { text, pf, ...(replyTo ? { replyTo } : {}) }).then(fixMsg),
+    react: (chatId, messageId, key) => call<void>("POST", `/chats/${id(chatId)}/messages/${id(messageId)}/react`, { key }),
     schedule: (chatId, text, at) => call<Message>("POST", `/chats/${id(chatId)}/scheduled`, { text, at }),
     markRead: (chatId, sendReceipt) => call<void>("POST", `/chats/${id(chatId)}/read`, { receipt: sendReceipt }),
     setMuted: (chatId, muted) => call<void>("PATCH", `/chats/${id(chatId)}`, { muted }),
@@ -43,7 +56,7 @@ export function serverBackend(base: string, token?: string): Backend {
       let delay = 1000;
       let connected = false;
       /* Events sent while the socket was down are lost, so after a reconnect reload every chat. */
-      const catchUp = () => call<Chat[]>("GET", "/chats")
+      const catchUp = () => call<Chat[]>("GET", "/chats").then(cs => cs.map(fixChat))
         .then(chats => { if (!stopped) chats.forEach(chat => onEvent({ type: "chat", chat })); })
         .catch(() => { /* the next reconnect tries again */ });
       const open = () => {
@@ -54,7 +67,7 @@ export function serverBackend(base: string, token?: string): Backend {
           if (connected) void catchUp();
           connected = true;
         };
-        ws.onmessage = m => { try { onEvent(JSON.parse(String(m.data)) as ServerEvent); } catch { /* ignore malformed frame */ } };
+        ws.onmessage = m => { try { onEvent(fixEvent(JSON.parse(String(m.data)) as ServerEvent)); } catch { /* ignore malformed frame */ } };
         ws.onclose = () => { if (!stopped) setTimeout(open, (delay = Math.min(delay * 2, 30000))); };
       };
       open();

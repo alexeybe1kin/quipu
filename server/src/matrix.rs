@@ -9,6 +9,8 @@ use urlencoding::encode;
 
 pub struct Matrix {
     http: reqwest::Client,
+    /// For media: no total time limit, since a long video streams for a while.
+    media_http: reqwest::Client,
     base: String,
     token: RwLock<String>,
     pub user: String,
@@ -41,7 +43,8 @@ impl Matrix {
             .timeout(Duration::from_millis(SYNC_WAIT_MS + 15_000))
             .build()
             .expect("HTTP client");
-        Self { http, base: base.to_string(), token: RwLock::new(String::new()), user: user.to_string(), txn: AtomicU64::new(0) }
+        let media_http = reqwest::Client::builder().connect_timeout(Duration::from_secs(10)).build().expect("HTTP client");
+        Self { http, media_http, base: base.to_string(), token: RwLock::new(String::new()), user: user.to_string(), txn: AtomicU64::new(0) }
     }
 
     pub fn set_token(&self, t: &str) { *self.token.write().expect("token lock") = t.to_string(); }
@@ -95,12 +98,51 @@ impl Matrix {
         self.req(reqwest::Method::POST, &format!("/join/{}", encode(room)), Some(json!({}))).await.map(|_| ())
     }
 
+    fn txn(&self) -> String { format!("q{}-{}", crate::when::now_ms(), self.txn.fetch_add(1, Ordering::Relaxed)) }
+
+    /// Sends any room event; returns its event id.
+    pub async fn send(&self, room: &str, kind: &str, content: &Value) -> R<String> {
+        let path = format!("/rooms/{}/send/{kind}/{}", encode(room), self.txn());
+        let v = self.req(reqwest::Method::PUT, &path, Some(content.clone())).await?;
+        v["event_id"].as_str().map(str::to_string).ok_or_else(|| other("send: no event_id"))
+    }
+
     /// Sends a text message; returns its event id.
     pub async fn send_text(&self, room: &str, body: &str) -> R<String> {
-        let txn = format!("q{}-{}", crate::when::now_ms(), self.txn.fetch_add(1, Ordering::Relaxed));
-        let path = format!("/rooms/{}/send/m.room.message/{txn}", encode(room));
-        let v = self.req(reqwest::Method::PUT, &path, Some(json!({ "msgtype": "m.text", "body": body }))).await?;
-        v["event_id"].as_str().map(str::to_string).ok_or_else(|| other("send: no event_id"))
+        self.send(room, "m.room.message", &text_content(body, None)).await
+    }
+
+    /// Takes back one of our own events (for example a reaction).
+    pub async fn redact(&self, room: &str, event: &str) -> R<()> {
+        let path = format!("/rooms/{}/redact/{}/{}", encode(room), encode(event), self.txn());
+        self.req(reqwest::Method::PUT, &path, Some(json!({}))).await.map(|_| ())
+    }
+
+    /// Every current state event of a room (name, avatar, members, bridge info).
+    pub async fn state(&self, room: &str) -> R<Vec<Value>> {
+        let v = self.req(reqwest::Method::GET, &format!("/rooms/{}/state", encode(room)), None).await?;
+        Ok(v.as_array().cloned().unwrap_or_default())
+    }
+
+    /// The newest `limit` events of a room, oldest first.
+    pub async fn history(&self, room: &str, limit: u32) -> R<Vec<Value>> {
+        let v = self.req(reqwest::Method::GET, &format!("/rooms/{}/messages?dir=b&limit={limit}", encode(room)), None).await?;
+        let mut events = v["chunk"].as_array().cloned().unwrap_or_default();
+        events.reverse();
+        Ok(events)
+    }
+
+    /// Starts a download of Matrix media (authenticated media API), or of a scaled thumbnail.
+    pub async fn media(&self, server: &str, id: &str, thumb: Option<(u32, u32)>, range: Option<&str>) -> R<reqwest::Response> {
+        let (server, id) = (encode(server), encode(id));
+        let url = match thumb {
+            Some((w, h)) => format!("{}/_matrix/client/v1/media/thumbnail/{server}/{id}?width={w}&height={h}&method=scale", self.base),
+            None => format!("{}/_matrix/client/v1/media/download/{server}/{id}", self.base),
+        };
+        let token = self.token.read().expect("token lock").clone();
+        let mut rb = self.media_http.get(url).bearer_auth(token);
+        if let Some(r) = range { rb = rb.header(reqwest::header::RANGE, r) }
+        rb.send().await.map_err(other)
     }
 
     /// A read receipt. `private` (m.read.private) moves our own read marker without telling them.
@@ -133,6 +175,13 @@ impl Matrix {
         for u in users { list["ignored_users"][u] = json!({}) }
         self.req(reqwest::Method::PUT, &path, Some(list)).await.map(|_| ())
     }
+}
+
+/// A text message, optionally answering `reply_to`.
+pub fn text_content(body: &str, reply_to: Option<&str>) -> Value {
+    let mut c = json!({ "msgtype": "m.text", "body": body });
+    if let Some(r) = reply_to { c["m.relates_to"] = json!({ "m.in_reply_to": { "event_id": r } }) }
+    c
 }
 
 /// Which messenger a room comes from, by the bridge's puppet user ids (`@whatsapp_123:...`).

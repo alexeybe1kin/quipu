@@ -1,0 +1,98 @@
+/* One message: bubble with sender name, reply quote, media, text, link card, time line and reactions.
+ * Right-click, long-press or the action button opens the message menu; double-click replies. */
+import { useRef } from "react";
+import type { MouseEvent, PointerEvent as RPointerEvent } from "react";
+import "../styles/bubbles.css";
+import { openSheet } from "../state/actions";
+import { openMsgMenu, startReply } from "../state/msgActions";
+import { cx } from "../state/selectors";
+import type { ChatView, MsgView } from "../state/store";
+import { LinkCard, Linked, Reactions, ReplyQuote } from "./BubbleParts";
+import { nameColor } from "./format";
+import { Icon, Logo } from "./Icons";
+import { MediaView } from "./MediaView";
+
+const HOLD_MS = 480;
+const SLOP = 10;
+const OVERLAY_KINDS = new Set(["image", "video"]); // a sticker keeps its time in a pill under it, never over the drawing
+
+/** Long-press on touch opens the menu at the finger. */
+function useHold(fn: (x: number, y: number) => void) {
+  const t = useRef<number | undefined>(undefined);
+  const at = useRef({ x: 0, y: 0 });
+  const clear = () => window.clearTimeout(t.current);
+  return {
+    onPointerDown(e: RPointerEvent) {
+      if (e.pointerType === "mouse") return;
+      at.current = { x: e.clientX, y: e.clientY };
+      t.current = window.setTimeout(() => { navigator.vibrate?.(10); fn(at.current.x, at.current.y); }, HOLD_MS);
+    },
+    onPointerMove(e: RPointerEvent) {
+      if (Math.abs(e.clientX - at.current.x) > SLOP || Math.abs(e.clientY - at.current.y) > SLOP) clear();
+    },
+    onPointerUp: clear,
+    onPointerCancel: clear,
+  };
+}
+
+export interface BubbleProps { c: ChatView; m: MsgView; showName: boolean; tail: boolean }
+
+export function Bubble({ c, m, showName, tail }: BubbleProps) {
+  const canAct = !m.sched && !m.deleted;
+  const menu = (x: number, y: number) => openMsgMenu(c.id, m.id, x, y);
+  const hold = useHold(menu);
+  const md = m.deleted ? undefined : m.media;
+  const sticker = md?.kind === "sticker";
+  const visual = !!md && (md.kind === "image" || md.kind === "video");
+  const overlay = !!md && OVERLAY_KINDS.has(md.kind) && !m.t && !m.preview;
+
+  const tick = m.sched ? <Icon n="clock" c="s16" /> : m.me ? <span className="tk"><Icon n={m.read ? "checks" : "check"} c="s16" /></span> : null;
+  const meta = (cls?: string) => (
+    <span className={cx("meta", cls)} dir="ltr">
+      {c.pfs && m.pf ? <Logo pf={m.pf} cls="pfm" /> : null}
+      {m.edited && !m.deleted ? <span className="ed">edited</span> : null}{m.at}{tick}
+    </span>
+  );
+
+  function onContextMenu(e: MouseEvent) {
+    if (!canAct) return;
+    e.preventDefault();
+    menu(e.clientX, e.clientY);
+  }
+  function onActions(e: MouseEvent<HTMLButtonElement>) {
+    e.stopPropagation();
+    const r = e.currentTarget.getBoundingClientRect();
+    menu(r.left + r.width / 2, r.bottom);
+  }
+
+  let body;
+  if (m.deleted) body = <div className="tx del" dir="auto">This message was deleted{meta()}</div>;
+  else {
+    const textLast = !!m.t && !m.preview;
+    body = (
+      <>
+        {m.reply ? <ReplyQuote c={c} m={m} /> : null}
+        {md ? <MediaView m={md} me={m.me} over={overlay ? meta("over") : undefined} /> : null}
+        {m.t ? <div className="tx" dir="auto"><Linked t={m.t} />{textLast ? meta() : null}</div> : null}
+        {m.preview ? <LinkCard p={m.preview} /> : null}
+        {!overlay && !textLast ? <div className="mrow">{meta()}</div> : null}
+      </>
+    );
+  }
+
+  return (
+    <div className={cx("mw", m.me && "me")}>
+      <div id={`m-${m.id}`}
+        className={cx("m", m.me && "me", tail && !sticker && "last", m.sched && "sched", m.fresh && "new",
+          visual && "vis", sticker && "stk", md && !visual && !sticker && "att", m.deleted && "del")}
+        onClick={m.sched ? () => openSheet("sched", c.id) : undefined}
+        onDoubleClick={canAct ? () => startReply(m.id) : undefined}
+        onContextMenu={onContextMenu} {...(canAct ? hold : {})}>
+        {showName && m.who ? <div className="mn" style={{ color: nameColor(m.who) }}>{m.who}</div> : null}
+        {body}
+        {canAct ? <button className="mact" onClick={onActions} aria-label="Message actions"><Icon n="more" c="s18" /></button> : null}
+      </div>
+      {m.deleted ? null : <Reactions chatId={c.id} m={m} />}
+    </div>
+  );
+}

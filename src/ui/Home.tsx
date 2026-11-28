@@ -9,6 +9,7 @@ import { Avatar } from "./Avatar";
 import { ModePill } from "./Banners";
 import { Icon } from "./Icons";
 import { LiveCapsule } from "./LiveCapsule";
+import { previewLine } from "./format";
 
 function Row({ id, a, b, btn, act }: { id: string; a: ReactNode; b: ReactNode; btn?: string; act?: () => void }) {
   const c = chatById(useStore(), id);
@@ -58,7 +59,7 @@ export function Home({ inPane }: { inPane: boolean }) {
       </div>
       {s.summary ? <Summary /> : null}
       <h4 className="hh">Needs you</h4>
-      {needs.length ? needs.map(c => <Row key={c.id} id={c.id} a={<><b>{c.name}</b> {last(c).t}</>} b={`Suggested: ${c.suggest?.[0]}`} btn="Reply" />)
+      {needs.length ? needs.map(c => <Row key={c.id} id={c.id} a={<><b>{c.name}</b> {previewLine(last(c))}</>} b={`Suggested: ${c.suggest?.[0]}`} btn="Reply" />)
         : <p className="hnote">Nobody right now</p>}
       {has("tomas", "sam", "alex") ? <h4 className="hh">Waiting and going quiet</h4> : null}
       <Row id="tomas" a={<><b>Tomás</b> saw you read it 3 h ago</>} b="“are you coming on saturday?”" btn="Answer" />

@@ -2,19 +2,88 @@
 
 use serde::{Deserialize, Serialize};
 
-#[derive(Serialize, Clone, Debug, PartialEq)]
+#[derive(Serialize, Clone, Debug, PartialEq, Default)]
 pub struct Message {
     pub id: String,
     pub at: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ts: Option<i64>,
     pub t: String,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub me: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub who: Option<String>,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub read: bool,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub sched: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub pf: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub media: Option<Media>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reply: Option<ReplyRef>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub preview: Option<LinkPreview>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub reacts: Vec<Reaction>,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub edited: bool,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub deleted: bool,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub notice: bool,
+}
+
+#[derive(Serialize, Clone, Debug, PartialEq, Default)]
+pub struct Media {
+    pub kind: &'static str,
+    pub src: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub thumb: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub mime: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub w: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub h: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub dur: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub size: Option<i64>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub wave: Vec<f32>,
+}
+
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub struct ReplyRef {
+    pub id: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub who: Option<String>,
+    pub t: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub kind: Option<&'static str>,
+}
+
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub struct LinkPreview {
+    pub url: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub desc: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub img: Option<String>,
+}
+
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub struct Reaction {
+    pub k: String,
+    pub n: i64,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub me: bool,
 }
 
 #[derive(Serialize, Clone, Debug)]
@@ -23,6 +92,10 @@ pub struct Chat {
     pub id: String,
     pub name: String,
     pub pf: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub photo: Option<String>,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub group: bool,
     pub prio: i64,
     pub time: String,
     pub unread: i64,
@@ -93,7 +166,7 @@ mod tests {
     use super::*;
     #[test]
     fn wire_shapes_match_the_app() {
-        let m = Message { id: "$1".into(), at: "08:30".into(), t: "hi".into(), me: true, read: false, sched: false, pf: None };
+        let m = Message { id: "$1".into(), at: "08:30".into(), t: "hi".into(), me: true, ..Default::default() };
         assert_eq!(serde_json::to_string(&m).unwrap(), r#"{"id":"$1","at":"08:30","t":"hi","me":true}"#);
         let e = Event::Read { chat_id: "!r".into(), message_id: "$1".into() };
         assert_eq!(serde_json::to_string(&e).unwrap(), r#"{"type":"read","chatId":"!r","messageId":"$1"}"#);
@@ -108,14 +181,12 @@ mod tests {
 /// WhatsApp app" (WhatsApp no longer serves old media). Quipu shows that as a plain line instead.
 pub fn shown_text(body: &str) -> String {
     const MARK: &str = "Failed to bridge "; // may follow a "Forwarded" line
-    let Some(at) = body.find(MARK) else { return body.to_string() };
-    let rest = &body[at + MARK.len()..];
-    let kind = rest.split([',', '.', ':']).next().unwrap_or_default().trim().trim_end_matches(" attachment");
-    let mut k = kind.chars();
-    match k.next() {
-        Some(first) => format!("{}{} (couldn't load)", first.to_uppercase(), k.as_str()),
-        None => body.to_string(),
-    }
+    let Some(at) = body.find(MARK) else { return body.replace(" (WA)", "") };
+    let rest = body[at + MARK.len()..].to_lowercase();
+    const KINDS: [(&str, &str); 8] = [("photo", "Photo"), ("image", "Photo"), ("video", "Video"), ("sticker", "Sticker"),
+        ("voice", "Voice message"), ("audio", "Audio"), ("gif", "GIF"), ("file", "File")];
+    let kind = KINDS.iter().find(|(k, _)| rest.starts_with(k)).map(|(_, n)| *n).unwrap_or("Media");
+    format!("{kind} (couldn't load)")
 }
 
 #[cfg(test)]
@@ -127,6 +198,9 @@ mod shown_tests {
         assert_eq!(super::shown_text("↷ Forwarded
 
 Failed to bridge sticker, view it"), "Sticker (couldn't load)");
+        assert_eq!(super::shown_text("Failed to bridge media after re-requesting it from your phone"), "Media (couldn't load)");
+        assert_eq!(super::shown_text("Failed to bridge voice message, view it"), "Voice message (couldn't load)");
+        assert_eq!(super::shown_text("Maya (WA) sent history"), "Maya sent history");
         assert_eq!(super::shown_text("see you at 8"), "see you at 8");
     }
 }

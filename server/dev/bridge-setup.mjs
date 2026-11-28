@@ -47,8 +47,10 @@ c = set(c, "homeserver", "domain", domain);
 c = set(c, "appservice", "address", "http://whatsapp:29318");
 c = set(c, "appservice", "hostname", "0.0.0.0");
 c = set(c, "database", "type", "sqlite3-fk-wal");
-c = set(c, "database", "uri", "file:/data/mautrix-whatsapp.db?_txlock=immediate");
+c = set(c, "database", "uri", "file:/data/mautrix-whatsapp.db?_txlock=immediate&_busy_timeout=30000");
 c = set(c, "provisioning", "shared_secret", env.WA_PROVISION_SECRET);
+// Contacts by the name saved in the owner's phone first, not the name they gave themselves.
+c = c.replace(/displayname_template: .*/, `displayname_template: '{{or .FullName .BusinessName .PushName .Phone .RedactedPhone "Unknown user"}} (WA)'`);
 c = set(c, "backfill", "enabled", "true"); // bring recent messages of existing chats after login
 c = c.replace(/^(\s+)"example\.com": user\n(\s+)"@admin:example\.com": admin$/m,
   `$1"${domain}": user\n$2"${env.MATRIX_USER}": admin`);

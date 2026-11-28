@@ -12,7 +12,7 @@ export const ME = "https://randomuser.me/api/portraits/men/86.jpg";
 export function Avatar({ c, cls = "", pf, ring = true }: { c: ChatView; cls?: string; pf?: Platform; ring?: boolean }) {
   const s = useStore();
   const [broken, setBroken] = useState(false);
-  /* Like the mock: a photo that fails to load is dropped, leaving the plain circle. */
-  const face = c.photo ? (broken ? null : <img src={c.photo} alt="" loading="lazy" onError={() => setBroken(true)} />) : c.name[0];
+  /* A photo that fails to load falls back to the initial. */
+  const face = c.photo && !broken ? <img src={c.photo} alt="" loading="lazy" onError={() => setBroken(true)} /> : c.name[0];
   return <span className={cx("av", cls, ring && isEm(c, s) && "ring")}>{face}<Pfb pf={pf || c.pf} /></span>;
 }

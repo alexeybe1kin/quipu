@@ -43,6 +43,7 @@ pub fn router(app: Arc<App>, origins: &[String]) -> Router {
         .route("/v1/chats/{id}/read", post(read))
         .route("/v1/chats/{id}/block", post(block))
         .route("/v1/modes", get(get_modes).patch(patch_modes))
+        .route("/v1/chats/{id}/messages/{mid}/react", post(react))
         .route("/v1/bridges", get(bridges))
         .route("/v1/bridges/{pf}/login", post(login_start))
         .route("/v1/bridges/{pf}/login/{id}/wait", post(login_wait))
@@ -50,6 +51,7 @@ pub fn router(app: Arc<App>, origins: &[String]) -> Router {
         .route_layer(middleware::from_fn_with_state(app.clone(), require_token));
     owner
         .route("/v1/events", get(crate::ws::events))
+        .route("/v1/media/{server}/{mid}", get(crate::media::get))
         .route("/health", get(|| async { "ok" }))
         .layer(cors)
         .with_state(app)
@@ -72,11 +74,11 @@ fn known(app: &App, id: &str) -> Res<()> {
 }
 
 async fn list_chats(State(app): State<Arc<App>>) -> Res<Json<Vec<Chat>>> {
-    app.store().chats().map(Json).map_err(internal)
+    app.store().chats(&app.signer).map(Json).map_err(internal)
 }
 
 async fn get_chat(State(app): State<Arc<App>>, Path(id): Path<String>) -> Res<Json<Chat>> {
-    app.store().chat(&id).map_err(internal)?.map(Json).ok_or((StatusCode::NOT_FOUND, "No such chat".into()))
+    app.store().chat(&id, &app.signer).map_err(internal)?.map(Json).ok_or((StatusCode::NOT_FOUND, "No such chat".into()))
 }
 
 fn check_text(text: &str) -> Res<()> {
@@ -86,26 +88,46 @@ fn check_text(text: &str) -> Res<()> {
 }
 
 #[derive(Deserialize)]
-struct SendBody { text: String }
+#[serde(rename_all = "camelCase")]
+struct SendBody { text: String, reply_to: Option<String> }
 
 async fn send(State(app): State<Arc<App>>, Path(id): Path<String>, Json(b): Json<SendBody>) -> Res<Json<Message>> {
     known(&app, &id)?;
     check_text(&b.text)?;
-    // Stage 1 has one room per chat, so `pf` (which bridge to use) has only one possible answer.
-    let event = app.mx.send_text(&id, &b.text).await.map_err(upstream)?;
-    Ok(Json(app.record_sent(&id, &event, &b.text)?))
+    // One room per chat for now, so `pf` (which bridge to use) has only one possible answer.
+    let content = crate::matrix::text_content(&b.text, b.reply_to.as_deref());
+    let event = app.mx.send(&id, "m.room.message", &content).await.map_err(upstream)?;
+    Ok(Json(app.record_sent(&id, &event, &content)?))
 }
 
 impl App {
     /// Stores and announces a message we just sent, so every open app sees it at once.
-    pub fn record_sent(&self, room: &str, event: &str, text: &str) -> Res<Message> {
-        let ts = when::now_ms();
-        let pf = self.store().room_pf(room).map_err(internal)?.filter(|p| p != "mx");
-        self.store().add_message(room, event, ts, true, text, false).map_err(internal)?;
-        let m = Message { id: event.into(), at: when::label(ts, chrono::Local::now()), t: text.into(), me: true, read: false, sched: false, pf };
+    pub fn record_sent(&self, room: &str, event: &str, content: &serde_json::Value) -> Res<Message> {
+        let store = self.store();
+        store.add_sent(room, event, when::now_ms(), &self.mx.user, content).map_err(internal)?;
+        let (_, m) = store.message(event, &self.signer).map_err(internal)?.ok_or_else(|| internal("sent message not stored"))?;
+        drop(store);
         self.emit(Event::Message { chat_id: room.into(), message: m.clone() });
         Ok(m)
     }
+}
+
+#[derive(Deserialize)]
+struct ReactBody { key: String }
+
+/// Adds the owner's emoji under a message, or takes it back when it is already there.
+async fn react(State(app): State<Arc<App>>, Path((id, mid)): Path<(String, String)>, Json(b): Json<ReactBody>) -> Res<StatusCode> {
+    known(&app, &id)?;
+    if b.key.is_empty() || b.key.len() > 64 { return Err(bad("Pick one emoji")) }
+    let existing = app.store().own_reaction(&mid, &b.key).map_err(internal)?;
+    match existing {
+        Some(r) => app.mx.redact(&id, &r).await.map_err(upstream)?,
+        None => {
+            let c = serde_json::json!({ "m.relates_to": { "rel_type": "m.annotation", "event_id": mid, "key": b.key } });
+            app.mx.send(&id, "m.reaction", &c).await.map_err(upstream)?;
+        }
+    }
+    Ok(StatusCode::NO_CONTENT) // the change reaches the apps through sync
 }
 
 #[derive(Deserialize)]
@@ -120,7 +142,7 @@ async fn schedule(State(app): State<Arc<App>>, Path(id): Path<String>, Json(b): 
     let due = when::parse_due(&b.at, now).ok_or_else(|| bad("Pick a time in the future"))?;
     let sid = format!("sched-{}-{}", when::now_ms(), SCHED_SEQ.fetch_add(1, Ordering::Relaxed));
     app.store().add_message(&id, &sid, due.timestamp_millis(), true, &b.text, true).map_err(internal)?;
-    Ok(Json(Message { id: sid, at: when::due_label(due.timestamp_millis(), now), t: b.text, me: true, read: false, sched: true, pf: None }))
+    Ok(Json(Message { id: sid, at: when::due_label(due.timestamp_millis(), now), t: b.text, me: true, sched: true, ..Default::default() }))
 }
 
 #[derive(Deserialize)]

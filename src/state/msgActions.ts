@@ -1,0 +1,71 @@
+/* Per-message actions: reply, reactions, the message menu, the photo viewer, jump to a quoted message, live upserts. */
+import type { Media, Message, Reaction } from "../core/types";
+import { call, toast } from "./actions";
+import { chatById } from "./selectors";
+import { getState, setState, updateChat } from "./store";
+import type { ChatView, MsgView } from "./store";
+
+const HIGHLIGHT_MS = 1400;
+export const QUICK_REACTS = ["👍", "❤️", "😂", "😮", "😢", "🙏"];
+
+const focusMsg = () => window.setTimeout(() => document.getElementById("msg")?.focus(), 0);
+const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/** Add the owner's `key`, or take it away when it is already theirs. Returns a new list. */
+export function toggleReaction(list: Reaction[] | undefined, key: string): Reaction[] {
+  const cur = list ?? [];
+  const hit = cur.find(r => r.k === key);
+  if (!hit) return [...cur, { k: key, n: 1, me: true }];
+  if (hit.me) return cur.flatMap(r => (r.k !== key ? [r] : r.n > 1 ? [{ ...r, n: r.n - 1, me: false }] : []));
+  return cur.map(r => (r.k === key ? { ...r, n: r.n + 1, me: true } : r));
+}
+
+/** A live message: a known id replaces that message where it is (edit, reaction, delete, late media). */
+export function upsertMessage(c: ChatView, m: Message, open: boolean): ChatView {
+  if (c.msgs.some(x => x.id === m.id)) return { ...c, msgs: c.msgs.map(x => (x.id === m.id ? { ...m } : x)) };
+  return { ...c, msgs: [...c.msgs, m], time: m.sched ? c.time : m.at,
+    unread: open || m.me ? c.unread : c.unread + 1,
+    typing: m.me ? c.typing : false }; // their message arrived, so they stopped typing
+}
+
+/* ---------- Reply ---------- */
+export function startReply(msgId: string): void {
+  setState({ replyTo: msgId, msgMenu: null });
+  focusMsg();
+}
+export const cancelReply = () => setState({ replyTo: null });
+
+/** The message the composer is answering, if it is still in the open chat. */
+export function replyTarget(): MsgView | undefined {
+  const s = getState();
+  return s.replyTo ? chatById(s, s.open)?.msgs.find(m => m.id === s.replyTo) : undefined;
+}
+
+/* ---------- Reactions ---------- */
+export function react(chatId: string, msgId: string, key: string): void {
+  updateChat(chatId, c => ({ ...c, msgs: c.msgs.map(m => (m.id === msgId ? { ...m, reacts: toggleReaction(m.reacts, key) } : m)) }));
+  setState({ msgMenu: null });
+  call(b => b.react(chatId, msgId, key));
+}
+
+/* ---------- Menu and viewer ---------- */
+export const openMsgMenu = (chatId: string, msgId: string, x: number, y: number) => setState({ msgMenu: { chatId, msgId, x, y } });
+export const closeMsgMenu = () => setState({ msgMenu: null });
+export const openViewer = (m: Media) => setState({ viewer: m, msgMenu: null });
+export const closeViewer = () => setState({ viewer: null });
+
+export function copyText(t: string): void {
+  setState({ msgMenu: null });
+  navigator.clipboard?.writeText(t).then(() => toast("Copied"), () => toast("Couldn't copy"));
+}
+
+/** Scroll to a quoted message and flash it; says so when it is not loaded. */
+export function jumpTo(msgId: string): void {
+  const el = document.getElementById(`m-${msgId}`);
+  if (!el) { toast("That message isn't loaded"); return; }
+  el.scrollIntoView({ block: "center", behavior: reducedMotion() ? "auto" : "smooth" });
+  el.classList.remove("hl");
+  void el.offsetWidth; // restart the flash when tapped twice
+  el.classList.add("hl");
+  window.setTimeout(() => el.classList.remove("hl"), HIGHLIGHT_MS);
+}

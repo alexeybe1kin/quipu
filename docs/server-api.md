@@ -28,7 +28,9 @@ homeserver and the mautrix bridges. This file is the whole contract: the client 
 |---|---|---|---|---|
 | GET | `/chats` | – | `Chat[]` | Sorted by server order; the app re-sorts by the owner's choice |
 | GET | `/chats/{id}` | – | `Chat` | With recent `msgs` |
-| POST | `/chats/{id}/messages` | `{ text, pf }` | `Message` | Sends through the bridge for platform `pf` |
+| POST | `/chats/{id}/messages` | `{ text, pf, replyTo? }` | `Message` | Sends through the bridge for platform `pf`; `replyTo` = id of the message it answers |
+| POST | `/chats/{id}/messages/{mid}/react` | `{ key }` | 204 | Adds the owner's emoji `key` under the message, or removes it if already there |
+| GET | `/media/{server}/{mediaId}?s=…[&w=&h=]` | – | the file | No device token: `s` is the signature from `Media.src`/`thumb`. Passes `Range` through for video. `w`/`h` = thumbnail |
 | POST | `/chats/{id}/scheduled` | `{ text, at }` | `Message` (`sched: true`) | social-core sends it at `at` |
 | POST | `/chats/{id}/read` | `{ receipt }` | 204 | `receipt: false` = mark read only in Quipu, no read receipt to the platform |
 | PATCH | `/chats/{id}` | `{ muted?, prio? }` | 204 | Quipu-side settings |

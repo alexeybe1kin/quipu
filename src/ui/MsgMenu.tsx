@@ -1,0 +1,49 @@
+/* Message menu at the pointer: quick reactions, Reply, Copy. Esc or a tap outside closes it. */
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { QUICK_REACTS, closeMsgMenu, copyText, react, startReply } from "../state/msgActions";
+import { chatById } from "../state/selectors";
+import { useStore } from "../state/store";
+import { Icon } from "./Icons";
+
+const EDGE = 8;
+
+export function MsgMenu() {
+  const s = useStore();
+  const box = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
+  const mm = s.msgMenu;
+  const m = mm ? chatById(s, mm.chatId)?.msgs.find(x => x.id === mm.msgId) : undefined;
+
+  /* Keep the menu inside the window: flip above the pointer when it would run off the bottom. */
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!mm || !el) { setPos(null); return; }
+    const w = el.offsetWidth, h = el.offsetHeight;
+    const left = Math.min(Math.max(EDGE, mm.x - w / 2), window.innerWidth - w - EDGE);
+    const top = mm.y + h + EDGE > window.innerHeight ? Math.max(EDGE, mm.y - h - EDGE) : mm.y + EDGE;
+    setPos({ left, top });
+  }, [mm]);
+  useEffect(() => { if (pos) box.current?.querySelector<HTMLButtonElement>("button")?.focus({ preventScroll: true }); }, [pos]);
+
+  if (!mm || !m) return null;
+  const mine = new Set((m.reacts ?? []).filter(r => r.me).map(r => r.k));
+  /* In the top layer, outside the chat pane, so focusing it never scrolls the pane. */
+  return createPortal(
+    <>
+      <div className="mscrim" onClick={closeMsgMenu} onContextMenu={e => { e.preventDefault(); closeMsgMenu(); }} />
+      <div ref={box} className="mmenu glass" role="menu" aria-label="Message"
+        style={pos ? { left: pos.left, top: pos.top } : { left: -9999, top: 0 }}>
+        <div className="mm-rx" role="group" aria-label="React">
+          {QUICK_REACTS.map(k => (
+            <button key={k} role="menuitem" className={mine.has(k) ? "on" : ""} aria-label={mine.has(k) ? `Remove ${k}` : `React ${k}`}
+              onClick={() => react(mm.chatId, m.id, k)}>{k}</button>
+          ))}
+        </div>
+        <button role="menuitem" className="mm-it" onClick={() => startReply(m.id)}><Icon n="reply" c="s20" />Reply</button>
+        {m.t ? <button role="menuitem" className="mm-it" onClick={() => copyText(m.t)}><Icon n="copy" c="s20" />Copy text</button> : null}
+      </div>
+    </>,
+    document.getElementById("layer") ?? document.body,
+  );
+}

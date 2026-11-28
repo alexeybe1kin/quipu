@@ -1,28 +1,34 @@
 //! The Matrix sync loop: long-polls /sync, keeps the store current and pushes live events.
+//! Also loads each room's recent history once (after a new room appears or the cache is rebuilt).
 
 use crate::matrix::{MxError, platform_of};
-use crate::model::{Event, Message};
+use crate::model::Event;
+use crate::store::RoomInfo;
+use crate::store_msgs::NewEvent;
 use crate::{App, when};
 use serde_json::Value;
 use std::sync::Arc;
 use std::time::Duration;
 
 const MAX_BACKOFF_S: u64 = 30;
+/// How many past events to load for a room the first time.
+const BACKFILL: u32 = 120;
 
 /// Runs forever. Errors are logged and retried with backoff; an expired token logs in again.
 pub async fn run(app: Arc<App>) {
-    rename_bridged(&app).await;
+    catch_up(&app).await;
     let mut since = app.store().get("sync_since").ok().flatten();
     let mut backoff = 1;
     loop {
         match app.mx.sync(since.as_deref()).await {
             Ok(v) => {
                 backoff = 1;
-                handle(&app, &v).await;
+                handle(&app, &v, since.is_some()).await; // the first sync after a rebuild is history, not news
                 if let Some(next) = v["next_batch"].as_str() {
                     since = Some(next.to_string());
                     if let Err(e) = app.store().set("sync_since", next) { tracing::warn!("saving sync position: {e}") }
                 }
+                backfill_new(&app).await;
             }
             Err(MxError::Unauthorized) => {
                 tracing::warn!("Matrix token expired, logging in again");
@@ -33,11 +39,27 @@ pub async fn run(app: Arc<App>) {
     }
 }
 
-/// Names follow the rules in refresh_room; this brings rooms stored under older rules up to date.
-async fn rename_bridged(app: &App) {
-    let rooms: Vec<String> = app.store().chats().unwrap_or_default().into_iter().map(|c| c.id).collect();
+/// At start: names, avatars and members follow the current rules, then missing history is loaded.
+async fn catch_up(app: &App) {
+    let rooms = app.store().rooms().unwrap_or_default();
     for room in rooms {
-        if let Err(e) = refresh_room(app, &room, &[], &[]).await { tracing::warn!("renaming {room}: {e}") }
+        if let Err(e) = refresh_room(app, &room).await { tracing::warn!("refreshing {room}: {e}") }
+    }
+    backfill_new(app).await;
+}
+
+async fn backfill_new(app: &App) {
+    let rooms = app.store().not_backfilled().unwrap_or_default();
+    for room in rooms {
+        match app.mx.history(&room, BACKFILL).await {
+            Ok(events) => {
+                for e in &events { ingest(app, &room, e, false) }
+                let _ = app.store().set_backfilled(&room);
+                let chat = app.store().chat(&room, &app.signer).ok().flatten();
+                if let Some(chat) = chat { app.emit(Event::Chat { chat }) }
+            }
+            Err(e) => tracing::warn!("history of {room}: {e}"),
+        }
     }
 }
 
@@ -46,7 +68,7 @@ async fn sleep(backoff: &mut u64) {
     *backoff = (*backoff * 2).min(MAX_BACKOFF_S);
 }
 
-async fn handle(app: &App, v: &Value) {
+async fn handle(app: &App, v: &Value, live: bool) {
     for room in v["rooms"]["invite"].as_object().into_iter().flatten().map(|(id, _)| id) {
         match app.mx.join(room).await {
             Ok(()) => tracing::info!("joined {room}"),
@@ -54,7 +76,7 @@ async fn handle(app: &App, v: &Value) {
         }
     }
     for (room, data) in v["rooms"]["join"].as_object().into_iter().flatten() {
-        if let Err(e) = handle_room(app, room, data).await { tracing::warn!("room {room}: {e}") }
+        if let Err(e) = handle_room(app, room, data, live).await { tracing::warn!("room {room}: {e}") }
     }
 }
 
@@ -62,13 +84,14 @@ fn events(data: &Value, section: &str) -> Vec<Value> {
     data[section]["events"].as_array().cloned().unwrap_or_default()
 }
 
-async fn handle_room(app: &App, room: &str, data: &Value) -> Result<(), String> {
+const ROOM_STATE: [&str; 3] = ["m.room.name", "m.room.member", "m.room.avatar"];
+
+async fn handle_room(app: &App, room: &str, data: &Value, live: bool) -> Result<(), String> {
     let (timeline, state) = (events(data, "timeline"), events(data, "state"));
-    let changed = timeline.iter().chain(&state).any(|e| e["type"] == "m.room.name" || e["type"] == "m.room.member");
+    let changed = timeline.iter().chain(&state).any(|e| ROOM_STATE.iter().any(|t| e["type"] == *t));
     let known = app.store().room_pf(room).map_err(|e| e.to_string())?.is_some();
-    if !known || changed { refresh_room(app, room, &timeline, &state).await? }
+    if !known || changed { refresh_room(app, room).await? }
     if !app.store().has_room(room).map_err(|e| e.to_string())? { return Ok(()) } // hidden by the owner
-    let pf = app.store().room_pf(room).ok().flatten().filter(|p| p != "mx");
 
     // Typing first: a batch can hold both "typing" and the message it led to; the message must win.
     let ephemeral = events(data, "ephemeral");
@@ -76,19 +99,51 @@ async fn handle_room(app: &App, room: &str, data: &Value) -> Result<(), String> 
         let typing = e["content"]["user_ids"].as_array().into_iter().flatten().any(|u| u.as_str() != Some(app.mx.user.as_str()));
         app.emit(Event::Typing { chat_id: room.into(), typing });
     }
-    let now = chrono::Local::now();
-    for e in timeline.iter().filter(|e| e["type"] == "m.room.message") {
-        let (Some(id), Some(body)) = (e["event_id"].as_str(), e["content"]["body"].as_str()) else { continue };
-        let ts = e["origin_server_ts"].as_i64().unwrap_or_else(when::now_ms);
-        let me = e["sender"].as_str() == Some(app.mx.user.as_str());
-        if app.store().add_message(room, id, ts, me, body, false).map_err(|e| e.to_string())? {
-            let message = Message { id: id.into(), at: when::label(ts, now), t: crate::model::shown_text(body), me, read: false, sched: false, pf: pf.clone() };
-            app.emit(Event::Message { chat_id: room.into(), message });
-        }
-    }
+    for e in &timeline { ingest(app, room, e, live) }
     // Receipts last: they may point at messages stored just above.
     for e in ephemeral.iter().filter(|e| e["type"] == "m.receipt") { receipts(app, room, &e["content"]) }
     Ok(())
+}
+
+/// Whether a Matrix user is the owner: their own account, or their account inside a bridge.
+fn is_me(app: &App, own: &[String], sender: &str) -> bool { sender == app.mx.user || own.iter().any(|o| o == sender) }
+
+/// Stores one timeline event (message, sticker, edit, reaction, deletion); when `live`, tells the apps.
+fn ingest(app: &App, room: &str, e: &Value, live: bool) {
+    let (Some(id), Some(sender)) = (e["event_id"].as_str(), e["sender"].as_str()) else { return };
+    let content = &e["content"];
+    let own = app.bridges.own_known();
+    let me = is_me(app, &own, sender);
+    let touched: Option<String> = {
+        let store = app.store();
+        match e["type"].as_str().unwrap_or_default() {
+            "m.room.message" | "m.sticker" if content["m.relates_to"]["rel_type"] == "m.replace" => {
+                let target = content["m.relates_to"]["event_id"].as_str().unwrap_or_default();
+                store.edit(target, &content["m.new_content"]).ok().flatten().map(|_| target.to_string())
+            }
+            t @ ("m.room.message" | "m.sticker") => {
+                let mut c = content.clone();
+                if t == "m.sticker" { c["_t"] = "m.sticker".into() }
+                let ts = e["origin_server_ts"].as_i64().unwrap_or_else(when::now_ms);
+                let ev = NewEvent { room, id, ts, sender, me, content: &c };
+                store.add_event(&ev, live).ok().filter(|new| *new).map(|_| id.to_string())
+            }
+            "m.reaction" => {
+                let rel = &content["m.relates_to"];
+                let (Some(target), Some(key)) = (rel["event_id"].as_str(), rel["key"].as_str()) else { return };
+                store.add_reaction(id, room, target, key, sender, me).ok().filter(|new| *new).map(|_| target.to_string())
+            }
+            "m.room.redaction" => {
+                let redacts = e["redacts"].as_str().or_else(|| content["redacts"].as_str()).unwrap_or_default();
+                store.redact(redacts).ok().flatten().map(|(_, m)| m)
+            }
+            _ => None,
+        }
+    };
+    if !live { return }
+    let Some(target) = touched else { return };
+    let found = app.store().message(&target, &app.signer).ok().flatten();
+    if let Some((r, message)) = found { app.emit(Event::Message { chat_id: r, message }) }
 }
 
 /// The mautrix bridge bots (`@whatsappbot:…`, `@metabot:…`, …).
@@ -99,11 +154,70 @@ fn is_bridge_bot(user: &str) -> bool {
 }
 
 /// Bridges mark contact names with the platform, like "Maya (WA)"; Quipu shows the platform as a badge.
-fn strip_platform_suffix(name: &str) -> String {
+pub fn strip_platform_suffix(name: &str) -> String {
     for s in [" (WA)", " (WhatsApp)", " (Instagram)", " (Discord)", " (Telegram)"] {
         if let Some(n) = name.strip_suffix(s) { return n.to_string() }
     }
     name.to_string()
+}
+
+/// `content` is `{ "$event": { "m.read": { "@user": {...} } } }`; only receipts from others count.
+fn receipts(app: &App, room: &str, content: &Value) {
+    let own = app.bridges.own_known();
+    for (event, kinds) in content.as_object().into_iter().flatten() {
+        let by_other = kinds["m.read"].as_object().into_iter().flatten().any(|(u, _)| !is_me(app, &own, u));
+        if !by_other { continue }
+        let ids = app.store().read_up_to(room, event);
+        match ids {
+            Ok(ids) => ids.into_iter().for_each(|id| app.emit(Event::Read { chat_id: room.into(), message_id: id })),
+            Err(e) => tracing::warn!("receipt: {e}"),
+        }
+    }
+}
+
+/// Reads a room's state: its name, avatar and members, whether it is a group, and which member is the
+/// owner's own bridged account. Names come from m.room.name, or else the other people in it.
+async fn refresh_room(app: &App, room: &str) -> Result<(), String> {
+    let state = app.mx.state(room).await.map_err(|e| e.to_string())?;
+    let own = app.bridges.own_puppets().await;
+    let mut members = Vec::new();
+    let (mut name, mut photo, mut group) = (None, None, false);
+    for e in &state {
+        let c = &e["content"];
+        match e["type"].as_str().unwrap_or_default() {
+            "m.room.name" => name = c["name"].as_str().filter(|n| !n.is_empty()).map(strip_platform_suffix),
+            "m.room.avatar" => photo = c["url"].as_str().map(str::to_string),
+            "m.bridge" | "uk.half-shot.bridge" => group |= c["channel"]["id"].as_str().is_some_and(|id| id.ends_with("@g.us")),
+            "m.room.member" if c["membership"] == "join" => {
+                let Some(user) = e["state_key"].as_str().filter(|u| *u != app.mx.user) else { continue };
+                members.push((user.to_string(), strip_platform_suffix(c["displayname"].as_str().unwrap_or(user))));
+            }
+            _ => {}
+        }
+    }
+    // The owner's bridged account sits in every bridged room; learn its id by its name (WhatsApp may use a "lid" id).
+    for (user, n) in &members {
+        if own.iter().any(|o| o == user || strip_platform_suffix(o) == *n) { app.bridges.add_own(user) }
+    }
+    let own = app.bridges.own_known();
+    let (bots, people): (Vec<_>, Vec<_>) = members.iter().filter(|(u, _)| !own.contains(u)).partition(|(u, _)| is_bridge_bot(u));
+    let ids: Vec<String> = members.iter().filter(|(u, _)| !is_bridge_bot(u)).map(|(u, _)| u.clone()).collect();
+    let name = name
+        .or_else(|| (!people.is_empty()).then(|| people.iter().map(|(_, n)| n.as_str()).collect::<Vec<_>>().join(", ")))
+        .unwrap_or_else(|| "Empty chat".into());
+    // A room with only a bridge bot in it is the bridge's own (its command chat or its space), not a person.
+    let bridge_room = people.is_empty() && !bots.is_empty();
+    let group = group || people.len() > 1;
+    let chat = {
+        let store = app.store();
+        let info = RoomInfo { name: &name, pf: platform_of(&ids), photo: photo.as_deref(), group };
+        store.upsert_room(room, &info).map_err(|e| e.to_string())?;
+        store.set_members(room, &members).map_err(|e| e.to_string())?;
+        if bridge_room { store.set_flag(room, crate::store::Setting::Hidden, 1).map_err(|e| e.to_string())?; }
+        store.chat(room, &app.signer).ok().flatten()
+    };
+    if let Some(chat) = chat { app.emit(Event::Chat { chat }) }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -116,40 +230,4 @@ mod tests {
         assert_eq!(strip_platform_suffix("Maya (WA)"), "Maya");
         assert_eq!(strip_platform_suffix("Maya"), "Maya");
     }
-}
-
-/// `content` is `{ "$event": { "m.read": { "@user": {...} } } }`; only receipts from others count.
-fn receipts(app: &App, room: &str, content: &Value) {
-    for (event, kinds) in content.as_object().into_iter().flatten() {
-        let by_other = kinds["m.read"].as_object().into_iter().flatten().any(|(u, _)| *u != app.mx.user);
-        if !by_other { continue }
-        match app.store().read_up_to(room, event) {
-            Ok(ids) => ids.into_iter().for_each(|id| app.emit(Event::Read { chat_id: room.into(), message_id: id })),
-            Err(e) => tracing::warn!("receipt: {e}"),
-        }
-    }
-}
-
-/// Names a room after its m.room.name, or else the other people in it, and finds its platform.
-async fn refresh_room(app: &App, room: &str, timeline: &[Value], state: &[Value]) -> Result<(), String> {
-    let all = app.mx.others(room).await.map_err(|e| e.to_string())?;
-    let own = app.bridges.own_puppets().await;
-    let (bots, people): (Vec<_>, Vec<_>) = all.into_iter().filter(|(id, n)| !own.contains(id) && !own.contains(&strip_platform_suffix(n))).partition(|(id, _)| is_bridge_bot(id));
-    let explicit = state.iter().chain(timeline).filter(|e| e["type"] == "m.room.name")
-        .filter_map(|e| e["content"]["name"].as_str()).last().map(str::to_string);
-    let name = explicit
-        .map(|n| strip_platform_suffix(&n))
-        .or_else(|| (!people.is_empty()).then(|| people.iter().map(|(_, n)| strip_platform_suffix(n)).collect::<Vec<_>>().join(", ")))
-        .unwrap_or_else(|| "Empty chat".into());
-    let ids: Vec<String> = people.into_iter().map(|(id, _)| id).collect();
-    // A room with only a bridge bot in it is the bridge's own (its command chat or its space), not a person.
-    let bridge_room = ids.is_empty() && !bots.is_empty();
-    let chat = {
-        let store = app.store();
-        store.upsert_room(room, &name, platform_of(&ids)).map_err(|e| e.to_string())?;
-        if bridge_room { store.set_flag(room, crate::store::Setting::Hidden, 1).map_err(|e| e.to_string())?; }
-        store.chat(room).ok().flatten()
-    };
-    if let Some(chat) = chat { app.emit(Event::Chat { chat }) }
-    Ok(())
 }

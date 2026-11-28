@@ -4,6 +4,7 @@ import type { Backend } from "../core/backend";
 import type { Chat, Modes, Reach, ServerEvent } from "../core/types";
 import { PF } from "../ui/Icons";
 import { DURS, REACH, chatById, held, isWide } from "./selectors";
+import { upsertMessage } from "./msgActions";
 import { getState, setState, updateChat } from "./store";
 import type { ChatView, SheetKind, SortKey, Folder, Tab } from "./store";
 import type { Platform } from "../core/types";
@@ -44,13 +45,7 @@ function onEvent(e: ServerEvent): void {
     const old = chatById(s, e.chat.id);
     return { chats: old ? s.chats.map(c => (c.id === e.chat.id ? fromServer(e.chat, old) : c)) : [...s.chats, fromServer(e.chat)] };
   });
-  else if (e.type === "message") updateChat(e.chatId, c => {
-    if (c.msgs.some(m => m.id === e.message.id)) return c;
-    const open = getState().open === c.id;
-    return { ...c, msgs: [...c.msgs, e.message], time: e.message.sched ? c.time : e.message.at,
-      unread: open || e.message.me ? c.unread : c.unread + 1,
-      typing: e.message.me ? c.typing : false }; // their message arrived, so they stopped typing
-  });
+  else if (e.type === "message") updateChat(e.chatId, c => upsertMessage(c, e.message, getState().open === c.id));
 }
 
 export async function init(): Promise<void> {
@@ -72,7 +67,7 @@ export function openChat(id: string, peek = false): void {
   const s = getState(), c = chatById(s, id);
   if (!c) return;
   const asPeek = peek || held(c, s);
-  setState({ open: id, sheet: null, draft: "", pfMenu: false, peek: asPeek ? id : null, tab: isWide() ? s.tab : "chats" });
+  setState({ open: id, sheet: null, draft: "", replyTo: null, msgMenu: null, pfMenu: false, peek: asPeek ? id : null, tab: isWide() ? s.tab : "chats" });
   updateChat(id, x => ({ ...x, unread: 0, peeked: asPeek ? true : x.peeked }));
   if (c.unread) call(b => b.markRead(id, !asPeek));
 }
@@ -89,7 +84,7 @@ export function sendSeen(): void {
   call(b => b.markRead(c.id, true));
   toast(`${c.name} now sees that you read it`);
 }
-export const back = () => setState({ open: null, peek: null });
+export const back = () => setState({ open: null, peek: null, replyTo: null, msgMenu: null });
 export const goTab = (t: Tab) => setState(s => ({ tab: t, open: isWide() ? s.open : null }));
 export const setFolder = (f: Folder) => setState({ folder: f });
 export const openSheet = (k: SheetKind, id?: string) => setState({ sheet: { k, id } });
@@ -101,11 +96,14 @@ export const setNewPf = (v: Platform) => setState({ newPf: v });
 export const togglePfMenu = () => setState(s => ({ pfMenu: !s.pfMenu }));
 export const closePfMenu = () => setState({ pfMenu: false });
 
-/** Escape closes the innermost thing: platform column, then sheet, then the open chat. */
+/** Escape closes the innermost thing: photo viewer, message menu, platform column, sheet, reply, then the open chat. */
 export function escape(): void {
   const s = getState();
-  if (s.pfMenu) setState({ pfMenu: false });
+  if (s.viewer) setState({ viewer: null });
+  else if (s.msgMenu) setState({ msgMenu: null });
+  else if (s.pfMenu) setState({ pfMenu: false });
   else if (s.sheet) setState({ sheet: null });
+  else if (s.replyTo) setState({ replyTo: null });
   else setState({ open: null, peek: null });
 }
 

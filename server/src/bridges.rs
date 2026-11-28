@@ -92,6 +92,15 @@ impl Bridges {
         for id in ids { if !own.contains(&id) { own.push(id) } }
     }
 
+    /// What is known so far, without asking the bridges.
+    pub fn own_known(&self) -> Vec<String> { self.own.lock().expect("own puppets").clone() }
+
+    /// A Matrix id seen to be the owner's own bridged account.
+    pub fn add_own(&self, id: &str) {
+        let mut own = self.own.lock().expect("own puppets");
+        if !own.iter().any(|o| o == id) { own.push(id.to_string()) }
+    }
+
     /// The owner's own accounts on the bridges, which sit in every bridged room but are not "the other person".
     pub async fn own_puppets(&self) -> Vec<String> {
         if self.own.lock().expect("own puppets").is_empty() && !self.list.is_empty() { self.status().await; }

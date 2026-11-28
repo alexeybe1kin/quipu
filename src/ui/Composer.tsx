@@ -7,6 +7,8 @@ import { useStore } from "../state/store";
 import type { ChatView } from "../state/store";
 import type { Platform } from "../core/types";
 import { Icon, PF, PF_KEYS, Pfb } from "./Icons";
+import { cancelReply, replyTarget } from "../state/msgActions";
+import { KIND_LABEL } from "./format";
 
 /** A floating column of logo buttons above the app chip. Apps the person isn't on are dimmed. */
 function PlatformColumn({ c, cur }: { c: ChatView; cur: Platform }) {
@@ -26,6 +28,21 @@ function PlatformColumn({ c, cur }: { c: ChatView; cur: Platform }) {
         })}
       </div>
     </>
+  );
+}
+
+/** "Replying to …" above the field, with cancel. */
+function ReplyBar({ c }: { c: ChatView }) {
+  const r = replyTarget();
+  if (!r) return null;
+  const who = r.me ? "You" : r.who || c.name;
+  const line = r.deleted ? "This message was deleted" : r.t || (r.media ? KIND_LABEL[r.media.kind] : "");
+  return (
+    <div className="rbar glass">
+      <Icon n="reply" c="s20" />
+      <div className="rb-t"><b>Reply to {who}</b><span dir="auto">{line}</span></div>
+      <button className="ib" onClick={cancelReply} aria-label="Cancel reply"><Icon n="close" c="s20" /></button>
+    </div>
   );
 }
 
@@ -51,6 +68,7 @@ export function Composer({ c }: { c: ChatView }) {
     <>
       {s.pfMenu ? <PlatformColumn c={c} cur={cur} /> : null}
       <div className="cbot">
+        {s.replyTo ? <ReplyBar c={c} /> : null}
         <div className={cx("field glass", sug && "ghost")}>
           <button className="pfchip" onClick={togglePfMenu} aria-expanded={s.pfMenu} aria-label={`Replying on ${PF[cur].name}. Change app`}><Pfb pf={cur} size={30} /></button>
           <input id="msg" placeholder={sug && sugs ? sugs[0] : `Message on ${PF[cur].name}`} value={s.draft} autoComplete="off" aria-label={label}

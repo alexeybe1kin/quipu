@@ -12,6 +12,7 @@ services:
       CONTINUWUITY_ADDRESS: 0.0.0.0
       CONTINUWUITY_PORT: "6167"
       CONTINUWUITY_ALLOW_FEDERATION: "false"
+      CONTINUWUITY_MAX_REQUEST_SIZE: "209715200"   # 200 MB: WhatsApp videos and files go past the 20 MB default
       CONTINUWUITY_ALLOW_REGISTRATION: "true"
       CONTINUWUITY_REGISTRATION_TOKEN: ${MATRIX_REGISTRATION_TOKEN:?set it in server/.env}
   # WhatsApp bridge. Prepare it first with `node dev/bridge-setup.mjs` (writes dev/whatsapp/, git-ignored).

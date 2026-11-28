@@ -1,0 +1,211 @@
+//! Messages, reactions, edits, deletions and member names in social-core's store (see store.rs).
+//! A message keeps its Matrix event content as JSON; msgview.rs turns it into what the app shows.
+
+use crate::media::Signer;
+use crate::model::Message;
+use crate::msgview::{self, Row};
+use crate::store::{R, Store};
+use rusqlite::{OptionalExtension, params};
+use serde_json::Value;
+use std::collections::HashMap;
+
+/// How many recent messages a chat carries.
+const RECENT: i64 = 60;
+const COLS: &str = "id,ts,me,sender,body,content,reply_to,read,sched,edited,deleted";
+
+/// A new Matrix event for the store.
+pub struct NewEvent<'a> { pub room: &'a str, pub id: &'a str, pub ts: i64, pub sender: &'a str, pub me: bool, pub content: &'a Value }
+
+fn row(r: &rusqlite::Row) -> R<Row> {
+    Ok(Row {
+        id: r.get(0)?, ts: r.get(1)?, me: r.get(2)?, sender: r.get(3)?, body: r.get(4)?,
+        content: r.get::<_, Option<String>>(5)?.and_then(|c| serde_json::from_str(&c).ok()),
+        reply_to: r.get(6)?, read: r.get(7)?, sched: r.get(8)?, edited: r.get(9)?, deleted: r.get(10)?,
+    })
+}
+
+impl Store {
+    /// Stores a message event once; `false` when it was already there (for example our own echo).
+    /// `live`: it just arrived (counts as unread), as opposed to history loaded later.
+    pub fn add_event(&self, e: &NewEvent, live: bool) -> R<bool> {
+        let body = e.content["body"].as_str().unwrap_or_default();
+        let reply = e.content["m.relates_to"]["m.in_reply_to"]["event_id"].as_str();
+        let n = self.0.execute(
+            "INSERT OR IGNORE INTO messages(id,room,ts,sender,me,body,content,reply_to) VALUES(?1,?2,?3,?4,?5,?6,?7,?8)",
+            params![e.id, e.room, e.ts, e.sender, e.me, body, e.content.to_string(), reply],
+        )?;
+        if n > 0 { self.bump(e.room, e.ts, e.me, live && e.content["msgtype"] != "m.notice")? }
+        Ok(n > 0)
+    }
+
+    /// A plain text message scheduled by the owner (sent later by the scheduler).
+    pub fn add_message(&self, room: &str, id: &str, ts: i64, me: bool, body: &str, sched: bool) -> R<bool> {
+        let n = self.0.execute(
+            "INSERT OR IGNORE INTO messages(id,room,ts,me,body,sched) VALUES(?1,?2,?3,?4,?5,?6)",
+            params![id, room, ts, me, body, sched],
+        )?;
+        if n > 0 && !sched { self.bump(room, ts, me, true)? }
+        Ok(n > 0)
+    }
+
+    /// A message we just sent: stored with its content, so the reply quote shows at once.
+    pub fn add_sent(&self, room: &str, id: &str, ts: i64, sender: &str, content: &Value) -> R<bool> {
+        self.add_event(&NewEvent { room, id, ts, sender, me: true, content }, true)
+    }
+
+    fn bump(&self, room: &str, ts: i64, me: bool, unread: bool) -> R<()> {
+        // Answering a chat means it has been read.
+        let sql = if me { "UPDATE rooms SET last_ts=max(last_ts,?2), unread=0 WHERE id=?1" }
+                  else if unread { "UPDATE rooms SET last_ts=max(last_ts,?2), unread=unread+1 WHERE id=?1" }
+                  else { "UPDATE rooms SET last_ts=max(last_ts,?2) WHERE id=?1" };
+        self.0.execute(sql, params![room, ts]).map(|_| ())
+    }
+
+    pub fn remove_message(&self, id: &str) -> R<()> {
+        self.0.execute("DELETE FROM messages WHERE id=?1", [id]).map(|_| ())
+    }
+
+    /// An edit (m.replace): the new content replaces the old, the reply link stays. Returns the room.
+    pub fn edit(&self, target: &str, new_content: &Value) -> R<Option<String>> {
+        let old: Option<(String, Option<String>)> = self.0.query_row(
+            "SELECT room, content FROM messages WHERE id=?1 AND deleted=0", [target], |r| Ok((r.get(0)?, r.get(1)?)),
+        ).optional()?;
+        let Some((room, old)) = old else { return Ok(None) };
+        let mut content = new_content.clone();
+        if let Some(t) = old.and_then(|o| serde_json::from_str::<Value>(&o).ok()).and_then(|o| o.get("_t").cloned()) {
+            content["_t"] = t; // keeps "m.sticker"
+        }
+        let body = content["body"].as_str().unwrap_or_default().to_string();
+        self.0.execute("UPDATE messages SET content=?2, body=?3, edited=1 WHERE id=?1", params![target, content.to_string(), body])?;
+        Ok(Some(room))
+    }
+
+    /// Stores a reaction once; `false` when it was already there.
+    pub fn add_reaction(&self, id: &str, room: &str, target: &str, key: &str, sender: &str, me: bool) -> R<bool> {
+        let n = self.0.execute(
+            "INSERT OR IGNORE INTO reactions(id,room,target,key,sender,me) VALUES(?1,?2,?3,?4,?5,?6)",
+            params![id, room, target, key, sender, me],
+        )?;
+        Ok(n > 0)
+    }
+
+    /// The owner's own reaction `key` on `target`, if any (to take it back).
+    pub fn own_reaction(&self, target: &str, key: &str) -> R<Option<String>> {
+        self.0.query_row("SELECT id FROM reactions WHERE target=?1 AND key=?2 AND me=1", params![target, key], |r| r.get(0)).optional()
+    }
+
+    /// A redaction: removes a reaction, or marks a message deleted. Returns (room, message id to refresh).
+    pub fn redact(&self, id: &str) -> R<Option<(String, String)>> {
+        let reaction: Option<(String, String)> = self.0.query_row(
+            "SELECT room, target FROM reactions WHERE id=?1", [id], |r| Ok((r.get(0)?, r.get(1)?)),
+        ).optional()?;
+        if let Some(hit) = reaction {
+            self.0.execute("DELETE FROM reactions WHERE id=?1", [id])?;
+            return Ok(Some(hit));
+        }
+        if self.0.execute("UPDATE messages SET deleted=1, content=NULL, body='' WHERE id=?1", [id])? == 0 { return Ok(None) }
+        let room: String = self.0.query_row("SELECT room FROM messages WHERE id=?1", [id], |r| r.get(0))?;
+        Ok(Some((room, id.to_string())))
+    }
+
+    /// The other side read up to `event_id`: marks my earlier messages read and returns their ids.
+    pub fn read_up_to(&self, room: &str, event_id: &str) -> R<Vec<String>> {
+        let ts: Option<i64> = self.0.query_row("SELECT ts FROM messages WHERE id=?1", [event_id], |r| r.get(0)).optional()?;
+        let Some(ts) = ts else { return Ok(vec![]) };
+        let ids = self.0.prepare("SELECT id FROM messages WHERE room=?1 AND me=1 AND read=0 AND sched=0 AND ts<=?2")?
+            .query_map(params![room, ts], |r| r.get(0))?.collect::<R<Vec<String>>>()?;
+        self.0.execute("UPDATE messages SET read=1 WHERE room=?1 AND me=1 AND sched=0 AND ts<=?2", params![room, ts])?;
+        Ok(ids)
+    }
+
+    /// Scheduled messages that are due: (id, room, text).
+    pub fn due(&self, now_ms: i64) -> R<Vec<(String, String, String)>> {
+        self.0.prepare("SELECT id,room,body FROM messages WHERE sched=1 AND ts<=?1")?
+            .query_map([now_ms], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?.collect()
+    }
+
+    /// Replaces a room's member list: (user id, display name).
+    pub fn set_members(&self, room: &str, members: &[(String, String)]) -> R<()> {
+        self.0.execute("DELETE FROM members WHERE room=?1", [room])?;
+        let mut q = self.0.prepare("INSERT OR REPLACE INTO members(room,user,name) VALUES(?1,?2,?3)")?;
+        for (u, n) in members { q.execute(params![room, u, n])?; }
+        Ok(())
+    }
+
+    /// One message as the app shows it (after an edit, a reaction or a deletion), with its room.
+    pub fn message(&self, id: &str, signer: &Signer) -> R<Option<(String, Message)>> {
+        let room: Option<String> = self.0.query_row("SELECT room FROM messages WHERE id=?1", [id], |r| r.get(0)).optional()?;
+        let Some(room) = room else { return Ok(None) };
+        let r = self.0.query_row(&format!("SELECT {COLS} FROM messages WHERE id=?1"), [id], row)?;
+        let (pf, group): (String, bool) = self.0.query_row("SELECT pf, grp FROM rooms WHERE id=?1", [&room], |r| Ok((r.get(0)?, r.get(1)?)))?;
+        let m = self.build(&room, &pf, group, vec![r], signer)?.pop();
+        Ok(m.map(|m| (room, m)))
+    }
+
+    pub(crate) fn messages(&self, room: &str, pf: &str, group: bool, signer: &Signer) -> R<Vec<Message>> {
+        let rows = self.0.prepare(&format!(
+            "SELECT {COLS} FROM (SELECT * FROM messages WHERE room=?1 ORDER BY sched, ts DESC LIMIT ?2) ORDER BY sched, ts",
+        ))?.query_map(params![room, RECENT], row)?.collect::<R<Vec<_>>>()?;
+        self.build(room, pf, group, rows, signer)
+    }
+
+    fn build(&self, room: &str, pf: &str, group: bool, rows: Vec<Row>, signer: &Signer) -> R<Vec<Message>> {
+        let names: HashMap<String, String> = self.0.prepare("SELECT user, name FROM members WHERE room=?1")?
+            .query_map([room], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<R<_>>()?;
+        let mut reacts: HashMap<String, Vec<(String, i64, bool)>> = HashMap::new();
+        let mut q = self.0.prepare("SELECT target, key, count(*), max(me) FROM reactions WHERE room=?1 GROUP BY target, key ORDER BY min(rowid)")?;
+        for r in q.query_map([room], |r| Ok((r.get::<_, String>(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))? {
+            let (target, k, n, me) = r?;
+            reacts.entry(target).or_default().push((k, n, me));
+        }
+        let mut replies = HashMap::new();
+        for id in rows.iter().filter_map(|r| r.reply_to.clone()) {
+            let hit = self.0.query_row(&format!("SELECT {COLS} FROM messages WHERE id=?1"), [&id], row).optional()?;
+            if let Some(hit) = hit { replies.insert(id, hit); }
+        }
+        let ctx = msgview::Ctx { signer, pf: (pf != "mx").then(|| pf.to_string()), group, names: &names, reacts: &reacts, replies: &replies, now: chrono::Local::now() };
+        Ok(rows.iter().map(|r| msgview::build(r, &ctx)).collect())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::media::Signer;
+    use crate::store::{RoomInfo, Setting, Store};
+    use super::NewEvent;
+    use serde_json::json;
+
+    #[test]
+    fn stores_messages_edits_reactions_and_deletions() {
+        let s = Store::open(":memory:").unwrap();
+        let sig = Signer::new(&["k".repeat(24)]);
+        s.upsert_room("!a", &RoomInfo { name: "Maya", pf: "wa", photo: None, group: false }).unwrap();
+        let hi = json!({ "msgtype": "m.text", "body": "hi" });
+        let ev = |id, ts, me, content| NewEvent { room: "!a", id, ts, sender: if me { "@me:h" } else { "@maya:h" }, me, content };
+        assert!(s.add_event(&ev("$1", 1000, false, &hi), true).unwrap());
+        assert!(!s.add_event(&ev("$1", 1000, false, &hi), true).unwrap()); // echo ignored
+        assert_eq!(s.chat("!a", &sig).unwrap().unwrap().unread, 1);
+        assert_eq!(s.mark_room_read("!a").unwrap().as_deref(), Some("$1"));
+        let reply = json!({ "msgtype": "m.text", "body": "yo", "m.relates_to": { "m.in_reply_to": { "event_id": "$1" } } });
+        s.add_event(&ev("$2", 2000, true, &reply), true).unwrap();
+        s.add_event(&ev("$3", 3000, false, &json!({ "msgtype": "m.text", "body": "ok" })), true).unwrap();
+        assert_eq!(s.read_up_to("!a", "$3").unwrap(), vec!["$2".to_string()]);
+        s.add_reaction("$r", "!a", "$2", "👍", "@maya:h", false).unwrap();
+        s.edit("$3", &json!({ "msgtype": "m.text", "body": "okay" })).unwrap();
+        let c = s.chat("!a", &sig).unwrap().unwrap();
+        assert_eq!(c.msgs.len(), 3);
+        assert!(c.msgs[1].read && c.msgs[1].me);
+        assert_eq!(c.msgs[1].reply.as_ref().unwrap().t, "hi");
+        assert_eq!(c.msgs[1].reacts[0].k, "👍");
+        assert!(c.msgs[2].edited && c.msgs[2].t == "okay");
+        assert_eq!(s.redact("$r").unwrap(), Some(("!a".into(), "$2".into())));
+        assert_eq!(s.redact("$3").unwrap(), Some(("!a".into(), "$3".into())));
+        let (_, m) = s.message("$3", &sig).unwrap().unwrap();
+        assert!(m.deleted && m.t.is_empty());
+        s.add_message("!a", "sched-1", 5000, true, "later", true).unwrap();
+        assert_eq!(s.due(4000).unwrap().len(), 0);
+        assert_eq!(s.due(6000).unwrap().len(), 1);
+        s.set_flag("!a", Setting::Hidden, 1).unwrap();
+        assert!(s.chats(&sig).unwrap().is_empty());
+    }
+}
