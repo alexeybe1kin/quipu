@@ -58,6 +58,13 @@ if (!c.includes(`"${env.MATRIX_USER}": admin`)) throw new Error("could not set b
 writeFileSync(configPath, c);
 if (!existsSync(regPath)) runBridgeOnce(); // writes registration.yaml and the tokens into config.yaml
 if (!existsSync(regPath)) throw new Error("the bridge did not write registration.yaml");
+// social-core hands read receipts to the bridge itself (continuwuity sends appservices no ephemeral events).
+const hsToken = /^hs_token: (\S+)$/m.exec(readFileSync(regPath, "utf8"))?.[1];
+const envPath = join(here, "..", ".env");
+const envText = readFileSync(envPath, "utf8");
+if (hsToken && !/^WA_HS_TOKEN=\S/m.test(envText)) {
+  writeFileSync(envPath, envText.replace(/^WA_HS_TOKEN=.*$/m, "").trimEnd() + `\nWA_HS_TOKEN=${hsToken}\n`);
+}
 console.log("bridge config and registration ready in dev/whatsapp/");
 
 // Register the appservice in continuwuity's admin room. The owner is the server's first user, so an admin.

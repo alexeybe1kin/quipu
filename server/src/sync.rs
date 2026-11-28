@@ -7,28 +7,61 @@ use crate::store::RoomInfo;
 use crate::store_msgs::NewEvent;
 use crate::{App, when};
 use serde_json::Value;
-use std::sync::Arc;
+use std::collections::HashSet;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 const MAX_BACKOFF_S: u64 = 30;
 /// How many past events to load for a room the first time.
 const BACKFILL: u32 = 120;
+/// Handling one sync batch longer than this delays messages; it is logged.
+const SLOW_BATCH: Duration = Duration::from_millis(300);
+
+/// Rooms whose name, photo or members changed: refreshed in the background, so messages never wait
+/// for it (a bridge renaming contacts sends a state change every second or so).
+#[derive(Default)]
+pub struct Refresher { rooms: Mutex<HashSet<String>>, wake: tokio::sync::Notify }
+
+/// Changes that arrive together (a bridge sets a room up in a burst) are refreshed once.
+const REFRESH_GATHER: Duration = Duration::from_millis(1500);
+
+impl Refresher {
+    fn ask(&self, room: &str) {
+        self.rooms.lock().unwrap_or_else(|p| p.into_inner()).insert(room.to_string());
+        self.wake.notify_one();
+    }
+    fn take(&self) -> Vec<String> { self.rooms.lock().unwrap_or_else(|p| p.into_inner()).drain().collect() }
+}
+
+async fn refresh_worker(app: Arc<App>) {
+    loop {
+        app.refresh.wake.notified().await;
+        tokio::time::sleep(REFRESH_GATHER).await;
+        for room in app.refresh.take() {
+            if let Err(e) = refresh_room(&app, &room).await { tracing::warn!("refreshing {room}: {e}") }
+        }
+        backfill_new(&app).await;
+    }
+}
 
 /// Runs forever. Errors are logged and retried with backoff; an expired token logs in again.
 pub async fn run(app: Arc<App>) {
     catch_up(&app).await;
+    tokio::spawn(refresh_worker(app.clone()));
     let mut since = app.store().get("sync_since").ok().flatten();
     let mut backoff = 1;
     loop {
         match app.mx.sync(since.as_deref()).await {
             Ok(v) => {
                 backoff = 1;
+                let started = std::time::Instant::now();
                 handle(&app, &v, since.is_some()).await; // the first sync after a rebuild is history, not news
+                let took = started.elapsed();
+                if took > SLOW_BATCH { tracing::warn!("a sync batch took {} ms", took.as_millis()) }
                 if let Some(next) = v["next_batch"].as_str() {
                     since = Some(next.to_string());
                     if let Err(e) = app.store().set("sync_since", next) { tracing::warn!("saving sync position: {e}") }
                 }
-                backfill_new(&app).await;
             }
             Err(MxError::Unauthorized) => {
                 tracing::warn!("Matrix token expired, logging in again");
@@ -90,7 +123,10 @@ async fn handle_room(app: &App, room: &str, data: &Value, live: bool) -> Result<
     let (timeline, state) = (events(data, "timeline"), events(data, "state"));
     let changed = timeline.iter().chain(&state).any(|e| ROOM_STATE.iter().any(|t| e["type"] == *t));
     let known = app.store().room_pf(room).map_err(|e| e.to_string())?.is_some();
-    if !known || changed { refresh_room(app, room).await? }
+    if !known {
+        refresh_room(app, room).await?;
+        app.refresh.wake.notify_one(); // its history loads in the background
+    } else if changed { app.refresh.ask(room) }
     if !app.store().has_room(room).map_err(|e| e.to_string())? { return Ok(()) } // hidden by the owner
 
     // Typing first: a batch can hold both "typing" and the message it led to; the message must win.
@@ -107,6 +143,9 @@ async fn handle_room(app: &App, room: &str, data: &Value, live: bool) -> Result<
 
 /// Whether a Matrix user is the owner: their own account, or their account inside a bridge.
 fn is_me(app: &App, own: &[String], sender: &str) -> bool { sender == app.mx.user || own.iter().any(|o| o == sender) }
+
+/// A bridge copying old history from the platform sends it like new messages; older than this is history.
+const NEWS_AGE_MS: i64 = 24 * 3600 * 1000;
 
 /// Stores one timeline event (message, sticker, edit, reaction, deletion); when `live`, tells the apps.
 fn ingest(app: &App, room: &str, e: &Value, live: bool) {
@@ -126,7 +165,7 @@ fn ingest(app: &App, room: &str, e: &Value, live: bool) {
                 if t == "m.sticker" { c["_t"] = "m.sticker".into() }
                 let ts = e["origin_server_ts"].as_i64().unwrap_or_else(when::now_ms);
                 let ev = NewEvent { room, id, ts, sender, me, content: &c };
-                store.add_event(&ev, live).ok().filter(|new| *new).map(|_| id.to_string())
+                store.add_event(&ev, live && when::now_ms() - ts < NEWS_AGE_MS).ok().filter(|new| *new).map(|_| id.to_string())
             }
             "m.reaction" => {
                 let rel = &content["m.relates_to"];

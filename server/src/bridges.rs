@@ -2,7 +2,7 @@
 //! which ones run, whether an account is linked and connected, and the QR login.
 
 use serde::Serialize;
-use serde_json::Value;
+use serde_json::{Value, json};
 use std::time::Duration;
 use urlencoding::encode;
 
@@ -11,6 +11,9 @@ pub struct BridgeConf {
     pub pf: &'static str,
     pub url: String,
     pub secret: String,
+    /// The bridge's `hs_token`: lets social-core hand it read receipts, which continuwuity does not pass to
+    /// appservices (it sends them no ephemeral events). None: receipts stay on Matrix only.
+    pub hs_token: Option<String>,
 }
 
 /// `Bridge` in the app. `unlinked: true` = the bridge runs but no account is connected yet.
@@ -67,6 +70,24 @@ impl Bridges {
             return Err(format!("{} bridge {path}: {status} {}", b.pf, v["errcode"].as_str().unwrap_or("")));
         }
         Ok(v)
+    }
+
+    /// Tells every bridge that the owner read up to `event` in `room`, as the homeserver would
+    /// (an appservice transaction with one m.receipt). The bridge then marks it read on the platform.
+    pub async fn forward_receipt(&self, room: &str, event: &str) {
+        let ts = crate::when::now_ms();
+        let receipt = json!({ "type": "m.receipt", "room_id": room,
+            "content": { (event): { "m.read": { (self.owner.as_str()): { "ts": ts } } } } });
+        for b in &self.list {
+            let Some(token) = &b.hs_token else { continue };
+            let url = format!("{}/_matrix/app/v1/transactions/quipu-receipt-{ts}-{}", b.url, encode(event));
+            let res = self.http.put(url).bearer_auth(token).json(&json!({ "events": [], "ephemeral": [receipt] })).send().await;
+            match res {
+                Ok(r) if r.status().is_success() => {}
+                Ok(r) => tracing::warn!("{} bridge receipt: {}", b.pf, r.status()),
+                Err(e) => tracing::warn!("{} bridge receipt: {e}", b.pf),
+            }
+        }
     }
 
     /// Every configured bridge. A bridge that does not answer counts as down.

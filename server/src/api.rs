@@ -153,6 +153,7 @@ async fn read(State(app): State<Arc<App>>, Path(id): Path<String>, Json(b): Json
     let newest = app.store().mark_room_read(&id).map_err(internal)?;
     if let Some(event) = newest {
         app.mx.receipt(&id, &event, !b.receipt).await.map_err(upstream)?;
+        if b.receipt { app.bridges.forward_receipt(&id, &event).await }
     }
     Ok(StatusCode::NO_CONTENT)
 }

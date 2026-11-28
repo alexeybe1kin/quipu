@@ -47,7 +47,10 @@ impl Config {
         let mut bridges = Vec::new();
         if let (Ok(url), Ok(secret)) = (env::var("WA_PROVISION_URL"), env::var("WA_PROVISION_SECRET")) {
             if !url.is_empty() && secret.len() >= 16 {
-                bridges.push(crate::bridges::BridgeConf { pf: "wa", url: url.trim_end_matches('/').to_string(), secret });
+                bridges.push(crate::bridges::BridgeConf {
+                    pf: "wa", url: url.trim_end_matches('/').to_string(), secret,
+                    hs_token: env::var("WA_HS_TOKEN").ok().filter(|t| t.len() >= 16),
+                });
             }
         }
         Ok(Self {
