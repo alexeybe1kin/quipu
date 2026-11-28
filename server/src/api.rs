@@ -33,7 +33,7 @@ pub(crate) fn bad(msg: &str) -> (StatusCode, String) { (StatusCode::BAD_REQUEST,
 pub fn router(app: Arc<App>, origins: &[String]) -> Router {
     let cors = CorsLayer::new()
         .allow_origin(origins.iter().filter_map(|o| HeaderValue::from_str(o).ok()).collect::<Vec<_>>())
-        .allow_methods([Method::GET, Method::POST, Method::PATCH])
+        .allow_methods([Method::GET, Method::POST, Method::PATCH, Method::DELETE])
         .allow_headers([header::AUTHORIZATION, header::CONTENT_TYPE]);
     let owner = Router::new()
         .route("/v1/chats", get(list_chats))
@@ -51,6 +51,7 @@ pub fn router(app: Arc<App>, origins: &[String]) -> Router {
         .merge(crate::clips::owner_routes())
         .merge(crate::receipts::routes())
         .merge(crate::push::routes())
+        .merge(crate::lists::routes())
         .route("/v1/bridges/{pf}/login", post(login_start))
         .route("/v1/bridges/{pf}/login/{id}/wait", post(login_wait))
         .route("/v1/bridges/{pf}/login/{id}/cancel", post(login_cancel))

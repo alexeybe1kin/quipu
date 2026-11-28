@@ -136,7 +136,11 @@ export type ServerEvent =
   | { type: "typing"; chatId: string; typing: boolean }
   | { type: "read"; chatId: string; messageId: string }
   | { type: "bridge"; bridge: Bridge }
-  | { type: "chat"; chat: Chat };
+  | { type: "chat"; chat: Chat }
+  | { type: "lists"; lists: ChatListDef[] };
+
+/** One of the owner's own chat lists (Family, Friends, Judo...): a filter chip in the inbox. Kept only in Quipu. */
+export interface ChatListDef { id: string; name: string; chats: string[] }
 
 /* ---------- Contacts: one person, several linked accounts ---------- */
 export interface ContactAccount {

@@ -4,6 +4,7 @@
 mod api;
 mod archive;
 mod bridges;
+mod lists;
 mod clips;
 mod config;
 mod matrix;

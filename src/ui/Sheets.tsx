@@ -7,14 +7,21 @@ import { closeSheet, endModes, openChat, openSheet, peek, peekNext, sendSeen, se
 import { archive, hidePerson, markRead, mute, pin, setLabel, setPrio, toggleAi, toggleDndPass, toggleReceipts, toggleSug } from "../state/chatActions";
 import { DURS, REACH, REACH_KEYS, chatById, cx, held, pfsOf } from "../state/selectors";
 import { useStore } from "../state/store";
-import type { ChatView, SheetState } from "../state/store";
+import type { AppState, ChatView, SheetState } from "../state/store";
 import { Avatar } from "./Avatar";
 import { Icon, PF, Pfb } from "./Icons";
 import { Radio, SRow, Toggle } from "./SRow";
 import { AppsSheet, AttnSheet, BlockSheet, NewSheet, PriosSheet, SchedSheet, SortSheet } from "./SheetsMore";
 import { InfoSheet } from "./InfoSheet";
+import { AddToListSheet, ListSheet } from "./ListSheet";
 
 const CLOSE_DRAG = 110;
+
+/** "In Family, Judo" or "Family, Friends..." for the Add to list row. */
+function inLists(s: AppState, chat: string): string {
+  const names = s.lists.filter(l => l.chats.includes(chat)).map(l => l.name);
+  return names.length ? `In ${names.join(", ")}` : "Like Family or Friends, above your chats";
+}
 
 function ModesSheet() {
   const { modes } = useStore();
@@ -75,6 +82,7 @@ function RowSheet({ c }: { c: ChatView }) {
       <SRow icon="pin" t={c.pinned ? "Unpin" : "Pin to top"} onClick={() => pin(c.id)} />
       <SRow icon="mute" t={c.muted ? "Unmute" : "Mute"} onClick={() => mute(c.id)} />
       <SRow icon="archive" t={c.archived ? "Unarchive chat" : "Archive chat"} d={c.archived ? "" : "Out of the inbox. Stays archived when new messages come"} onClick={() => archive(c.id)} />
+      <SRow icon="chats" t="Add to list" d={inLists(s, c.id)} onClick={() => openSheet("addlist", c.id)} />
       <SRow icon="star" t="Priority" d={`${c.prio || 0} of 5`} onClick={() => openSheet("person", c.id)} />
       <SRow icon="user" t="Open person page" onClick={() => openSheet("person", c.id)} />
     </>
@@ -93,6 +101,7 @@ function ChatMenuSheet({ c }: { c: ChatView }) {
       {c.suggest ? <SRow icon="wand" t="AI suggestions" d="A suggested reply in grey inside the message field" onClick={() => toggleSug(c.id)} right={<Toggle on={!c.sugOff} />} /> : null}
       <SRow icon="mute" t={c.muted ? "Unmute" : "Mute"} onClick={() => mute(c.id)} />
       <SRow icon="archive" t={c.archived ? "Unarchive chat" : "Archive chat"} onClick={() => archive(c.id)} />
+      <SRow icon="chats" t="Add to list" d={inLists(s, c.id)} onClick={() => openSheet("addlist", c.id)} />
       <SRow icon="ban" t="Block" onClick={() => openSheet("block", c.id)} cls="danger" />
     </>
   );
@@ -109,6 +118,7 @@ function Body({ sh }: { sh: SheetState }) {
     case "prios": return <PriosSheet />;
     case "new": return <NewSheet />;
     case "contact": return sh.id ? <ContactSheet user={sh.id} /> : null;
+    case "list": return <ListSheet id={sh.id} chat={sh.msg} />;
   }
   if (!c) return null;
   switch (sh.k) {
@@ -117,6 +127,7 @@ function Body({ sh }: { sh: SheetState }) {
     case "chatmenu": return <ChatMenuSheet c={c} />;
     case "sched": return <SchedSheet c={c} />;
     case "block": return <BlockSheet c={c} />;
+    case "addlist": return <AddToListSheet c={c} />;
     case "info": return sh.msg ? <InfoSheet c={c} msgId={sh.msg} /> : null;
   }
   return null;

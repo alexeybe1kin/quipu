@@ -1,5 +1,5 @@
 import type { Backend } from "./backend";
-import type { BlockScope, Bridge, Chat, Clip, Contact, MessageInfo, ContactCandidate, LoginStep, Message, Modes, Platform, ServerEvent } from "./types";
+import type { BlockScope, Bridge, Chat, ChatListDef, Clip, Contact, MessageInfo, ContactCandidate, LoginStep, Message, Modes, Platform, ServerEvent } from "./types";
 
 /**
  * Backend that talks to social-core, the Quipu server on the home machine (Raspberry Pi).
@@ -54,6 +54,10 @@ export function serverBackend(base: string, token?: string): Backend {
     setMuted: (chatId, muted) => call<void>("PATCH", `/chats/${id(chatId)}`, { muted }),
     setArchived: (chatId, archived) => call<void>("PATCH", `/chats/${id(chatId)}`, { archived }),
     setPriority: (chatId, prio) => call<void>("PATCH", `/chats/${id(chatId)}`, { prio }),
+    lists: () => call<ChatListDef[]>("GET", "/lists"),
+    createList: (name, chats) => call<ChatListDef[]>("POST", "/lists", { name, chats }),
+    updateList: (listId, patch) => call<ChatListDef[]>("PATCH", `/lists/${id(listId)}`, patch),
+    deleteList: listId => call<ChatListDef[]>("DELETE", `/lists/${id(listId)}`),
     block: (chatId, scope: BlockScope) => call<void>("POST", `/chats/${id(chatId)}/block`, scope),
     getModes: () => call<Modes>("GET", "/modes"),
     setModes: modes => call<Modes>("PATCH", "/modes", modes),

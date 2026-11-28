@@ -25,12 +25,16 @@ export const linkedBridges = (s: AppState): Bridge[] => s.bridges.filter(b => !b
 export const downSince = (s: AppState, pf: Platform): string => s.bridges.find(b => b.pf === pf)?.since || "just now";
 export const isWide = (): boolean => window.innerWidth >= 700;
 
+/** The owner's list a `list:ID` folder points at. */
+export const listOf = (s: AppState, folder: string) => s.lists.find(l => `list:${l.id}` === folder);
+
 export function visibleChats(s: AppState): ChatView[] {
   /* Archived chats live only in the Archived list, as in WhatsApp. */
   let list = s.folder === "archived" ? s.chats.filter(c => c.archived) : s.chats.filter(c => !c.archived);
   if (s.folder === "unread") list = list.filter(c => c.unread);
   else if (s.folder === "groups") list = list.filter(c => c.group);
-  else if (s.folder !== "all" && s.folder !== "archived") { const f = s.folder; list = list.filter(c => pfsOf(c).includes(f)); }
+  else if (s.folder.startsWith("list:")) { const ids = new Set(listOf(s, s.folder)?.chats ?? []); list = list.filter(c => ids.has(c.id)); }
+  else if (s.folder !== "all" && s.folder !== "archived") { const f = s.folder as Platform; list = list.filter(c => pfsOf(c).includes(f)); }
   const by = {
     importance: (a: ChatView, b: ChatView) => (b.prio || 0) - (a.prio || 0),
     recent: (a: ChatView, b: ChatView) => s.order.indexOf(a.id) - s.order.indexOf(b.id),

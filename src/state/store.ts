@@ -1,6 +1,6 @@
 /* The app store: one state object, immutable updates, read in components with useSyncExternalStore. */
 import { useSyncExternalStore } from "react";
-import type { Bridge, Chat, Media, Message, Modes, Platform } from "../core/types";
+import type { Bridge, Chat, ChatListDef, Media, Message, Modes, Platform } from "../core/types";
 
 /** UI-only additions to a message: `fresh` plays the grow animation once. */
 export interface MsgView extends Message { fresh?: boolean }
@@ -14,10 +14,10 @@ export interface ChatView extends Omit<Chat, "msgs"> {
 }
 
 export type Tab = "chats" | "home" | "settings" | "profile";
-/** Inbox filters (chips), plus the Archived list. */
-export type Folder = "all" | "unread" | "groups" | "archived" | Platform;
+/** Inbox filters (chips), plus the Archived list. `list:ID` is one of the owner's own lists. */
+export type Folder = "all" | "unread" | "groups" | "archived" | Platform | `list:${string}`;
 export type SortKey = "importance" | "recent" | "unread";
-export type SheetKind = "modes" | "person" | "contact" | "row" | "chatmenu" | "sched" | "block" | "sort" | "attn" | "apps" | "prios" | "new" | "info";
+export type SheetKind = "modes" | "person" | "contact" | "row" | "chatmenu" | "sched" | "block" | "sort" | "attn" | "apps" | "prios" | "new" | "info" | "list" | "addlist";
 export interface SheetState { k: SheetKind; id?: string; msg?: string }
 export interface ToastState { id: number; text: string; undo: boolean }
 /** The message menu (Reply, reactions, Copy), opened by right-click, long-press or the bubble's action button. */
@@ -40,6 +40,7 @@ export interface AppState {
   newPf: Platform;
   pfMenu: boolean;
   chats: ChatView[];
+  lists: ChatListDef[];   // the owner's own chat lists, in chip order
   order: string[];      // server order, for "Most recent"
   toast: ToastState | null;
   replyTo: string | null;     // id of the message the composer answers
@@ -51,7 +52,7 @@ let state: AppState = {
   ready: false, tab: "chats", open: null, folder: "all", sheet: null,
   modes: { reach: "all", until: "Until I turn it off", offline: false, softLanding: true },
   bridges: [], handled: false, draft: "", peek: null, sort: "importance", summary: false, emOpen: false,
-  newPf: "wa", pfMenu: false, chats: [], order: [], toast: null,
+  newPf: "wa", pfMenu: false, chats: [], lists: [], order: [], toast: null,
   replyTo: null, msgMenu: null, viewer: null,
 };
 

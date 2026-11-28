@@ -4,12 +4,13 @@ import { goTab, openSheet, setFolder, toggleEm } from "../state/actions";
 import { cx, pfsOf, visibleChats } from "../state/selectors";
 import { useStore } from "../state/store";
 import type { Folder } from "../state/store";
-import type { Platform } from "../core/types";
+import type { ChatListDef, Platform } from "../core/types";
 import { ME } from "./Avatar";
 import { BridgeBanner, ModeBanner, ModePill } from "./Banners";
 import { ChatRow } from "./ChatRow";
 import { Icon, Logo, PF, PF_KEYS } from "./Icons";
 import { LiveCapsule } from "./LiveCapsule";
+import { openListEditor } from "../state/listActions";
 
 function Segments() {
   const s = useStore();
@@ -34,9 +35,22 @@ function Segments() {
         aria-label={`${PF[pf].name}${n ? `, ${n} unread` : ""}`} style={on ? { color: PF[pf].color } : undefined}><Logo pf={pf} /></button>
     );
   };
+  /* The owner's lists: tap to filter, tap again (or right-click / long-press) to edit. */
+  const listSeg = (l: ChatListDef) => {
+    const f: Folder = `list:${l.id}`, on = s.folder === f, ids = new Set(l.chats);
+    const n = inbox.filter(c => ids.has(c.id) && c.unread && !c.muted).length;
+    return (
+      <button key={f} className={cx(on && "on")} onClick={() => (on ? openListEditor(l.id) : setFolder(f))}
+        onContextMenu={e => { e.preventDefault(); openListEditor(l.id); }}
+        aria-label={`${l.name}${n ? `, ${n} unread` : ""}${on ? ". Tap to edit" : ""}`}>{l.name}{n ? <small>{n}</small> : null}</button>
+    );
+  };
   return (
     <nav ref={nav} className={cx("seg", more && "more")} aria-label="Filter" onScroll={fade}>
-      {seg("all", "All")}{seg("unread", "Unread", unreadIn("unread"))}{seg("groups", "Groups", unreadIn("groups"))}{PF_KEYS.map(lseg)}
+      {seg("all", "All")}{seg("unread", "Unread", unreadIn("unread"))}{seg("groups", "Groups", unreadIn("groups"))}
+      {s.lists.map(listSeg)}
+      <button className="segadd" onClick={() => openListEditor()} aria-label="New list"><Icon n="plus" c="s18" /></button>
+      {PF_KEYS.map(lseg)}
     </nav>
   );
 }

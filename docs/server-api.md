@@ -135,3 +135,14 @@ config), social-core reads every chat's tags at start and follows `m.tag` change
 Archiving in Quipu does not archive on the phone (bridges cannot send tags back), and a later
 change on the phone wins. Archived chats stay archived when new messages arrive and still notify
 unless muted.
+
+## Chat lists
+
+The owner's own lists (Family, Friends, Judo...), shown as filter chips after Groups. WhatsApp's lists
+do not come through the bridge, so these live only in social-core. A chat can be in several lists.
+
+- `GET /v1/lists` → `[{ id, name, chats: [chatId] }]` in chip order.
+- `POST /v1/lists {name, chats?}`, `PATCH /v1/lists/{id} {name?, chats?}` (chats replaces the whole set),
+  `DELETE /v1/lists/{id}`: each answers with all lists and sends the event `{type:"lists", lists}`.
+- Names are 1 to 40 characters and unique ignoring case (400 with a readable reason); at most 30 lists.
+  Unknown or hidden chats are skipped.

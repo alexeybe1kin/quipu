@@ -92,3 +92,10 @@ ol.lnote{padding-left:22px}
 .ip-n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ip-v{display:flex;flex-direction:column;align-items:flex-end;font-size:13.5px;font-variant-numeric:tabular-nums}
 .inote{margin:12px 0 0;color:var(--text-2);font-size:13.5px}
+/* List editor: name field, chat picker, save */
+.lsname{display:flex;flex-direction:column;gap:6px;margin:6px 20px 4px}
+.lsname span{font-size:13px;color:var(--text-2)}
+.lsname input{height:46px;padding:0 14px;border-radius:14px;background:var(--surf);color:inherit;font-size:16px;border:1px solid transparent;outline:none}
+.lsname input:focus-visible{border-color:var(--text-2)}
+.lspick .li .tg{margin-left:auto;flex:none}
+.sheet .done.lssave:disabled{opacity:.45}

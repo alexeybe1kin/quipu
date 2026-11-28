@@ -209,6 +209,8 @@ pub enum Event {
     /// A notification someone should see (already checked against mutes and Modes): for the Android
     /// service that keeps Quipu connected. The open apps ignore it and decide for themselves.
     Notify { #[serde(rename = "chatId")] chat_id: String, id: String, title: String, body: String },
+    /// The owner's chat lists changed (all of them).
+    Lists { lists: Vec<crate::lists::ChatList> },
 }
 
 #[cfg(test)]

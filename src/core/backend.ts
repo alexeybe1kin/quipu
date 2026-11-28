@@ -1,4 +1,4 @@
-import type { BlockScope, Bridge, Chat, Clip, Contact, MessageInfo, ContactCandidate, LoginStep, Message, Modes, Platform, ServerEvent } from "./types";
+import type { BlockScope, Bridge, Chat, ChatListDef, Clip, Contact, MessageInfo, ContactCandidate, LoginStep, Message, Modes, Platform, ServerEvent } from "./types";
 
 /**
  * Everything the UI asks of the outside world goes through this interface.
@@ -29,6 +29,11 @@ export interface Backend {
   setMuted(chatId: string, muted: boolean): Promise<void>;
   setArchived(chatId: string, archived: boolean): Promise<void>;
   setPriority(chatId: string, prio: number): Promise<void>;
+  /** The owner's chat lists; every change answers with all of them. */
+  lists(): Promise<ChatListDef[]>;
+  createList(name: string, chats: string[]): Promise<ChatListDef[]>;
+  updateList(id: string, patch: { name?: string; chats?: string[] }): Promise<ChatListDef[]>;
+  deleteList(id: string): Promise<ChatListDef[]>;
   block(chatId: string, scope: BlockScope): Promise<void>;
   getModes(): Promise<Modes>;
   setModes(modes: Partial<Modes>): Promise<Modes>;
