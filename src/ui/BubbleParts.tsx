@@ -1,4 +1,5 @@
 /* Pieces inside a bubble: text with clickable links, the reply quote, the link card and the reaction chips. */
+import { useState } from "react";
 import type { LinkPreview, Message, Reaction } from "../core/types";
 import { jumpTo, react, vote } from "../state/msgActions";
 import type { ChatView } from "../state/store";
@@ -67,6 +68,7 @@ export function Reactions({ chatId, m }: { chatId: string; m: Message }) {
 /** A poll, laid out like WhatsApp's: circle on the left, option text, count on the right, a bar for the split.
  *  The layout stays left-to-right in any language; only the texts follow their own direction. */
 export function PollCard({ chatId, m }: { chatId: string; m: Message }) {
+  const [open, setOpen] = useState(false);
   const p = m.poll;
   if (!p) return null;
   const top = Math.max(1, ...p.opts.map(o => o.n));
@@ -82,9 +84,17 @@ export function PollCard({ chatId, m }: { chatId: string; m: Message }) {
           <span className="poll-t" dir="auto">{o.t}</span>
           {p.old ? null : <span className="poll-n">{o.n}</span>}
           {p.old ? null : <span className="poll-bar" aria-hidden="true"><i style={{ width: `${(o.n / top) * 100}%` }} /></span>}
+          {open && !p.old ? <span className="poll-who" dir="auto">{o.who?.length ? o.who.join(", ") : "Nobody yet"}</span> : null}
         </button>
       ))}
-      <div className="poll-f">{p.old ? "Sent before polls worked here. Vote on your phone" : p.voters === 1 ? "1 person voted" : p.voters ? `${p.voters} people voted` : "No votes yet"}</div>
+      <div className="poll-f">
+        <span>{p.old ? "Sent before polls worked here. Vote on your phone" : p.voters === 1 ? "1 person voted" : p.voters ? `${p.voters} people voted` : "No votes yet"}</span>
+        {!p.old && p.voters ? (
+          <button type="button" className="poll-v" aria-expanded={open} onClick={e => { e.stopPropagation(); setOpen(v => !v); }}>
+            {open ? "Hide votes" : "View votes"}
+          </button>
+        ) : null}
+      </div>
     </div>
   );
 }

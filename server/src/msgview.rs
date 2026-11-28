@@ -25,7 +25,7 @@ pub struct Ctx<'a> {
     pub group: bool,
     pub names: &'a HashMap<String, String>,
     pub reacts: &'a HashMap<String, Vec<(String, i64, bool)>>,
-    pub votes: &'a HashMap<String, Vec<(Vec<String>, bool)>>,
+    pub votes: &'a HashMap<String, Vec<crate::poll::Vote>>,
     pub replies: &'a HashMap<String, Row>,
     pub now: chrono::DateTime<chrono::Local>,
 }
@@ -58,7 +58,7 @@ pub fn build(r: &Row, cx: &Ctx) -> Message {
     m
 }
 
-fn name_of(user: &str, names: &HashMap<String, String>) -> String {
+pub fn name_of(user: &str, names: &HashMap<String, String>) -> String {
     names.get(user).cloned().unwrap_or_else(|| user.trim_start_matches('@').split(':').next().unwrap_or(user).to_string())
 }
 

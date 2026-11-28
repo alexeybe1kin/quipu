@@ -24,23 +24,27 @@ pub fn answers(content: &Value) -> Vec<String> {
     content[RESPONSE]["answers"].as_array().into_iter().flatten().filter_map(|a| a.as_str().map(str::to_string)).collect()
 }
 
-/// The poll as the app shows it. `votes`: each voter's latest answers, with whether the voter is the owner.
-pub fn view(content: &Value, votes: &[(Vec<String>, bool)]) -> Option<Poll> {
+/// One voter's latest answers, whether the voter is the owner, and their name.
+pub type Vote = (Vec<String>, bool, String);
+
+/// The poll as the app shows it, with who chose each option (the owner first, as "You").
+pub fn view(content: &Value, votes: &[Vote]) -> Option<Poll> {
     let p = content.get(START)?;
-    let mut counts: HashMap<&str, (i64, bool)> = HashMap::new();
-    for (ans, me) in votes {
+    let mut counts: HashMap<&str, (i64, bool, Vec<String>)> = HashMap::new();
+    for (ans, me, name) in votes {
         for a in ans {
             let e = counts.entry(a.as_str()).or_default();
             e.0 += 1;
             e.1 |= *me;
+            if *me { e.2.insert(0, "You".into()) } else { e.2.push(name.clone()) }
         }
     }
     let opts = p["answers"].as_array().into_iter().flatten().filter_map(|a| {
         let id = a["id"].as_str()?;
-        let (n, me) = counts.get(id).copied().unwrap_or_default();
-        Some(PollOpt { id: id.to_string(), t: text(a), n, me })
+        let (n, me, who) = counts.remove(id).unwrap_or_default();
+        Some(PollOpt { id: id.to_string(), t: text(a), n, me, who })
     }).collect();
-    let voters = votes.iter().filter(|(a, _)| !a.is_empty()).count() as i64;
+    let voters = votes.iter().filter(|(a, _, _)| !a.is_empty()).count() as i64;
     Some(Poll { q: text(&p["question"]), opts, multi: p["max_selections"].as_i64().unwrap_or(1) > 1, voters, old: false })
 }
 
@@ -53,7 +57,7 @@ pub fn from_fallback(body: &str) -> Option<Poll> {
     let q = lines.next()?.to_string();
     let opts: Vec<PollOpt> = lines.enumerate().map(|(i, l)| {
         let t = l.split_once(". ").filter(|(n, _)| n.parse::<u32>().is_ok()).map_or(l, |(_, t)| t);
-        PollOpt { id: format!("old{i}"), t: t.to_string(), n: 0, me: false }
+        PollOpt { id: format!("old{i}"), t: t.to_string(), n: 0, me: false, who: vec![] }
     }).collect();
     (!opts.is_empty()).then_some(Poll { q, opts, multi: false, voters: 0, old: true })
 }
@@ -71,8 +75,10 @@ mod tests {
         let c = json!({ START: { "question": { TEXT: "Lunch?" }, "max_selections": 1,
             "answers": [{ "id": "a", TEXT: "Pizza" }, { "id": "b", "m.text": [{ "body": "Sushi" }] }] } });
         assert_eq!(question(&c).as_deref(), Some("Lunch?"));
-        let p = view(&c, &[(vec!["a".into()], true), (vec!["a".into()], false), (vec![], false)]).unwrap();
+        let v = |a: &[&str], me: bool, n: &str| (a.iter().map(|x| x.to_string()).collect(), me, n.to_string());
+        let p = view(&c, &[v(&["a"], false, "Maya"), v(&["a"], true, "me"), v(&[], false, "Omer")]).unwrap();
         assert_eq!((p.opts[0].n, p.opts[0].me, p.opts[1].t.as_str(), p.voters, p.multi), (2, true, "Sushi", 2, false));
+        assert_eq!(p.opts[0].who, vec!["You".to_string(), "Maya".to_string()]);
         assert_eq!(answers(&response("$p", &["b".into()])), vec!["b".to_string()]);
         let old = from_fallback("Oo\n\n1. Yes\n\n2. No\n\n\n(This message is a poll. Please open WhatsApp to vote.)").unwrap();
         assert_eq!((old.q.as_str(), old.opts[1].t.as_str(), old.old), ("Oo", "No", true));

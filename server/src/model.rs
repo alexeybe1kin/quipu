@@ -106,6 +106,9 @@ pub struct PollOpt {
     pub n: i64,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub me: bool,
+    /// Who chose it ("You" for the owner), for "View votes".
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub who: Vec<String>,
 }
 
 #[derive(Serialize, Clone, Debug, PartialEq)]

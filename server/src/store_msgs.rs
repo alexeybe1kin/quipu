@@ -184,11 +184,12 @@ impl Store {
             let (target, k, n, me) = r?;
             reacts.entry(target).or_default().push((k, n, me));
         }
-        let mut votes: HashMap<String, Vec<(Vec<String>, bool)>> = HashMap::new();
-        let mut q = self.0.prepare("SELECT poll, answers, me FROM votes WHERE room=?1")?;
-        for r in q.query_map([room], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get(2)?)))? {
-            let (poll, answers, me) = r?;
-            votes.entry(poll).or_default().push((serde_json::from_str(&answers).unwrap_or_default(), me));
+        let mut votes: HashMap<String, Vec<crate::poll::Vote>> = HashMap::new();
+        let mut q = self.0.prepare("SELECT poll, answers, me, sender FROM votes WHERE room=?1 ORDER BY ts")?;
+        for r in q.query_map([room], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get(2)?, r.get::<_, String>(3)?)))? {
+            let (poll, answers, me, sender) = r?;
+            let name = msgview::name_of(&sender, &names);
+            votes.entry(poll).or_default().push((serde_json::from_str(&answers).unwrap_or_default(), me, name));
         }
         let mut replies = HashMap::new();
         for id in rows.iter().filter_map(|r| r.reply_to.clone()) {
