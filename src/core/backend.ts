@@ -1,4 +1,4 @@
-import type { BlockScope, Bridge, Chat, LoginStep, Message, Modes, Platform, ServerEvent } from "./types";
+import type { BlockScope, Bridge, Chat, Contact, ContactCandidate, LoginStep, Message, Modes, Platform, ServerEvent } from "./types";
 
 /**
  * Everything the UI asks of the outside world goes through this interface.
@@ -15,6 +15,15 @@ export interface Backend {
   /** Add the owner's emoji under a message, or take it away if it is already there. */
   react(chatId: string, messageId: string, key: string): Promise<void>;
   vote(chatId: string, messageId: string, answers: string[]): Promise<void>;
+  /** Your one-to-one chat with an account, or null when there is none yet. */
+  dmWith(user: string): Promise<string | null>;
+  contact(user: string): Promise<Contact>;
+  setContact(user: string, patch: { muted?: boolean; name?: string }): Promise<Contact>;
+  /** An account's own mute; null follows the person. */
+  setAccountMute(user: string, account: string, muted: boolean | null): Promise<Contact>;
+  linkCandidates(user: string): Promise<ContactCandidate[]>;
+  link(user: string, other: string): Promise<Contact>;
+  unlink(account: string): Promise<void>;
   schedule(chatId: string, text: string, at: string): Promise<Message>;
   markRead(chatId: string, sendReceipt: boolean): Promise<void>;
   setMuted(chatId: string, muted: boolean): Promise<void>;

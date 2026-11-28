@@ -1,5 +1,5 @@
 import type { Backend } from "./backend";
-import type { BlockScope, Bridge, Chat, LoginStep, Message, Modes, Platform, ServerEvent } from "./types";
+import type { BlockScope, Bridge, Chat, Contact, ContactCandidate, LoginStep, Message, Modes, Platform, ServerEvent } from "./types";
 
 /**
  * Backend that talks to social-core, the Quipu server on the home machine (Raspberry Pi).
@@ -24,8 +24,10 @@ export function serverBackend(base: string, token?: string): Backend {
 
   /* The server sends media and avatars as paths ("/v1/media/..."); they live on the server, not on the app's origin. */
   const abs = (u?: string) => (u && u.startsWith("/") ? root + u : u);
+  const fixContact = (c: Contact): Contact => ({ ...c, photo: abs(c.photo), accounts: c.accounts.map(a => ({ ...a, photo: abs(a.photo) })) });
   const fixMsg = (m: Message): Message => ({
     ...m,
+    ...(m.face ? { face: abs(m.face) } : {}),
     ...(m.media ? { media: { ...m.media, src: abs(m.media.src) ?? "", thumb: abs(m.media.thumb) } } : {}),
     ...(m.preview ? { preview: { ...m.preview, img: abs(m.preview.img) } } : {}),
   });
@@ -40,6 +42,13 @@ export function serverBackend(base: string, token?: string): Backend {
       call<Message>("POST", `/chats/${id(chatId)}/messages`, { text, pf, ...(replyTo ? { replyTo } : {}) }).then(fixMsg),
     react: (chatId, messageId, key) => call<void>("POST", `/chats/${id(chatId)}/messages/${id(messageId)}/react`, { key }),
     vote: (chatId, messageId, answers) => call<void>("POST", `/chats/${id(chatId)}/messages/${id(messageId)}/vote`, { answers }),
+    dmWith: user => call<{ chat: string }>("GET", `/people/${id(user)}/dm`).then(r => r.chat, () => null),
+    contact: user => call<Contact>("GET", `/people/${id(user)}`).then(fixContact),
+    setContact: (user, patch) => call<Contact>("PATCH", `/people/${id(user)}`, patch).then(fixContact),
+    setAccountMute: (user, account, muted) => call<Contact>("PATCH", `/people/${id(user)}/accounts/${id(account)}`, { muted }).then(fixContact),
+    linkCandidates: user => call<ContactCandidate[]>("GET", `/people/${id(user)}/candidates`).then(l => l.map(x => ({ ...x, photo: abs(x.photo) }))),
+    link: (user, other) => call<Contact>("POST", `/people/${id(user)}/link`, { other }).then(fixContact),
+    unlink: account => call<void>("POST", `/people/${id(account)}/unlink`),
     schedule: (chatId, text, at) => call<Message>("POST", `/chats/${id(chatId)}/scheduled`, { text, at }),
     markRead: (chatId, sendReceipt) => call<void>("POST", `/chats/${id(chatId)}/read`, { receipt: sendReceipt }),
     setMuted: (chatId, muted) => call<void>("PATCH", `/chats/${id(chatId)}`, { muted }),

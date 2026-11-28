@@ -53,6 +53,8 @@ export interface Message {
   reply?: ReplyRef;
   preview?: LinkPreview;
   reacts?: Reaction[];
+  uid?: string;        // groups: the sender's account id (tap the name to open your chat with them)
+  face?: string;       // groups: the sender's photo
   poll?: Poll;
   was?: string[];      // earlier versions of an edited message, oldest first
   edited?: boolean;
@@ -63,6 +65,7 @@ export interface Message {
 export interface Chat {
   id: string;
   name: string;
+  peer?: string;       // one-to-one chat: the other person's account id (for their contact card)
   photo?: string;      // avatar URL
   group?: boolean;     // a group chat: show who wrote each message
   pf: Platform;        // main platform
@@ -108,3 +111,14 @@ export type ServerEvent =
   | { type: "read"; chatId: string; messageId: string }
   | { type: "bridge"; bridge: Bridge }
   | { type: "chat"; chat: Chat };
+
+/* ---------- Contacts: one person, several linked accounts ---------- */
+export interface ContactAccount {
+  user: string; pf: Platform; name: string; photo?: string;
+  muted: boolean | null; // the account's own mute; null follows the person
+  on: boolean;           // the mute that applies now
+  chat?: string;         // your one-to-one chat with this account
+}
+export interface Contact { id: number; name: string; photo?: string; muted: boolean; accounts: ContactAccount[] }
+export interface ContactCandidate { user: string; pf: Platform; name: string; photo?: string; chat: string }
+

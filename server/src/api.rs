@@ -10,17 +10,17 @@ use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use tower_http::cors::CorsLayer;
 
-type Res<T> = Result<T, (StatusCode, String)>;
+pub(crate) type Res<T> = Result<T, (StatusCode, String)>;
 
 /// Longest message text accepted, in bytes.
 const MAX_TEXT: usize = 32 * 1024;
 
-fn internal<E: std::fmt::Display>(e: E) -> (StatusCode, String) {
+pub(crate) fn internal<E: std::fmt::Display>(e: E) -> (StatusCode, String) {
     tracing::error!("{e}");
     (StatusCode::INTERNAL_SERVER_ERROR, "Server error".into())
 }
@@ -28,7 +28,7 @@ fn upstream<E: std::fmt::Display>(e: E) -> (StatusCode, String) {
     tracing::warn!("Matrix: {e}");
     (StatusCode::BAD_GATEWAY, "The message server did not answer".into())
 }
-fn bad(msg: &str) -> (StatusCode, String) { (StatusCode::BAD_REQUEST, msg.into()) }
+pub(crate) fn bad(msg: &str) -> (StatusCode, String) { (StatusCode::BAD_REQUEST, msg.into()) }
 
 pub fn router(app: Arc<App>, origins: &[String]) -> Router {
     let cors = CorsLayer::new()
@@ -46,6 +46,8 @@ pub fn router(app: Arc<App>, origins: &[String]) -> Router {
         .route("/v1/chats/{id}/messages/{mid}/react", post(react))
         .route("/v1/chats/{id}/messages/{mid}/vote", post(vote))
         .route("/v1/bridges", get(bridges))
+        .route("/v1/people/{user}/dm", get(dm))
+        .merge(crate::people::routes())
         .route("/v1/bridges/{pf}/login", post(login_start))
         .route("/v1/bridges/{pf}/login/{id}/wait", post(login_wait))
         .route("/v1/bridges/{pf}/login/{id}/cancel", post(login_cancel))
@@ -129,6 +131,15 @@ async fn react(State(app): State<Arc<App>>, Path((id, mid)): Path<(String, Strin
         }
     }
     Ok(StatusCode::NO_CONTENT) // the change reaches the apps through sync
+}
+
+#[derive(Serialize)]
+struct DmRef { chat: String }
+
+/// Your one-to-one chat with someone (from their name in a group).
+async fn dm(State(app): State<Arc<App>>, Path(user): Path<String>) -> Res<Json<DmRef>> {
+    let chat = app.store().dm_with(&user).map_err(internal)?;
+    chat.map(|chat| Json(DmRef { chat })).ok_or((StatusCode::NOT_FOUND, "You have no chat with them yet".into()))
 }
 
 #[derive(Deserialize)]

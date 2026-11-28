@@ -151,11 +151,19 @@ impl Store {
     }
 
     /// Replaces a room's member list: (user id, display name).
-    pub fn set_members(&self, room: &str, members: &[(String, String)]) -> R<()> {
+    /// A room's members: (user, name, photo mxc).
+    pub fn set_members(&self, room: &str, members: &[(String, String, Option<String>)]) -> R<()> {
         self.0.execute("DELETE FROM members WHERE room=?1", [room])?;
-        let mut q = self.0.prepare("INSERT OR REPLACE INTO members(room,user,name) VALUES(?1,?2,?3)")?;
-        for (u, n) in members { q.execute(params![room, u, n])?; }
+        let mut q = self.0.prepare("INSERT OR REPLACE INTO members(room,user,name,photo) VALUES(?1,?2,?3,?4)")?;
+        for (u, n, p) in members { q.execute(params![room, u, n, p])?; }
         Ok(())
+    }
+
+    /// The one-to-one chat with `user`: a room that is not a group and that they are in.
+    pub fn dm_with(&self, user: &str) -> R<Option<String>> {
+        self.0.query_row(
+            "SELECT id FROM rooms WHERE hidden=0 AND grp=0 AND peer=?1 ORDER BY last_ts DESC LIMIT 1", [user], |r| r.get(0),
+        ).optional()
     }
 
     /// One message as the app shows it (after an edit, a reaction or a deletion), with its room.
@@ -176,6 +184,8 @@ impl Store {
     }
 
     fn build(&self, room: &str, pf: &str, group: bool, rows: Vec<Row>, signer: &Signer) -> R<Vec<Message>> {
+        let photos: HashMap<String, String> = self.0.prepare("SELECT user, photo FROM members WHERE room=?1 AND photo IS NOT NULL")?
+            .query_map([room], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<R<_>>()?;
         let names: HashMap<String, String> = self.0.prepare("SELECT user, name FROM members WHERE room=?1")?
             .query_map([room], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<R<_>>()?;
         let mut reacts: HashMap<String, Vec<(String, i64, bool)>> = HashMap::new();
@@ -196,7 +206,7 @@ impl Store {
             let hit = self.0.query_row(&format!("SELECT {COLS} FROM messages WHERE id=?1"), [&id], row).optional()?;
             if let Some(hit) = hit { replies.insert(id, hit); }
         }
-        let ctx = msgview::Ctx { signer, pf: (pf != "mx").then(|| pf.to_string()), group, names: &names, reacts: &reacts, votes: &votes, replies: &replies, now: chrono::Local::now() };
+        let ctx = msgview::Ctx { signer, pf: (pf != "mx").then(|| pf.to_string()), group, names: &names, photos: &photos, reacts: &reacts, votes: &votes, replies: &replies, now: chrono::Local::now() };
         Ok(rows.iter().map(|r| msgview::build(r, &ctx)).collect())
     }
 }
@@ -212,7 +222,7 @@ mod tests {
     fn stores_messages_edits_reactions_and_deletions() {
         let s = Store::open(":memory:").unwrap();
         let sig = Signer::new(&["k".repeat(24)]);
-        s.upsert_room("!a", &RoomInfo { name: "Maya", pf: "wa", photo: None, group: false }).unwrap();
+        s.upsert_room("!a", &RoomInfo { name: "Maya", pf: "wa", photo: None, group: false, peer: None }).unwrap();
         let hi = json!({ "msgtype": "m.text", "body": "hi" });
         let ev = |id, ts, me, content| NewEvent { room: "!a", id, ts, sender: if me { "@me:h" } else { "@maya:h" }, me, content };
         assert!(s.add_event(&ev("$1", 1000, false, &hi), true).unwrap());

@@ -1,7 +1,7 @@
 /* Mock backend: the Smart Social mock's sample people, chats and messages, kept in memory, with live events. */
 import type { Backend } from "./backend";
 import { withVote } from "./poll";
-import type { BlockScope, Bridge, Chat, Message, Modes, Platform, Reaction, ReplyRef, ServerEvent } from "./types";
+import type { BlockScope, Bridge, Chat, Contact, Message, Modes, Platform, Reaction, ReplyRef, ServerEvent } from "./types";
 
 const photo = (p: string) => `https://randomuser.me/api/portraits/${p}.jpg`;
 /** Display time the mock uses for anything sent now (the sample scene is set at 19:12). */
@@ -112,6 +112,11 @@ function toggleReaction(list: Reaction[] | undefined, k: string): Reaction[] {
 
 const withIds =(s: Seed): Chat => ({ ...s, msgs: s.msgs.map((m, i) => ({ ...m, id: `${s.id}-${i + 1}` })) });
 
+function soloContact(user: string): Contact {
+  const name = user.replace(/^@/, "").split(":")[0];
+  return { id: 1, name, muted: false, accounts: [{ user, pf: "wa", name, muted: null, on: false }] };
+}
+
 export function mockBackend(): Backend {
   let chats: Chat[] = [...SEED, CLUB].map(withIds);
   let modes: Modes = { reach: "all", until: "Until I turn it off", offline: false, softLanding: true };
@@ -158,6 +163,14 @@ export function mockBackend(): Backend {
       const message = msgs.find(m => m.id === messageId);
       if (message) emit({ type: "message", chatId, message: structuredClone(message) });
     },
+    /* Contacts: the sample data has no linked accounts; each account is its own person. */
+    dmWith: async user => chats.find(c => !c.group && c.peer === user)?.id ?? null,
+    contact: async user => soloContact(user),
+    setContact: async (user, patch) => ({ ...soloContact(user), ...patch }),
+    setAccountMute: async user => soloContact(user),
+    linkCandidates: async () => [],
+    link: async user => soloContact(user),
+    unlink: async () => {},
     schedule: async (chatId, text, at) => addMessage(chatId, { at, t: text, me: true, sched: true }),
     markRead: async chatId => { patch(chatId, { unread: 0 }); },
     setMuted: async (chatId, muted) => { patch(chatId, { muted }); },

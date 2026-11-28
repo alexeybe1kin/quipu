@@ -145,4 +145,16 @@ a.mf:hover .mf-n{text-decoration:underline}
 .was summary{cursor:pointer;list-style:none;min-height:24px}
 .was summary::-webkit-details-marker{display:none}
 .was ol{margin:4px 0 0;padding-left:18px}
+/* Groups: the sender's photo beside the first message of their run (a blank column keeps the rest aligned). */
+.mw.from{display:grid;grid-template-columns:32px minmax(0,auto);column-gap:6px;justify-content:start;align-items:start}
+.mw.from>.mface{grid-row:1/span 2}
+.mw.from>:not(.mface){grid-column:2}
+.mface{width:32px;height:32px;border-radius:50%;overflow:hidden;padding:0;border:0;background:none;display:block;margin-top:2px}
+button.mface{cursor:pointer}
+button.mface:focus-visible{outline:2px solid #8fc2ff;outline-offset:2px}
+.mface img{width:100%;height:100%;object-fit:cover;display:block}
+.mface span{display:grid;place-items:center;width:100%;height:100%;color:#000;font-weight:600;font-size:14px}
+button.mn{display:block;max-width:100%;padding:0;background:none;border:0;font:inherit;font-size:14.5px;font-weight:500;text-align:start;cursor:pointer}
+button.mn:hover{text-decoration:underline}
+button.mn:focus-visible{outline:2px solid #8fc2ff;outline-offset:2px;border-radius:4px}
 

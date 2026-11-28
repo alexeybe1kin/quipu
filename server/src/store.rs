@@ -32,7 +32,7 @@ CREATE TABLE IF NOT EXISTS reactions(id TEXT PRIMARY KEY, room TEXT NOT NULL, ta
 CREATE INDEX IF NOT EXISTS reactions_target ON reactions(target);
 CREATE TABLE IF NOT EXISTS votes(poll TEXT NOT NULL, sender TEXT NOT NULL, room TEXT NOT NULL, me INTEGER NOT NULL,
   answers TEXT NOT NULL, ts INTEGER NOT NULL, PRIMARY KEY(poll, sender));
-CREATE TABLE IF NOT EXISTS members(room TEXT NOT NULL, user TEXT NOT NULL, name TEXT NOT NULL, PRIMARY KEY(room, user));
+CREATE TABLE IF NOT EXISTS members(room TEXT NOT NULL, user TEXT NOT NULL, name TEXT NOT NULL, photo TEXT, PRIMARY KEY(room, user));
 ";
 
 pub(crate) type R<T> = rusqlite::Result<T>;
@@ -41,17 +41,20 @@ pub(crate) type R<T> = rusqlite::Result<T>;
 pub enum Setting { Muted, Prio, Hidden }
 
 /// What a room looks like in Matrix right now (from its state).
-pub struct RoomInfo<'a> { pub name: &'a str, pub pf: &'a str, pub photo: Option<&'a str>, pub group: bool }
+pub struct RoomInfo<'a> { pub name: &'a str, pub pf: &'a str, pub photo: Option<&'a str>, pub group: bool,
+    /// In a one-to-one chat: the other person's account.
+    pub peer: Option<&'a str> }
 
 impl Store {
     pub fn open(path: &str) -> R<Self> {
         let c = Connection::open(path)?;
         c.execute_batch(SCHEMA)?;
+        c.execute_batch(crate::people::SCHEMA)?;
         let version: i64 = c.query_row("PRAGMA user_version", [], |r| r.get(0))?;
         if version < VERSION {
             c.execute_batch("DROP TABLE IF EXISTS messages; DROP TABLE IF EXISTS reactions; DROP TABLE IF EXISTS members;
                              DELETE FROM kv WHERE k='sync_since'; UPDATE rooms SET unread=0;")?;
-            for col in ["photo TEXT", "grp INTEGER NOT NULL DEFAULT 0", "backfilled INTEGER NOT NULL DEFAULT 0"] {
+            for col in ["photo TEXT", "grp INTEGER NOT NULL DEFAULT 0", "backfilled INTEGER NOT NULL DEFAULT 0", "peer TEXT"] {
                 let _ = c.execute(&format!("ALTER TABLE rooms ADD COLUMN {col}"), []); // already there is fine
             }
             c.execute("UPDATE rooms SET backfilled=0", [])?;
@@ -61,6 +64,8 @@ impl Store {
         let _ = c.execute("ALTER TABLE messages ADD COLUMN status INTEGER NOT NULL DEFAULT 0", []);
         // Earlier texts of an edited message, oldest first (JSON list).
         let _ = c.execute("ALTER TABLE messages ADD COLUMN history TEXT", []);
+        let _ = c.execute("ALTER TABLE members ADD COLUMN photo TEXT", []); // their profile photo (mxc)
+        let _ = c.execute("ALTER TABLE rooms ADD COLUMN peer TEXT", []); // the other person in a one-to-one chat
         c.execute_batch(&format!("PRAGMA user_version={VERSION}"))?;
         Ok(Self(c))
     }
@@ -75,9 +80,9 @@ impl Store {
     /// Adds a room or refreshes what Matrix says about it (the owner's settings are kept).
     pub fn upsert_room(&self, id: &str, info: &RoomInfo) -> R<()> {
         self.0.execute(
-            "INSERT INTO rooms(id,name,pf,photo,grp) VALUES(?1,?2,?3,?4,?5)
-             ON CONFLICT(id) DO UPDATE SET name=excluded.name, pf=excluded.pf, photo=excluded.photo, grp=excluded.grp",
-            params![id, info.name, info.pf, info.photo, info.group],
+            "INSERT INTO rooms(id,name,pf,photo,grp,peer) VALUES(?1,?2,?3,?4,?5,?6)
+             ON CONFLICT(id) DO UPDATE SET name=excluded.name, pf=excluded.pf, photo=excluded.photo, grp=excluded.grp, peer=excluded.peer",
+            params![id, info.name, info.pf, info.photo, info.group, info.peer],
         ).map(|_| ())
     }
     pub fn has_room(&self, id: &str) -> R<bool> {
@@ -121,16 +126,16 @@ impl Store {
     }
 
     pub fn chat(&self, room: &str, signer: &Signer) -> R<Option<Chat>> {
-        type Row = (String, String, i64, bool, i64, i64, Option<String>, bool);
+        type Row = (String, String, i64, bool, i64, i64, Option<String>, bool, Option<String>);
         let row: Option<Row> = self.0.query_row(
-            "SELECT name,pf,prio,muted,unread,last_ts,photo,grp FROM rooms WHERE id=?1 AND hidden=0", [room],
-            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?, r.get(7)?)),
+            "SELECT name,pf,prio,muted,unread,last_ts,photo,grp,peer FROM rooms WHERE id=?1 AND hidden=0", [room],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?, r.get(7)?, r.get(8)?)),
         ).optional()?;
-        let Some((name, pf, prio, muted, unread, last, photo, group)) = row else { return Ok(None) };
+        let Some((name, pf, prio, muted, unread, last, photo, group, peer)) = row else { return Ok(None) };
         let msgs = self.messages(room, &pf, group, signer)?;
         let time = if last > 0 { when::label(last, chrono::Local::now()) } else { String::new() };
         let photo = photo.and_then(|p| signer.path(&p, Some((96, 96))));
-        Ok(Some(Chat { id: room.to_string(), name, pf, photo, group, prio, time, unread, muted, msgs }))
+        Ok(Some(Chat { id: room.to_string(), name, pf, photo, group, peer, prio, time, unread, muted, msgs }))
     }
 
     pub fn chats(&self, signer: &Signer) -> R<Vec<Chat>> {

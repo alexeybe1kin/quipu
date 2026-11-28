@@ -1,4 +1,6 @@
 /* Sheet container (scrim, drag down to close on phones) and the modes, person, row and chat-menu sheets. */
+import { openContact } from "../state/contactActions";
+import { ContactSheet } from "./ContactSheet";
 import { useRef } from "react";
 import type { PointerEvent as RPointerEvent } from "react";
 import { closeSheet, endModes, openChat, openSheet, peek, peekNext, sendSeen, setOffline, setReach, setUntil, toast, toggleSoft } from "../state/actions";
@@ -45,6 +47,7 @@ function PersonSheet({ c }: { c: ChatView }) {
         <button onClick={() => toast(`Calls open in ${PF[c.pf].name}`)}><Icon n="phone" c="s20" />Call</button>
         <button onClick={() => mute(c.id)}><Icon n="mute" c="s20" />{c.muted ? "Unmute" : "Mute"}</button>
       </div>
+      {c.peer ? <SRow icon="user" t="Contact and linked accounts" d="Their other apps, mute per app" onClick={() => openContact(c.peer!)} /> : null}
       <div className="sec">Priority</div>
       <div className="p5">{[1, 2, 3, 4, 5].map(n => <button key={n} className={cx(c.prio === n && "on")} onClick={() => setPrio(c.id, n)}><Icon n="star" c="s14" />{n}</button>)}</div>
       <div className="sec">Label</div>
@@ -102,6 +105,7 @@ function Body({ sh }: { sh: SheetState }) {
     case "apps": return <AppsSheet />;
     case "prios": return <PriosSheet />;
     case "new": return <NewSheet />;
+    case "contact": return sh.id ? <ContactSheet user={sh.id} /> : null;
   }
   if (!c) return null;
   switch (sh.k) {

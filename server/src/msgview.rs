@@ -24,6 +24,8 @@ pub struct Ctx<'a> {
     pub pf: Option<String>,
     pub group: bool,
     pub names: &'a HashMap<String, String>,
+    /// Members' profile photos (mxc), for the face next to their name in groups.
+    pub photos: &'a HashMap<String, String>,
     pub reacts: &'a HashMap<String, Vec<(String, i64, bool)>>,
     pub votes: &'a HashMap<String, Vec<crate::poll::Vote>>,
     pub replies: &'a HashMap<String, Row>,
@@ -38,9 +40,12 @@ const WAVE_BARS: usize = 40;
 pub fn build(r: &Row, cx: &Ctx) -> Message {
     let at = if r.sched { when::due_label(r.ts, cx.now) } else { when::label(r.ts, cx.now) };
     let who = (cx.group && !r.me).then(|| name_of(&r.sender, cx.names));
+    let (uid, face) = if cx.group && !r.me {
+        (Some(r.sender.clone()), cx.photos.get(&r.sender).and_then(|p| cx.signer.path(p, Some((64, 64)))))
+    } else { (None, None) };
     let mut m = Message {
         id: r.id.clone(), at, ts: (!r.sched).then_some(r.ts), me: r.me, who, read: r.read, sched: r.sched,
-        pf: cx.pf.clone(), edited: r.edited, deleted: r.deleted,
+        pf: cx.pf.clone(), edited: r.edited, deleted: r.deleted, uid, face,
         tick: (r.me && !r.sched).then(|| match r.status { -1 => "failed", 2 => "delivered", 1 => "sent", _ => "" }).filter(|t| !t.is_empty()),
         ..Default::default()
     };
@@ -154,7 +159,7 @@ mod tests {
         let signer = Signer::new(&["k".repeat(24)]);
         let names = HashMap::from([("@a:h".to_string(), "Maya".to_string())]);
         let (reacts, replies, votes) = (HashMap::new(), HashMap::new(), HashMap::new());
-        let cx = Ctx { signer: &signer, pf: Some("wa".into()), group: true, names: &names, reacts: &reacts, votes: &votes, replies: &replies, now: chrono::Local::now() };
+        let cx = Ctx { signer: &signer, pf: Some("wa".into()), group: true, names: &names, photos: &HashMap::new(), reacts: &reacts, votes: &votes, replies: &replies, now: chrono::Local::now() };
         let voice = build(&row(json!({ "msgtype": "m.audio", "body": "", "filename": "v.ogg", "url": "mxc://h/v",
             "info": { "duration": 64000 }, "org.matrix.msc3245.voice": {}, "org.matrix.msc1767.audio": { "waveform": [0, 512, 1024] } })), &cx);
         let md = voice.media.unwrap();

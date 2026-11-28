@@ -1,6 +1,6 @@
 /* One message: bubble with sender name, reply quote, media, text, link card, time line and reactions.
  * Right-click, long-press or the action button opens the message menu; double-click replies. */
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import type { MouseEvent, PointerEvent as RPointerEvent } from "react";
 import "../styles/bubbles.css";
 import { openSheet } from "../state/actions";
@@ -9,6 +9,7 @@ import { cx } from "../state/selectors";
 import type { ChatView, MsgView } from "../state/store";
 import { LinkCard, Linked, PollCard, Reactions, ReplyQuote } from "./BubbleParts";
 import { nameColor } from "./format";
+import { openContact, openDmWith } from "../state/contactActions";
 import { Icon, Logo } from "./Icons";
 import { MediaView } from "./MediaView";
 
@@ -85,14 +86,17 @@ export function Bubble({ c, m, showName, tail }: BubbleProps) {
   }
 
   return (
-    <div className={cx("mw", m.me && "me")}>
+    <div className={cx("mw", m.me && "me", c.group && !m.me && "from")}>
+      {c.group && !m.me ? <Face m={m} show={showName} /> : null}
       <div id={`m-${m.id}`}
         className={cx("m", m.me && "me", tail && !sticker && "last", m.sched && "sched", m.fresh && "new",
           visual && "vis", sticker && "stk", md && !visual && !sticker && "att", m.deleted && "del")}
         onClick={m.sched ? () => openSheet("sched", c.id) : undefined}
         onDoubleClick={canAct ? () => startReply(m.id) : undefined}
         onContextMenu={onContextMenu} {...(canAct ? hold : {})}>
-        {showName && m.who ? <div className="mn" style={{ color: nameColor(m.who) }}>{m.who}</div> : null}
+        {showName && m.who ? (m.uid
+          ? <button type="button" className="mn" style={{ color: nameColor(m.who) }} dir="auto" onClick={e => { e.stopPropagation(); openDmWith(m.uid!, m.who!); }}>{m.who}</button>
+          : <div className="mn" style={{ color: nameColor(m.who) }}>{m.who}</div>) : null}
         {body}
         {canAct ? <button className="mact" onClick={onActions} aria-label="Message actions"><Icon n="more" c="s18" /></button> : null}
       </div>
@@ -118,6 +122,18 @@ function Earlier({ was }: { was: string[] }) {
       <summary>{first}<span className="was-n"> · {was.length} versions</span></summary>
       <ol>{was.slice(1).map((w, i) => <li key={i} dir="auto">{w || "(empty)"}</li>)}</ol>
     </details>
+  );
+}
+
+/** In groups, the sender's photo beside the first message of their run; tap it for their contact card. */
+function Face({ m, show }: { m: MsgView; show: boolean }) {
+  const [broken, setBroken] = useState(false);
+  if (!show || !m.uid) return <span className="mface" aria-hidden="true" />;
+  const who = m.who ?? "";
+  return (
+    <button type="button" className="mface" aria-label={`${who}: contact`} onClick={e => { e.stopPropagation(); openContact(m.uid!); }}>
+      {m.face && !broken ? <img src={m.face} alt="" loading="lazy" onError={() => setBroken(true)} /> : <span style={{ background: nameColor(who) }}>{who[0]}</span>}
+    </button>
   );
 }
 

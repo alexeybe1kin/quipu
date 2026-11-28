@@ -262,27 +262,29 @@ async fn refresh_room(app: &App, room: &str) -> Result<(), String> {
             "m.bridge" | "uk.half-shot.bridge" => group |= c["channel"]["id"].as_str().is_some_and(|id| id.ends_with("@g.us")),
             "m.room.member" if c["membership"] == "join" => {
                 let Some(user) = e["state_key"].as_str().filter(|u| *u != app.mx.user) else { continue };
-                members.push((user.to_string(), strip_platform_suffix(c["displayname"].as_str().unwrap_or(user))));
+                let photo = c["avatar_url"].as_str().filter(|p| !p.is_empty()).map(str::to_string);
+                members.push((user.to_string(), strip_platform_suffix(c["displayname"].as_str().unwrap_or(user)), photo));
             }
             _ => {}
         }
     }
     // The owner's bridged account sits in every bridged room; learn its id by its name (WhatsApp may use a "lid" id).
-    for (user, n) in &members {
+    for (user, n, _) in &members {
         if own.iter().any(|o| o == user || strip_platform_suffix(o) == *n) { app.bridges.add_own(user) }
     }
     let own = app.bridges.own_known();
-    let (bots, people): (Vec<_>, Vec<_>) = members.iter().filter(|(u, _)| !own.contains(u)).partition(|(u, _)| is_bridge_bot(u));
-    let ids: Vec<String> = members.iter().filter(|(u, _)| !is_bridge_bot(u)).map(|(u, _)| u.clone()).collect();
+    let (bots, people): (Vec<_>, Vec<_>) = members.iter().filter(|(u, _, _)| !own.contains(u)).partition(|(u, _, _)| is_bridge_bot(u));
+    let ids: Vec<String> = members.iter().filter(|(u, _, _)| !is_bridge_bot(u)).map(|(u, _, _)| u.clone()).collect();
     let name = name
-        .or_else(|| (!people.is_empty()).then(|| people.iter().map(|(_, n)| n.as_str()).collect::<Vec<_>>().join(", ")))
+        .or_else(|| (!people.is_empty()).then(|| people.iter().map(|(_, n, _)| n.as_str()).collect::<Vec<_>>().join(", ")))
         .unwrap_or_else(|| "Empty chat".into());
     // A room with only a bridge bot in it is the bridge's own (its command chat or its space), not a person.
     let bridge_room = people.is_empty() && !bots.is_empty();
     let group = group || people.len() > 1;
     let chat = {
         let store = app.store();
-        let info = RoomInfo { name: &name, pf: platform_of(&ids), photo: photo.as_deref(), group };
+        let peer = (!group && people.len() == 1).then(|| people[0].0.as_str());
+        let info = RoomInfo { name: &name, pf: platform_of(&ids), photo: photo.as_deref(), group, peer };
         store.upsert_room(room, &info).map_err(|e| e.to_string())?;
         store.set_members(room, &members).map_err(|e| e.to_string())?;
         if bridge_room { store.set_flag(room, crate::store::Setting::Hidden, 1).map_err(|e| e.to_string())?; }

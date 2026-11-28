@@ -13,6 +13,11 @@ pub struct Message {
     pub me: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub who: Option<String>,
+    /// In groups: the sender's id (to open your chat with them) and their photo.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub uid: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub face: Option<String>,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub read: bool,
     /// Our message on the platform: "sent", "delivered" or "failed" (none: not reported yet).
@@ -132,6 +137,9 @@ pub struct Chat {
     pub prio: i64,
     pub time: String,
     pub unread: i64,
+    /// In a one-to-one chat: the other person's account (for their contact card).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub peer: Option<String>,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub muted: bool,
     pub msgs: Vec<Message>,
