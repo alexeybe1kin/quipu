@@ -14,7 +14,7 @@ import { LiveCapsule } from "./LiveCapsule";
 import { openListEditor } from "../state/listActions";
 
 /** One scrolling row of filter chips; the right edge fades while more chips are hidden. */
-function ChipRow({ label, children }: { label: string; children: ReactNode }) {
+function ChipRow({ label, cls, children }: { label: string; cls?: string; children: ReactNode }) {
   const nav = useRef<HTMLElement>(null);
   const [more, setMore] = useState(false);
   const fade = () => { const n = nav.current; if (n) setMore(n.scrollLeft + n.clientWidth < n.scrollWidth - 2); };
@@ -23,10 +23,10 @@ function ChipRow({ label, children }: { label: string; children: ReactNode }) {
     window.addEventListener("resize", fade);
     return () => window.removeEventListener("resize", fade);
   }, []);
-  return <nav ref={nav} className={cx("seg", more && "more")} aria-label={label} onScroll={fade}>{children}</nav>;
+  return <nav ref={nav} className={cx("seg", cls, more && "more")} aria-label={label} onScroll={fade}>{children}</nav>;
 }
 
-/** Three filter rows that combine: apps (on/off switches, all on = every app), All / Unread / Groups, the owner's lists. */
+/** Filters that combine, in two short rows: apps (on/off switches, all on = every app), then All / Unread / Groups and the owner's lists. */
 function Segments() {
   const s = useStore();
   const inbox = s.chats.filter(c => !c.archived);
@@ -54,16 +54,15 @@ function Segments() {
   const chosen = s.lists.find(l => l.id === s.list);
   return (
     <div className="segrows">
-      <ChipRow label="Apps">{PF_KEYS.map(appSwitch)}</ChipRow>
-      <ChipRow label="Filter">
+      <ChipRow label="Apps" cls="apps">{PF_KEYS.map(appSwitch)}</ChipRow>
+      <ChipRow label="Filter and lists">
         {seg("all", "All")}{seg("unread", "Unread", unread(base))}{seg("groups", "Groups", unread(base.filter(c => c.group)))}
-      </ChipRow>
-      <ChipRow label="Lists">
+        <span className="segdiv" aria-hidden="true" />
         {s.lists.map(listSeg)}
         {chosen ? <button className="segadd" onClick={() => openListEditor(chosen.id)} aria-label={`Edit ${chosen.name}`}><Icon n="pencil" c="s18" /></button> : null}
         {s.lists.length
           ? <button className="segadd" onClick={() => openListEditor()} aria-label="New list"><Icon n="plus" c="s18" /></button>
-          : <button className="segnew" onClick={() => openListEditor()}><Icon n="plus" c="s18" />New list</button>}
+          : <button className="segnew" onClick={() => openListEditor()}><Icon n="plus" c="s18" />List</button>}
       </ChipRow>
     </div>
   );

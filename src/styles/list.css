@@ -129,3 +129,10 @@ svg.rot{transform:rotate(-90deg)}
 .seg button.pfsw{color:#fff}
 .seg button.pfsw.off{color:var(--text-2);opacity:.35}
 .seg button.segnew{flex:0 0 auto;gap:6px;color:var(--text-2)}
+/* Compact filters: a slim app strip without the pill, then one chip row (All / Unread / Groups | lists) */
+.segrows{gap:4px}
+.seg.apps{background:none;padding:0 4px}
+.seg.apps button{height:34px}
+.seg:not(.apps) button{height:36px}
+.seg .segdiv{flex:0 0 1px;align-self:stretch;margin:8px 3px;background:var(--surf-3)}
+.seg:not(.apps) button:not(.segadd):not(.segnew){flex:0 0 auto}
