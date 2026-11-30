@@ -7,9 +7,10 @@ import { useStore } from "../state/store";
 import type { Platform } from "../core/types";
 import { Icon, Logo, PF, PF_KEYS } from "./Icons";
 
-/** The colour a switch takes when its app is on. TikTok is black with its cyan and red offset edges (styled by `.pf-tt`). */
+/** The colour a switch takes when its app is on (TikTok: its cyan-to-pink; its black tile is styled by `.pf-tt`). */
 const ON: Record<Platform, string> = {
-  wa: PF.wa.bg, ig: PF.ig.bg, dc: PF.dc.bg, tg: PF.tg.bg, mx: PF.mx.bg, tt: "#000",
+  wa: PF.wa.bg, ig: PF.ig.bg, dc: PF.dc.bg, tg: PF.tg.bg, mx: PF.mx.bg,
+  tt: "linear-gradient(90deg,#25F4EE,#FE2C55)",
 };
 
 export function AppsMenu() {
