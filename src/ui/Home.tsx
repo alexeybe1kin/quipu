@@ -1,7 +1,9 @@
-/* Home: what needs you, in plain compact lists (phone tab, or the right pane on wide screens). */
+/* Home: what needs you on top, then Ask AI filling the rest (phone tab, or the right pane on wide screens). */
 import { useState } from "react";
 import type { ReactNode } from "react";
-import { openChat, openSheet, toast, toggleSummary } from "../state/actions";
+import { openChat, openSheet, toast } from "../state/actions";
+import { askAi } from "../state/aiActions";
+import { AskAI } from "./AskAI";
 import { sayHi } from "../state/chatActions";
 import { REACH, chatById, isEm, last, linkedBridges } from "../state/selectors";
 import { useStore } from "../state/store";
@@ -22,16 +24,6 @@ function Row({ id, a, b, btn, act }: { id: string; a: ReactNode; b: ReactNode; b
   );
 }
 
-function Summary() {
-  return (
-    <div className="summary"><p>Summary since 08:00</p><ul>
-      <li>Irina: Dad is in hospital for tests, he's ok. She wants a call.</li>
-      <li>Priya needs the slides before 10:00 tomorrow.</li>
-      <li>Maya asks if tonight at 8 is on.</li>
-      <li>Alex (new, Instagram) sent 3 pushy messages. Not read.</li></ul></div>
-  );
-}
-
 export function Home({ inPane }: { inPane: boolean }) {
   const s = useStore();
   const [emOpen, setEmOpen] = useState(true);
@@ -44,7 +36,7 @@ export function Home({ inPane }: { inPane: boolean }) {
   const has = (...ids: string[]) => ids.some(id => chatById(s, id));
   const modes = () => openSheet("modes");
   return (
-    <div className="scroll home"><div className="home-pad">
+    <div className="home"><div className="home-top"><div className="home-pad">
       {inPane ? <h1 className="htitle">{title}</h1> : <><header className="lt"><h1>Home</h1><ModePill /></header><p className="htitle sm">{title}</p></>}
       <p className="hstat"><button onClick={modes}>{s.modes.reach === "all" ? "Everyone can reach you" : REACH[s.modes.reach].name}</button>
         {" · "}<button onClick={modes}>{s.modes.offline ? "Offline" : "Online"}</button>
@@ -52,12 +44,11 @@ export function Home({ inPane }: { inPane: boolean }) {
       {em ? <LiveCapsule open={emOpen} onToggle={() => setEmOpen(!emOpen)} />
         : s.handled ? <p className="hnote">Irina's emergency marked handled</p> : null}
       <div className="aichips">
-        <button className="glass press" onClick={toggleSummary}><Icon n="wand" c="s16" />{s.summary ? "Hide catch-up" : "Catch me up"}</button>
+        <button className="glass press" onClick={() => void askAi("Catch me up on today")}><Icon n="wand" c="s16" />Catch me up</button>
         <button className="glass press" onClick={() => toast("Drafts are in Maya's and Priya's chats. Nothing is sent until you press Send")}>
           <Icon n="send" c="s16" />Draft replies</button>
         <button className="glass press" onClick={() => openSheet("attn")}><Icon n="quiet" c="s16" />Going quiet</button>
       </div>
-      {s.summary ? <Summary /> : null}
       <h4 className="hh">Needs you</h4>
       {needs.length ? needs.map(c => <Row key={c.id} id={c.id} a={<><b>{c.name}</b> {previewLine(last(c))}</>} b={`Suggested: ${c.suggest?.[0]}`} btn="Reply" />)
         : <p className="hnote">Nobody right now</p>}
@@ -68,6 +59,6 @@ export function Home({ inPane }: { inPane: boolean }) {
       {has("lena", "jonas") ? <h4 className="hh">Today</h4> : null}
       <Row id="lena" a={<>Streak with <b>Lena</b>, 23 days</>} b="Send something between 19:00 and 21:00" />
       <Row id="jonas" a={<>To <b>Jonas</b> at 09:00</>} b="“checked it, looks good”" />
-    </div></div>
+    </div></div><AskAI /></div>
   );
 }

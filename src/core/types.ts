@@ -138,10 +138,13 @@ export type ServerEvent =
   | { type: "bridge"; bridge: Bridge }
   | { type: "chat"; chat: Chat }
   | { type: "lists"; lists: ChatListDef[] }
-  | { type: "me"; me: Me };
+  | { type: "me"; me: Me }
+  | { type: "ai"; id: string; text?: string; done: boolean; error?: string };
 
 /** The owner: name and photo from their Matrix profile (the same on every device). */
 export interface Me { name: string; photo?: string; about?: string }
+/** One turn of an Ask AI conversation. `id` ties an answer to its stream; `busy` while it streams. */
+export interface AiTurn { role: "user" | "assistant"; content: string; id?: string; busy?: boolean; error?: string }
 /** How you appear on one linked app (read only: the bridges cannot change it). */
 export interface AppMe { pf: Platform; name: string; photo?: string; handle?: string }
 

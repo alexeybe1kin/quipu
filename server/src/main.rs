@@ -7,6 +7,7 @@ mod bridges;
 mod lists;
 mod profile;
 mod groups;
+mod ai;
 mod clips;
 mod config;
 mod matrix;

@@ -187,6 +187,13 @@ export function mockBackend(): Backend {
     me: async () => ({ ...me }),
     setMyPhoto: async photo => { me = { ...me, photo: URL.createObjectURL(photo) }; return { ...me }; },
     removeMyPhoto: async () => { me = { name: me.name, about: me.about }; return { ...me }; },
+    askAi: async question => {
+      const id = `ai-${Date.now()}`;
+      const words = `On this sample data: "${question}" would be answered by the AI on your computer.`.split(" ");
+      words.forEach((w, i) => window.setTimeout(() => emit({ type: "ai", id, text: (i ? " " : "") + w, done: false }), 60 * i));
+      window.setTimeout(() => emit({ type: "ai", id, done: true }), 60 * words.length);
+      return id;
+    },
     myApps: async () => [{ pf: "wa", name: "You", handle: "+1 555 0100" }],
     copyMe: async () => ({ ...me }),
     createGroup: async (_pf, name) => { const id = `g-${Date.now()}`; chats.unshift({ id, name: name || "New group", pf: "wa", group: true, msgs: [] } as unknown as Chat); return id; },

@@ -1,4 +1,4 @@
-import type { BlockScope, Bridge, Chat, ChatListDef, Clip, Contact, MessageInfo, ContactCandidate, LoginStep, Message, Modes, Platform, ServerEvent, Me, AppMe } from "./types";
+import type { BlockScope, Bridge, Chat, ChatListDef, Clip, Contact, MessageInfo, ContactCandidate, LoginStep, Message, Modes, Platform, ServerEvent, Me, AppMe, AiTurn } from "./types";
 
 /**
  * Everything the UI asks of the outside world goes through this interface.
@@ -45,6 +45,8 @@ export interface Backend {
   myApps(): Promise<AppMe[]>;
   /** Takes your name and photo from that app. */
   copyMe(pf: Platform): Promise<Me>;
+  /** Asks the local AI about your messages; the answer streams as "ai" events with the returned id. */
+  askAi(question: string, history: AiTurn[], skip: string[]): Promise<string>;
   /** Makes a group on that app with the people of these one-to-one chats; returns the new chat's id. */
   createGroup(pf: Platform, name: string, chats: string[]): Promise<string>;
   block(chatId: string, scope: BlockScope): Promise<void>;

@@ -1,0 +1,51 @@
+/* Ask AI: a chat with the AI about your own messages. Runs on your computer; your messages stay there. */
+import { useEffect, useRef, useState } from "react";
+import { askAi, clearAi } from "../state/aiActions";
+import { useStore } from "../state/store";
+import { Icon } from "./Icons";
+import { Logo } from "./Logo";
+
+const IDEAS = ["Catch me up on today", "Who is waiting for my answer?", "What did people ask me to do?", "Any plans for this week?"];
+const MAX_QUESTION = 500;
+
+export function AskAI() {
+  const { ai } = useStore();
+  const [q, setQ] = useState("");
+  const end = useRef<HTMLDivElement>(null);
+  const busy = ai.some(t => t.busy);
+  const last = ai[ai.length - 1];
+  useEffect(() => { end.current?.scrollIntoView({ block: "end" }); }, [ai.length, last?.content]);
+
+  const send = (text = q) => { if (!text.trim() || busy) return; void askAi(text); setQ(""); };
+
+  return (
+    <section className="ask" aria-label="Ask AI about your chats">
+      {ai.length ? (
+        <div className="ask-log" aria-live="polite">
+          <div className="ask-bar"><span><Icon n="wand" c="s16" />Ask AI</span>
+            <button className="ask-new" onClick={clearAi} disabled={busy}><Icon n="plus" c="s16" />New chat</button></div>
+          {ai.map((t, i) => (
+            <div key={i} className={t.role === "user" ? "ask-q" : "ask-a"} dir="auto">
+              {t.content ? t.content : t.busy ? <span className="ask-wait"><span className="ask-dots" aria-hidden="true"><i /><i /><i /></span>
+                Reading your messages. On this computer that takes about a minute</span> : null}
+              {t.error ? <span className="ask-err">{t.error}</span> : null}
+            </div>
+          ))}
+          <div ref={end} />
+        </div>
+      ) : (
+        <div className="ask-empty">
+          <Logo size={48} />
+          <h2>Ask about your chats</h2>
+          <p>Runs on this computer. Your messages stay here.</p>
+          <div className="ask-ideas">{IDEAS.map(i => <button key={i} className="glass press" onClick={() => send(i)}>{i}</button>)}</div>
+        </div>
+      )}
+      <form className="ask-in glass" onSubmit={e => { e.preventDefault(); send(); }}>
+        <Icon n="wand" c="s20" />
+        <input value={q} onChange={e => setQ(e.target.value)} maxLength={MAX_QUESTION} placeholder="Ask about your messages…" aria-label="Ask about your messages" />
+        <button type="submit" className="ask-go" disabled={busy || !q.trim()} aria-label="Ask"><Icon n="send" c="s20" /></button>
+      </form>
+    </section>
+  );
+}

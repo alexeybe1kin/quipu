@@ -1,6 +1,6 @@
 /* The app store: one state object, immutable updates, read in components with useSyncExternalStore. */
 import { useSyncExternalStore } from "react";
-import type { Bridge, Chat, ChatListDef, Media, Message, Modes, Platform, Me } from "../core/types";
+import type { Bridge, Chat, ChatListDef, Media, Message, Modes, Platform, Me, AiTurn } from "../core/types";
 
 /** UI-only additions to a message: `fresh` plays the grow animation once. */
 export interface MsgView extends Message { fresh?: boolean }
@@ -49,6 +49,7 @@ export interface AppState {
   replyTo: string | null;     // id of the message the composer answers
   msgMenu: MsgMenuState | null;
   viewer: Media | null;       // photo open full screen
+  ai: AiTurn[];               // the Ask AI conversation
 }
 
 let state: AppState = {
@@ -56,7 +57,7 @@ let state: AppState = {
   modes: { reach: "all", until: "Until I turn it off", offline: false, softLanding: true },
   bridges: [], handled: false, draft: "", peek: null, sort: "importance", summary: false, emOpen: false,
   newPf: "wa", pfMenu: false, chats: [], lists: [], me: { name: "You" }, order: [], toast: null,
-  replyTo: null, msgMenu: null, viewer: null,
+  replyTo: null, msgMenu: null, viewer: null, ai: [],
 };
 
 const listeners = new Set<() => void>();

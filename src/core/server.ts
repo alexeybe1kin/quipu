@@ -74,6 +74,8 @@ export function serverBackend(base: string, token?: string): Backend {
     editMe: patch => call<Me>("PATCH", "/me", patch).then(fixMe),
     myApps: () => call<AppMe[]>("GET", "/me/apps").then(l => l.map(a => ({ ...a, photo: abs(a.photo) }))),
     copyMe: pf => call<Me>("POST", "/me/copy", { pf }).then(fixMe),
+    askAi: (question, history, skip) => call<{ id: string }>("POST", "/ai/ask",
+      { question, skip, history: history.filter(t => !t.error && t.content).map(t => ({ role: t.role, content: t.content })) }).then(r => r.id),
     createGroup: (pf, name, chats) => call<{ id: string }>("POST", "/groups", { pf, name, chats }).then(r => r.id),
     block: (chatId, scope: BlockScope) => call<void>("POST", `/chats/${id(chatId)}/block`, scope),
     getModes: () => call<Modes>("GET", "/modes"),

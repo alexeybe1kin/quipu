@@ -103,3 +103,32 @@ button.srow:hover{background:rgba(255,255,255,.035)}
 .emtop .myph-pick{margin:0 auto;width:96px}
 .emtop .big{width:96px;height:96px;border-radius:50%;object-fit:cover;display:grid;font-size:40px}
 .emtop .myph-cam{width:30px;height:30px;box-shadow:0 0 0 3px var(--surf-2)}
+/* Home: status on top, Ask AI filling the rest of the pane */
+.home{height:100%;display:flex;flex-direction:column;min-height:0}
+.home-top{flex:none;max-height:44%;overflow-y:auto;padding:16px 20px 4px;scrollbar-width:thin}
+.ask{flex:1;min-height:0;display:flex;flex-direction:column;width:100%;max-width:720px;margin:0 auto;padding:0 20px 18px}
+.left .ask{padding-bottom:96px} /* phone: room for the floating tab bar */
+.ask-empty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:6px;padding:12px 0}
+.ask-empty h2{margin:10px 0 0;font:600 20px/1.2 var(--font)}
+.ask-empty p{margin:0;color:var(--text-2);font-size:14px}
+.ask-ideas{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:14px;max-width:520px}
+.ask-ideas button{height:38px;padding:0 14px;border-radius:19px;font-size:14px;font-weight:500}
+.ask-log{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:12px;padding:4px 2px 8px}
+.ask-bar{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;padding:6px 0;background:var(--bg);color:var(--text-2);font-size:13px}
+.ask-bar span{display:flex;align-items:center;gap:6px}
+.ask-new{display:flex;align-items:center;gap:4px;height:30px;padding:0 10px;border-radius:15px;background:var(--surf-2);color:#d1d1d6;font-size:13px}
+.ask-new:disabled{opacity:.4}
+.ask-q{align-self:flex-end;max-width:80%;padding:9px 14px;border-radius:18px 18px 6px 18px;background:var(--surf-2);font-size:15.5px;line-height:1.4;white-space:pre-wrap;overflow-wrap:anywhere}
+.ask-a{align-self:flex-start;max-width:92%;font-size:15.5px;line-height:1.5;color:#e5e5ea;white-space:pre-wrap;overflow-wrap:anywhere}
+.ask-err{display:block;color:var(--red-t);font-size:14px}
+.ask-dots{display:inline-flex;gap:4px;padding:6px 0}
+.ask-dots i{width:7px;height:7px;border-radius:50%;background:var(--text-2);animation:ask-dot 1.2s infinite ease-in-out}
+.ask-dots i:nth-child(2){animation-delay:.15s}.ask-dots i:nth-child(3){animation-delay:.3s}
+@keyframes ask-dot{0%,80%,100%{opacity:.3;transform:translateY(0)}40%{opacity:1;transform:translateY(-3px)}}
+@media (prefers-reduced-motion:reduce){.ask-dots i{animation:none}}
+.ask-in{flex:none;display:flex;align-items:center;gap:8px;height:52px;margin-top:8px;padding:0 6px 0 16px;border-radius:26px;color:var(--text-2)}
+.ask-in input{flex:1;min-width:0;height:100%;outline:none;font-size:16px;color:var(--text)}
+.ask-in input::placeholder{color:var(--text-2)}
+.ask-go{width:40px;height:40px;flex:none;border-radius:50%;display:grid;place-items:center;background:var(--text);color:var(--bg)}
+.ask-go:disabled{opacity:.3}
+.ask-wait{display:flex;align-items:center;gap:10px;color:var(--text-2);font-size:14px}
