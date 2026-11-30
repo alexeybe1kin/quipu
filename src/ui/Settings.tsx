@@ -34,9 +34,9 @@ export function Settings() {
   return (
     <div className="scroll">
       <header className="ph"><span className="sp" /><h2>Settings</h2>
-        <div className="gp glass"><button aria-label="Search settings"><Icon n="search" /></button><button aria-label="More"><Icon n="more" /></button></div></header>
+        <div className="gp glass"><button aria-label="Search settings"><Icon n="search" /></button><button aria-label="More" onClick={() => openSheet("memenu")}><Icon n="more" /></button></div></header>
       <div className="grp"><button className="mycard" onClick={() => goTab("profile")}><MyPhoto />
-        <span><b>{s.me.name}</b><span>{s.modes.offline ? "appear offline" : "online"} · {r.name}</span></span></button></div>
+        <span><b>{s.me.name}</b><span>{s.me.about || `${s.modes.offline ? "appear offline" : "online"} · ${r.name}`}</span></span></button></div>
       <div className="grp">
         <button className="srow" onClick={() => openSheet("apps")}><span className="sq"><Icon n="link" /></span>
           <span><div className="t">Connected apps</div><div className="d">{apps}</div></span>

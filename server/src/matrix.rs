@@ -188,6 +188,12 @@ impl Matrix {
         self.req(reqwest::Method::PUT, &path, Some(json!({ "avatar_url": mxc }))).await.map(|_| ())
     }
 
+    /// Sets our display name. The homeserver updates every room we are in.
+    pub async fn set_displayname(&self, name: &str) -> R<()> {
+        let path = format!("/profile/{}/displayname", encode(&self.user));
+        self.req(reqwest::Method::PUT, &path, Some(json!({ "displayname": name }))).await.map(|_| ())
+    }
+
     /// Uploads media to the homeserver; returns its `mxc://` URL.
     pub async fn upload(&self, bytes: Vec<u8>, kind: &str, name: &str) -> R<String> {
         let url = format!("{}/_matrix/media/v3/upload?filename={}", self.base, encode(name));

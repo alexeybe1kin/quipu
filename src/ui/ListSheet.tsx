@@ -40,7 +40,7 @@ export function ListSheet({ id, chat }: { id?: string; chat?: string }) {
   );
 }
 
-function PickRow({ c, on, onClick }: { c: ChatView; on: boolean; onClick: () => void }) {
+export function PickRow({ c, on, onClick }: { c: ChatView; on: boolean; onClick: () => void }) {
   return (
     <button className="li" onClick={onClick} role="checkbox" aria-checked={on}>
       <Avatar c={c} cls="xs" pf={c.cur || c.pf} ring={false} />

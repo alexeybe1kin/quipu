@@ -1,5 +1,5 @@
 import type { Backend } from "./backend";
-import type { BlockScope, Bridge, Chat, ChatListDef, Clip, Contact, MessageInfo, ContactCandidate, LoginStep, Me, Message, Modes, Platform, ServerEvent } from "./types";
+import type { BlockScope, Bridge, Chat, ChatListDef, Clip, Contact, MessageInfo, ContactCandidate, LoginStep, AppMe, Me, Message, Modes, Platform, ServerEvent } from "./types";
 
 /**
  * Backend that talks to social-core, the Quipu server on the home machine (Raspberry Pi).
@@ -71,6 +71,10 @@ export function serverBackend(base: string, token?: string): Backend {
     me: () => call<Me>("GET", "/me").then(fixMe),
     setMyPhoto: putPhoto,
     removeMyPhoto: () => call<Me>("DELETE", "/me/photo").then(fixMe),
+    editMe: patch => call<Me>("PATCH", "/me", patch).then(fixMe),
+    myApps: () => call<AppMe[]>("GET", "/me/apps").then(l => l.map(a => ({ ...a, photo: abs(a.photo) }))),
+    copyMe: pf => call<Me>("POST", "/me/copy", { pf }).then(fixMe),
+    createGroup: (pf, name, chats) => call<{ id: string }>("POST", "/groups", { pf, name, chats }).then(r => r.id),
     block: (chatId, scope: BlockScope) => call<void>("POST", `/chats/${id(chatId)}/block`, scope),
     getModes: () => call<Modes>("GET", "/modes"),
     setModes: modes => call<Modes>("PATCH", "/modes", modes),

@@ -99,7 +99,8 @@ impl Bridges {
     /// A provisioning call. On failure the bridge's own message (for example "wrong password") is the
     /// error, so the owner can read it; the request body is never part of an error or a log line.
     async fn send(&self, b: &BridgeConf, method: reqwest::Method, path: &str, body: Option<&Value>) -> Result<Value, String> {
-        let url = format!("{}/_matrix/provision/v3{path}?user_id={}", b.url, encode(&self.owner));
+        let sep = if path.contains('?') { '&' } else { '?' };
+        let url = format!("{}/_matrix/provision/v3{path}{sep}user_id={}", b.url, encode(&self.owner));
         let mut rb = self.http.request(method, url).bearer_auth(&b.secret);
         if let Some(body) = body { rb = rb.json(body) }
         let res = rb.send().await.map_err(|e| format!("{} bridge: {}", b.pf, e.without_url()))?;
@@ -200,7 +201,43 @@ impl Bridges {
     pub async fn cancel(&self, b: &BridgeConf, id: &str) -> Result<(), String> {
         self.call(b, reqwest::Method::POST, &format!("/login/cancel/{}", encode(id))).await.map(|_| ())
     }
+
+    /// The owner's own profile on each linked app, as the bridge sees it (name, photo, handle). The bridges
+    /// can read it but cannot change it (no bridge implements profile updates), and none has an About.
+    pub async fn own_profiles(&self) -> Vec<AppProfile> {
+        let mut out = Vec::new();
+        for b in &self.list {
+            let Ok(v) = self.call(b, reqwest::Method::GET, "/whoami").await else { continue };
+            let Some(login) = v["logins"].as_array().and_then(|l| l.first()) else { continue };
+            let p = &login["profile"];
+            let text = |k: &str| p[k].as_str().filter(|x| !x.is_empty()).map(str::to_string);
+            out.push(AppProfile {
+                pf: b.pf,
+                name: text("name").or_else(|| login["name"].as_str().map(str::to_string)).unwrap_or_default(),
+                avatar: text("avatar"),
+                handle: text("username").map(|u| format!("@{u}")).or_else(|| text("phone")),
+            });
+        }
+        out
+    }
+
+    /// Creates a group on the app with these people (their Matrix ids in Quipu) and returns its Matrix room.
+    pub async fn create_group(&self, b: &BridgeConf, name: &str, people: &[String]) -> Result<String, String> {
+        let who = self.call(b, reqwest::Method::GET, "/whoami").await?;
+        let login = who["logins"][0]["id"].as_str().ok_or("Connect this app first")?.to_string();
+        let mut body = json!({ "participants": people });
+        if !name.is_empty() { body["name"] = json!({ "name": name }); }
+        let path = format!("/create_group/group?login_id={}", encode(&login));
+        let v = self.send(b, reqwest::Method::POST, &path, Some(&body)).await?;
+        if let Some(failed) = v["failed_participants"].as_object().filter(|f| !f.is_empty()) {
+            tracing::warn!("{} bridge create_group: {} people not added", b.pf, failed.len());
+        }
+        v["mxid"].as_str().map(str::to_string).ok_or_else(|| "The app made no group".to_string())
+    }
 }
+
+/// The owner's profile on one app. `avatar` is an `mxc://` URL.
+pub struct AppProfile { pub pf: &'static str, pub name: String, pub avatar: Option<String>, pub handle: Option<String> }
 
 fn puppet_prefix(pf: &str) -> Option<&'static str> {
     match pf { "wa" => Some("whatsapp"), "ig" => Some("instagram"), _ => None }

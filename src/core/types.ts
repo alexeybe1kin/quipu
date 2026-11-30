@@ -141,7 +141,9 @@ export type ServerEvent =
   | { type: "me"; me: Me };
 
 /** The owner: name and photo from their Matrix profile (the same on every device). */
-export interface Me { name: string; photo?: string }
+export interface Me { name: string; photo?: string; about?: string }
+/** How you appear on one linked app (read only: the bridges cannot change it). */
+export interface AppMe { pf: Platform; name: string; photo?: string; handle?: string }
 
 /** One of the owner's own chat lists (Family, Friends, Judo...): a filter chip in the inbox. Kept only in Quipu. */
 export interface ChatListDef { id: string; name: string; chats: string[] }

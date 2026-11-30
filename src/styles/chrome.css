@@ -16,7 +16,7 @@
 .grp h4{margin:10px 14px 2px;color:var(--text-2);font:500 14.5px/1.2 var(--font)}
 .srow{display:flex;align-items:center;gap:14px;padding:7px 14px;width:100%;text-align:left;min-height:52px}
 button.srow:hover{background:rgba(255,255,255,.035)}
-.srow>span:not(.sq):not(.tg):not(.ck):not(.pfb):not(.lgs){flex:1;min-width:0}
+.srow>span:not(.sq):not(.tg):not(.ck):not(.pfb):not(.lgs):not(.emgo){flex:1;min-width:0}
 .sq{width:32px;height:32px;border-radius:9px;display:grid;place-items:center;color:#fff;flex:none;background:var(--surf-3)}
 .sq svg{width:19px;height:19px;stroke-width:2}
 .srow .t{font-size:16px}
@@ -87,3 +87,19 @@ button.srow:hover{background:rgba(255,255,255,.035)}
 .about{display:flex;flex-direction:column;align-items:center;gap:6px;padding:26px 0 30px;color:var(--text-2);font-size:13.5px}
 .about svg{color:var(--text);margin-bottom:4px}
 .about b{color:var(--text);font:600 16px/1 var(--font)}
+/* Your profile: tap the name to edit; the edit sheet */
+.myname{display:flex;align-items:center;gap:6px;margin:0 auto;padding:4px 10px;border-radius:12px;color:var(--text)}
+.myname h3{margin:0}
+.myname .i{color:var(--text-2)}
+.myabout{color:var(--text-2);font-size:15px;text-align:center;margin-top:2px;max-width:320px;overflow-wrap:anywhere}
+.emtop{display:flex;flex-direction:column;align-items:center;gap:6px;margin:4px 0 12px}
+.lsname{position:relative}
+.emcount{position:absolute;right:14px;bottom:-18px;font-size:12px;color:var(--text-2)}
+.emnote{color:var(--text-2);font-size:13.5px;line-height:1.4;margin:12px 20px 4px}
+.emav{position:relative;width:40px;height:40px;flex:none;border-radius:50%;background:var(--surf-3);display:grid;place-items:center}
+.emav img{width:100%;height:100%;border-radius:50%;object-fit:cover}
+.emav .pfb,.emav>span:last-child{position:absolute;right:-3px;bottom:-3px}
+.emgo{flex:none;font-size:14px;font-weight:600;color:#fff;background:var(--surf-3);border-radius:14px;padding:6px 12px}
+.emtop .myph-pick{margin:0 auto;width:96px}
+.emtop .big{width:96px;height:96px;border-radius:50%;object-fit:cover;display:grid;font-size:40px}
+.emtop .myph-cam{width:30px;height:30px;box-shadow:0 0 0 3px var(--surf-2)}

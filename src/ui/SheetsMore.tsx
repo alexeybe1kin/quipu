@@ -119,6 +119,7 @@ export function NewSheet() {
     <>
       <h3>New message</h3>
       <label className="srch"><Icon n="search" c="s20" /><input placeholder="Name or number" aria-label="Name or number" /></label>
+      <SRow icon="chats" t="New group" d="On WhatsApp or Instagram" onClick={() => openSheet("group")} />
       <div className="sec">People</div>
       {s.chats.slice().sort((a, b) => a.name.localeCompare(b.name)).map(c => (
         <button key={c.id} className="li" onClick={() => openChat(c.id)}><Avatar c={c} cls="xs" pf={c.cur || c.pf} ring={false} />

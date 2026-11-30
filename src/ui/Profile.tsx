@@ -13,13 +13,15 @@ export function Profile() {
   const modes = () => openSheet("modes");
   return (
     <div className="scroll">
-      <header className="ph"><span className="sp" /><span /><button className="gc glass press" aria-label="More"><Icon n="more" /></button></header>
+      <header className="ph"><span className="sp" /><span /><button className="gc glass press" aria-label="More" onClick={() => openSheet("memenu")}><Icon n="more" /></button></header>
       <div className="prof">
         <label className="myph-pick press" aria-label="Change your photo">
           <MyPhoto cls="big" /><span className="myph-cam"><Icon n="camera" c="s18" /></span>
           <input type="file" accept="image/*" hidden onChange={e => { void setPhotoFrom(e.target.files?.[0]); e.target.value = ""; }} />
         </label>
-        <h3>{s.me.name}</h3>
+        <button className="myname press" onClick={() => openSheet("editme")} aria-label={`Edit profile: ${s.me.name}`}>
+          <h3>{s.me.name}</h3><Icon n="pencil" c="s16" /></button>
+        {s.me.about ? <div className="myabout">{s.me.about}</div> : null}
         <div className="on-l">{off ? "appear offline · read receipts held" : "online"}</div>
         {s.me.photo ? <button className="myph-rm" onClick={() => void removePhoto()}>Remove photo</button> : null}
         <div className="apps">{PF_KEYS.map(p => <Pfb key={p} pf={p} size={34} cls={isDown(s, p) ? "off" : ""} />)}</div>

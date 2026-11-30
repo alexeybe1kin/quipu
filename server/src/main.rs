@@ -6,6 +6,7 @@ mod archive;
 mod bridges;
 mod lists;
 mod profile;
+mod groups;
 mod clips;
 mod config;
 mod matrix;

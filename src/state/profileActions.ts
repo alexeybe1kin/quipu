@@ -2,7 +2,8 @@
    social-core, which keeps it in the Matrix profile (so every Quipu device shows the same photo). */
 import { getBackend } from "../core/backend";
 import { closeSheet, toast } from "./actions";
-import { setState } from "./store";
+import { getState, setState } from "./store";
+import type { Platform } from "../core/types";
 
 const SIDE = 512;     // pixels; the apps show it at 256 at most
 const QUALITY = 0.86;
@@ -42,5 +43,31 @@ export async function removePhoto(): Promise<void> {
     toast("Photo removed");
   } catch {
     toast("Couldn't remove your photo. Try again");
+  }
+}
+
+/** Saves your name and About line (only what changed). */
+export async function saveMe(name: string, about: string): Promise<void> {
+  const me = getState().me;
+  const patch: { name?: string; about?: string } = {};
+  if (name.trim() !== me.name) patch.name = name.trim();
+  if (about.trim() !== (me.about ?? "")) patch.about = about.trim();
+  try {
+    setState({ me: await (await getBackend()).editMe(patch) });
+    closeSheet();
+    toast("Profile saved");
+  } catch (e) {
+    toast(e instanceof Error && e.message ? e.message : "Couldn't save your profile. Try again");
+  }
+}
+
+/** Takes your name and photo from one linked app. */
+export async function copyMeFrom(pf: Platform, appName: string): Promise<void> {
+  toast(`Copying from ${appName}…`);
+  try {
+    setState({ me: await (await getBackend()).copyMe(pf) });
+    toast(`Name and photo copied from ${appName}`);
+  } catch {
+    toast(`Couldn't copy from ${appName}. Try again`);
   }
 }

@@ -14,6 +14,8 @@ import { Radio, SRow, Toggle } from "./SRow";
 import { AppsSheet, AttnSheet, BlockSheet, NewSheet, PriosSheet, SchedSheet, SortSheet } from "./SheetsMore";
 import { InfoSheet } from "./InfoSheet";
 import { AddToListSheet, ListSheet } from "./ListSheet";
+import { EditMeSheet, MeMenuSheet } from "./ProfileSheet";
+import { GroupSheet } from "./GroupSheet";
 
 const CLOSE_DRAG = 110;
 
@@ -117,6 +119,9 @@ function Body({ sh }: { sh: SheetState }) {
     case "apps": return <AppsSheet />;
     case "prios": return <PriosSheet />;
     case "new": return <NewSheet />;
+    case "editme": return <EditMeSheet />;
+    case "memenu": return <MeMenuSheet />;
+    case "group": return <GroupSheet />;
     case "contact": return sh.id ? <ContactSheet user={sh.id} /> : null;
     case "list": return <ListSheet id={sh.id} chat={sh.msg} />;
   }
