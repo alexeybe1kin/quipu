@@ -1,17 +1,18 @@
 /* Inbox tab: header with modes pill, search with sort, filter segments, live capsule, banners and chat rows. */
 import { useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { goTab, openSheet, setFolder, setList, toggleEm, togglePf } from "../state/actions";
-import { appsOn, cx, pfsOf, visibleChats } from "../state/selectors";
+import { goTab, openSheet, setFolder, setList, toggleEm } from "../state/actions";
+import { appsOn, cx, visibleChats } from "../state/selectors";
 import { useStore } from "../state/store";
 import type { ChatView, Folder } from "../state/store";
-import type { ChatListDef, Platform } from "../core/types";
+import type { ChatListDef } from "../core/types";
 import { MyPhoto } from "./Avatar";
 import { BridgeBanner, ModeBanner, ModePill } from "./Banners";
 import { ChatRow } from "./ChatRow";
-import { Icon, Logo, PF, PF_KEYS } from "./Icons";
+import { Icon } from "./Icons";
 import { LiveCapsule } from "./LiveCapsule";
 import { openListEditor } from "../state/listActions";
+import { AppsMenu } from "./AppsMenu";
 
 /** One scrolling row of filter chips; the right edge fades while more chips are hidden. */
 function ChipRow({ label, cls, children }: { label: string; cls?: string; children: ReactNode }) {
@@ -35,13 +36,6 @@ function Segments() {
   const seg = (id: Folder, label: string, n = 0) => (
     <button key={id} className={cx(s.folder === id && "on")} onClick={() => setFolder(id)}>{label}{n ? <small>{n}</small> : null}</button>
   );
-  const appSwitch = (pf: Platform) => {
-    const on = !s.pfOff.includes(pf), n = unread(inbox.filter(c => pfsOf(c).includes(pf)));
-    return (
-      <button key={pf} className={cx("lgo", "pfsw", !on && "off", n > 0 && on && "has")} onClick={() => togglePf(pf)}
-        role="switch" aria-checked={on} aria-label={`${PF[pf].name}${n ? `, ${n} unread` : ""}`}><Logo pf={pf} /></button>
-    );
-  };
   /* Tap a list to choose it, tap it again to show every chat; hold it (or the pencil) to edit. */
   const listSeg = (l: ChatListDef) => {
     const on = s.list === l.id, ids = new Set(l.chats), n = unread(base.filter(c => ids.has(c.id)));
@@ -54,7 +48,6 @@ function Segments() {
   const chosen = s.lists.find(l => l.id === s.list);
   return (
     <div className="segrows">
-      <ChipRow label="Apps" cls="apps">{PF_KEYS.map(appSwitch)}</ChipRow>
       <ChipRow label="Filter and lists">
         {seg("all", "All")}{seg("unread", "Unread", unread(base))}{seg("groups", "Groups", unread(base.filter(c => c.group)))}
         <span className="segdiv" aria-hidden="true" />
@@ -113,6 +106,7 @@ export function ChatList() {
         <header className="lt">
           <button className="me press" onClick={() => goTab("profile")} aria-label="Your profile"><MyPhoto /></button>
           <h1>Inbox</h1><ModePill />
+          <AppsMenu />
           <button className="gc glass press" onClick={() => openSheet("new")} aria-label="New message"><Icon n="plus" /></button>
         </header>
         <label className="srch"><Icon n="search" c="s20" /><input placeholder="Search chats" aria-label="Search chats" />
