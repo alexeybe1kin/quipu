@@ -7,10 +7,9 @@ import { useStore } from "../state/store";
 import type { Platform } from "../core/types";
 import { Icon, Logo, PF, PF_KEYS } from "./Icons";
 
-/** The colour a switch takes when its app is on (TikTok's own black would vanish on the dark menu). */
+/** The colour a switch takes when its app is on. TikTok is black with its cyan and red offset edges (styled by `.pf-tt`). */
 const ON: Record<Platform, string> = {
-  wa: PF.wa.bg, ig: PF.ig.bg, dc: PF.dc.bg, tg: PF.tg.bg, mx: PF.mx.bg,
-  tt: "linear-gradient(90deg,#25F4EE,#FE2C55)",
+  wa: PF.wa.bg, ig: PF.ig.bg, dc: PF.dc.bg, tg: PF.tg.bg, mx: PF.mx.bg, tt: "#000",
 };
 
 export function AppsMenu() {
@@ -32,7 +31,7 @@ export function AppsMenu() {
     const on = !s.pfOff.includes(pf);
     const n = inbox.filter(c => c.unread && !c.muted && pfsOf(c).includes(pf)).length;
     return (
-      <button key={pf} className={cx("am-row", on && "on")} role="switch" aria-checked={on} onClick={() => togglePf(pf)}
+      <button key={pf} className={cx("am-row", `pf-${pf}`, on && "on")} role="switch" aria-checked={on} onClick={() => togglePf(pf)}
         style={{ "--on": ON[pf] } as CSSProperties} aria-label={`${PF[pf].name}${n ? `, ${n} unread` : ""}`}>
         <span className="am-lg"><Logo pf={pf} /></span>
         <span className="am-n">{PF[pf].name}</span>

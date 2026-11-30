@@ -160,3 +160,7 @@ svg.rot{transform:rotate(-90deg)}
 /* A narrow Inbox column keeps every header button: the Modes pill drops its label first */
 .top{container-type:inline-size}
 @container (max-width:360px){.lt{gap:8px}.mpill{padding:0 12px}.mpill span{display:none}}
+/* TikTok as its real logo: black, white note, cyan and red offset edges */
+.am-row.pf-tt.on .am-lg{box-shadow:inset 0 0 0 1px #2a2a2e}
+.am-row.pf-tt.on .am-lg svg{fill:#fff;filter:drop-shadow(-1.2px -1.2px 0 #25F4EE) drop-shadow(1.2px 1.2px 0 #FE2C55)}
+.am-row.pf-tt.on .am-sw{box-shadow:-1.5px -1.5px 0 #25F4EE,1.5px 1.5px 0 #FE2C55}
