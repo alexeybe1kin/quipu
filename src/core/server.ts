@@ -78,6 +78,7 @@ export function serverBackend(base: string, token?: string): Backend {
       { question, skip, history: history.filter(t => !t.error && t.content).map(t => ({ role: t.role, content: t.content })) }).then(r => r.id),
     createGroup: (pf, name, chats) => call<{ id: string }>("POST", "/groups", { pf, name, chats }).then(r => r.id),
     block: (chatId, scope: BlockScope) => call<void>("POST", `/chats/${id(chatId)}/block`, scope),
+    unblock: (chatId, pf) => call<void>("POST", `/chats/${id(chatId)}/unblock`, pf ? { pf } : {}),
     getModes: () => call<Modes>("GET", "/modes"),
     setModes: modes => call<Modes>("PATCH", "/modes", modes),
     bridges: () => call<Bridge[]>("GET", "/bridges"),

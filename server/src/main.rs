@@ -3,6 +3,7 @@
 
 mod api;
 mod archive;
+mod block;
 mod bridges;
 mod lists;
 mod profile;
@@ -12,6 +13,7 @@ mod clips;
 mod config;
 mod matrix;
 mod media;
+mod merge;
 mod model;
 mod msgview;
 mod people;
@@ -49,7 +51,8 @@ impl App {
     pub fn store(&self) -> MutexGuard<'_, store::Store> {
         self.store.lock().unwrap_or_else(|p| p.into_inner())
     }
-    pub fn emit(&self, e: Event) { let _ = self.tx.send(e); } // no listeners is fine
+    /// Tells every open app; room ids become the merged chat's id first (no caller holds the store lock).
+    pub fn emit(&self, e: Event) { let e = merge::remap(&self.store(), e); let _ = self.tx.send(e); } // no listeners is fine
 
     /// Uses the saved Matrix session when it still works, else logs in with the password.
     pub async fn login(&self) -> Result<(), String> {

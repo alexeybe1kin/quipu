@@ -36,9 +36,9 @@ export function BlockSheet({ c }: { c: ChatView }) {
     <>
       <h3>{c.name}</h3><p className="sd">Pick how far it goes.</p>
       <SRow icon="hide" t="Hide forever" d="Their messages never show here. They aren't told and still see them as delivered" onClick={() => blockGo(c.id, "hide")} />
-      {apps.map(p => <SRow key={p} icon="ban" t={`Block on ${PF[p].name}`} d="They can't message or call you there. Asks you to confirm" onClick={() => blockGo(c.id, p)} cls="danger" />)}
+      {apps.map(p => <SRow key={p} icon="ban" t={`Block on ${PF[p].name}`} d="They can't message or call you there. You can undo it right after" onClick={() => blockGo(c.id, p)} cls="danger" />)}
       {apps.length === 1 ? null
-        : <SRow icon="ban" t="Block everywhere" d={`On ${apps.map(p => PF[p].name).join(" and ")}. Asks you to confirm`} onClick={() => blockGo(c.id, "all")} cls="danger" />}
+        : <SRow icon="ban" t="Block everywhere" d={`On ${apps.map(p => PF[p].name).join(" and ")}. You can undo it right after`} onClick={() => blockGo(c.id, "all")} cls="danger" />}
       <button className="done" onClick={closeSheet}>Cancel</button>
     </>
   );

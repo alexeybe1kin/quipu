@@ -129,7 +129,8 @@ impl Store {
         Ok(self.0.execute(sql, params![room, value])? > 0)
     }
 
-    pub fn chat(&self, room: &str, signer: &Signer) -> R<Option<Chat>> {
+    /// One room as a chat (merge.rs puts a linked person's rooms together).
+    pub(crate) fn room_chat(&self, room: &str, signer: &Signer) -> R<Option<Chat>> {
         type Row = (String, String, i64, bool, i64, i64, Option<String>, bool, Option<String>, bool);
         let row: Option<Row> = self.0.query_row(
             "SELECT name,pf,prio,muted,unread,last_ts,photo,grp,peer,archived FROM rooms WHERE id=?1 AND hidden=0", [room],
@@ -139,12 +140,6 @@ impl Store {
         let msgs = self.messages(room, &pf, group, signer)?;
         let time = if last > 0 { when::label(last, chrono::Local::now()) } else { String::new() };
         let photo = photo.and_then(|p| signer.path(&p, Some((96, 96))));
-        Ok(Some(Chat { id: room.to_string(), name, pf, photo, group, peer, prio, time, unread, muted, archived, msgs }))
-    }
-
-    pub fn chats(&self, signer: &Signer) -> R<Vec<Chat>> {
-        let ids = self.0.prepare("SELECT id FROM rooms WHERE hidden=0 ORDER BY last_ts DESC")?
-            .query_map([], |r| r.get::<_, String>(0))?.collect::<R<Vec<_>>>()?;
-        ids.iter().filter_map(|id| self.chat(id, signer).transpose()).collect()
+        Ok(Some(Chat { id: room.to_string(), name, pf, photo, group, peer, prio, time, unread, muted, archived, msgs, pfs: vec![], rooms: vec![] }))
     }
 }

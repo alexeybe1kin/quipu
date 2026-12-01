@@ -1,7 +1,7 @@
 //! The owner API the apps call (docs/server-api.md). Every route but /v1/events needs a device token.
 
 use crate::bridges::{BridgeConf, BridgeStatus, LoginStep};
-use crate::model::{BlockScope, Chat, Event, Message, Modes, ModesPatch};
+use crate::model::{Chat, Event, Message, Modes, ModesPatch};
 use crate::store::Setting;
 use crate::{App, config, when};
 use axum::extract::{Path, Request, State};
@@ -41,7 +41,6 @@ pub fn router(app: Arc<App>, origins: &[String]) -> Router {
         .route("/v1/chats/{id}/messages", post(send))
         .route("/v1/chats/{id}/scheduled", post(schedule))
         .route("/v1/chats/{id}/read", post(read))
-        .route("/v1/chats/{id}/block", post(block))
         .route("/v1/modes", get(get_modes).patch(patch_modes))
         .route("/v1/chats/{id}/messages/{mid}/react", post(react))
         .route("/v1/chats/{id}/messages/{mid}/vote", post(vote))
@@ -55,6 +54,7 @@ pub fn router(app: Arc<App>, origins: &[String]) -> Router {
         .merge(crate::profile::routes())
         .merge(crate::groups::routes())
         .merge(crate::ai::routes())
+        .merge(crate::block::routes())
         .route("/v1/bridges/{pf}/login", post(login_start))
         .route("/v1/bridges/{pf}/login/{id}/wait", post(login_wait))
         .route("/v1/bridges/{pf}/login/{id}/cancel", post(login_cancel))
@@ -81,6 +81,17 @@ impl App {
     pub fn token_ok(&self, t: &str) -> bool { self.tokens.iter().any(|k| config::same_secret(k, t)) }
 }
 
+/// The rooms behind a chat (several when a linked person is on more than one app).
+fn rooms_of(app: &App, id: &str) -> Res<Vec<String>> {
+    Ok(app.store().family(id, false).map_err(internal)?.into_iter().map(|(r, _)| r).collect())
+}
+
+/// The room a message lives in (in a merged chat it may not be the chat's own room).
+fn msg_room(app: &App, chat: &str, mid: &str) -> Res<String> {
+    let found = app.store().message(mid, &app.signer).map_err(internal)?;
+    Ok(found.map(|(r, _)| r).filter(|r| rooms_of(app, chat).is_ok_and(|rs| rs.contains(r))).unwrap_or_else(|| chat.to_string()))
+}
+
 fn known(app: &App, id: &str) -> Res<()> {
     if app.store().has_room(id).map_err(internal)? { Ok(()) } else { Err((StatusCode::NOT_FOUND, "No such chat".into())) }
 }
@@ -101,15 +112,18 @@ fn check_text(text: &str) -> Res<()> {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct SendBody { text: String, reply_to: Option<String> }
+struct SendBody { text: String, reply_to: Option<String>, pf: Option<String> }
 
 async fn send(State(app): State<Arc<App>>, Path(id): Path<String>, Json(b): Json<SendBody>) -> Res<Json<Message>> {
     known(&app, &id)?;
     check_text(&b.text)?;
-    // One room per chat for now, so `pf` (which bridge to use) has only one possible answer.
+    // A person on several apps is one chat: `pf` picks the room (the app) the message goes through.
+    let room = app.store().room_on(&id, b.pf.as_deref()).map_err(internal)?;
     let content = crate::matrix::text_content(&b.text, b.reply_to.as_deref());
-    let event = app.mx.send(&id, "m.room.message", &content).await.map_err(upstream)?;
-    Ok(Json(app.record_sent(&id, &event, &content)?))
+    let event = app.mx.send(&room, "m.room.message", &content).await.map_err(upstream)?;
+    let mut m = app.record_sent(&room, &event, &content)?;
+    if room != id || b.pf.is_some() { m.pf = app.store().chat_id_of(&room).map_err(internal)?.1.or(m.pf) }
+    Ok(Json(m))
 }
 
 impl App {
@@ -131,6 +145,7 @@ struct ReactBody { key: String }
 async fn react(State(app): State<Arc<App>>, Path((id, mid)): Path<(String, String)>, Json(b): Json<ReactBody>) -> Res<StatusCode> {
     known(&app, &id)?;
     if b.key.is_empty() || b.key.len() > 64 { return Err(bad("Pick one emoji")) }
+    let id = msg_room(&app, &id, &mid)?;
     let existing = app.store().own_reaction(&mid, &b.key).map_err(internal)?;
     match existing {
         Some(r) => app.mx.redact(&id, &r).await.map_err(upstream)?,
@@ -158,6 +173,7 @@ struct VoteBody { answers: Vec<String> }
 async fn vote(State(app): State<Arc<App>>, Path((id, mid)): Path<(String, String)>, Json(b): Json<VoteBody>) -> Res<StatusCode> {
     known(&app, &id)?;
     if b.answers.len() > 12 || b.answers.iter().any(|a| a.is_empty() || a.len() > 128) { return Err(bad("Pick an answer")) }
+    let id = msg_room(&app, &id, &mid)?;
     app.mx.send(&id, crate::poll::RESPONSE, &crate::poll::response(&mid, &b.answers)).await.map_err(upstream)?;
     Ok(StatusCode::NO_CONTENT)
 }
@@ -182,11 +198,13 @@ struct ReadBody { receipt: bool }
 
 async fn read(State(app): State<Arc<App>>, Path(id): Path<String>, Json(b): Json<ReadBody>) -> Res<StatusCode> {
     known(&app, &id)?;
-    let newest = app.store().mark_room_read(&id).map_err(internal)?;
-    app.store().note_seen_room(&id, when::now_ms(), b.receipt).map_err(internal)?;
-    if let Some(event) = newest {
-        app.mx.receipt(&id, &event, !b.receipt).await.map_err(upstream)?;
-        if b.receipt { app.bridges.forward_receipt(&id, &event).await }
+    for room in rooms_of(&app, &id)? {
+        let newest = app.store().mark_room_read(&room).map_err(internal)?;
+        app.store().note_seen_room(&room, when::now_ms(), b.receipt).map_err(internal)?;
+        if let Some(event) = newest {
+            app.mx.receipt(&room, &event, !b.receipt).await.map_err(upstream)?;
+            if b.receipt { app.bridges.forward_receipt(&room, &event).await }
+        }
     }
     Ok(StatusCode::NO_CONTENT)
 }
@@ -196,30 +214,13 @@ struct ChatPatch { muted: Option<bool>, prio: Option<i64>, archived: Option<bool
 
 async fn patch_chat(State(app): State<Arc<App>>, Path(id): Path<String>, Json(b): Json<ChatPatch>) -> Res<StatusCode> {
     known(&app, &id)?;
-    if let Some(p) = b.prio {
-        if !(0..=5).contains(&p) { return Err(bad("Priority is 0 to 5")) }
-        app.store().set_flag(&id, Setting::Prio, p).map_err(internal)?;
+    if b.prio.is_some_and(|p| !(0..=5).contains(&p)) { return Err(bad("Priority is 0 to 5")) }
+    for room in rooms_of(&app, &id)? {
+        if let Some(p) = b.prio { app.store().set_flag(&room, Setting::Prio, p).map_err(internal)?; }
+        if let Some(m) = b.muted { app.store().set_flag(&room, Setting::Muted, m as i64).map_err(internal)?; }
+        if let Some(a) = b.archived { crate::archive::set(&app, &room, a).await.map_err(upstream)?; }
     }
-    if let Some(m) = b.muted { app.store().set_flag(&id, Setting::Muted, m as i64).map_err(internal)?; }
-    if let Some(a) = b.archived { crate::archive::set(&app, &id, a).await.map_err(upstream)?; }
     Ok(StatusCode::NO_CONTENT)
-}
-
-async fn block(State(app): State<Arc<App>>, Path(id): Path<String>, Json(scope): Json<BlockScope>) -> Res<StatusCode> {
-    known(&app, &id)?;
-    match scope {
-        BlockScope::Hide => {
-            let users: Vec<String> = app.mx.others(&id).await.map_err(upstream)?.into_iter().map(|(u, _)| u).collect();
-            app.mx.ignore(&users).await.map_err(upstream)?;
-            app.store().set_flag(&id, Setting::Hidden, 1).map_err(internal)?;
-            Ok(StatusCode::NO_CONTENT)
-        }
-        // No bridge with a block command is wired up yet, so a real block must happen in the platform's own app.
-        BlockScope::Platform { .. } | BlockScope::Everywhere => Err((
-            StatusCode::NOT_IMPLEMENTED,
-            "This chat's bridge can't block yet. Block them in the app itself".into(),
-        )),
-    }
 }
 
 fn modes(app: &App) -> Res<Modes> {

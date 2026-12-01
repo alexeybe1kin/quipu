@@ -149,6 +149,12 @@ pub struct Chat {
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub archived: bool,
     pub msgs: Vec<Message>,
+    /// A linked person's chat on several apps: every app it spans (merge.rs).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub pfs: Vec<String>,
+    /// ...and the rooms it is made of, so the apps drop their separate rows.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub rooms: Vec<String>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]

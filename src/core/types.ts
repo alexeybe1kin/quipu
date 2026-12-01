@@ -89,6 +89,7 @@ export interface Chat {
   group?: boolean;     // a group chat: show who wrote each message
   pf: Platform;        // main platform
   pfs?: Platform[];    // every platform this person is on
+  rooms?: string[];    // a linked person's chats merged into this one (their old ids)
   prio: number;        // 0-5, owner-set
   label?: string;      // Family, Friends, Work
   time: string;

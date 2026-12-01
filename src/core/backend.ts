@@ -50,6 +50,8 @@ export interface Backend {
   /** Makes a group on that app with the people of these one-to-one chats; returns the new chat's id. */
   createGroup(pf: Platform, name: string, chats: string[]): Promise<string>;
   block(chatId: string, scope: BlockScope): Promise<void>;
+  /** Takes a block back, on one app or every app it was on. */
+  unblock(chatId: string, pf?: Platform): Promise<void>;
   getModes(): Promise<Modes>;
   setModes(modes: Partial<Modes>): Promise<Modes>;
   bridges(): Promise<Bridge[]>;

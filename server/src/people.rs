@@ -194,12 +194,16 @@ async fn link(State(app): State<Arc<App>>, Path(user): Path<String>, Json(b): Js
     check_user(&user)?;
     check_user(&b.other)?;
     app.store().link(&user, &b.other).map_err(internal)?;
+    let rooms = app.store().person(&user, &app.signer).map_err(internal)?.accounts.into_iter().filter_map(|a| a.chat).collect::<Vec<_>>();
+    push_chats(&app, &rooms); // their chats become one (merge.rs); the apps drop the separate rows
     app.store().person(&user, &app.signer).map(Json).map_err(internal)
 }
 
 async fn unlink(State(app): State<Arc<App>>, Path(user): Path<String>) -> Res<StatusCode> {
     check_user(&user)?;
+    let before = app.store().person(&user, &app.signer).map_err(internal)?.accounts.into_iter().filter_map(|a| a.chat).collect::<Vec<_>>();
     app.store().unlink(&user).map_err(internal)?;
+    push_chats(&app, &before); // the merged chat and the account's own chat, apart again
     Ok(StatusCode::NO_CONTENT)
 }
 

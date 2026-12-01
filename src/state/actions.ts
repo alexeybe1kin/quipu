@@ -49,7 +49,10 @@ function onEvent(e: ServerEvent): void {
   else if (e.type === "bridge") setState(s => ({ bridges: [...s.bridges.filter(b => b.pf !== e.bridge.pf), e.bridge] }));
   else if (e.type === "chat") setState(s => {
     const old = chatById(s, e.chat.id);
-    return { chats: old ? s.chats.map(c => (c.id === e.chat.id ? fromServer(e.chat, old) : c)) : [...s.chats, fromServer(e.chat)] };
+    const merged = new Set((e.chat.rooms ?? []).filter(r => r !== e.chat.id)); // a linked person's other chats fold into this one
+    const rest = merged.size ? s.chats.filter(c => !merged.has(c.id)) : s.chats;
+    const open = s.open && merged.has(s.open) ? e.chat.id : s.open;
+    return { open, chats: old ? rest.map(c => (c.id === e.chat.id ? fromServer(e.chat, old) : c)) : [...rest, fromServer(e.chat)] };
   });
   else if (e.type === "message") {
     const before = chatById(getState(), e.chatId);

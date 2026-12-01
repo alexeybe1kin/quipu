@@ -1,7 +1,9 @@
 /* Per-chat actions: send, suggestions, schedule, read/mute/pin, person settings, block and hide, swipes. */
 import type { Platform } from "../core/types";
 import { PF } from "../ui/Icons";
+import { getBackend } from "../core/backend";
 import { call, openChat, toast } from "./actions";
+import { reason } from "./groupActions";
 import { chatById, held, isEm } from "./selectors";
 import { getState, setState, updateChat } from "./store";
 import type { ChatView, MsgView } from "./store";
@@ -131,12 +133,34 @@ export function hidePerson(id: string): void {
   if (r) toast(`${r.c.name} hidden from Inbox`, r.restore);
 }
 export function blockGo(id: string, v: Platform | "hide" | "all"): void {
+  if (v !== "hide") { void blockOnApps(id, v); return; }
   const r = removeChat(id);
   if (!r) return;
   setState({ open: null });
-  call(b => b.block(id, v === "hide" ? { kind: "hide" } : v === "all" ? { kind: "everywhere" } : { kind: "platform", pf: v }));
-  const name = r.c.name;
-  toast(v === "hide" ? `${name} hidden forever. Only you know` : v === "all" ? `${name} blocked on every app` : `${name} blocked on ${PF[v].name}`, r.restore);
+  call(b => b.block(id, { kind: "hide" }));
+  toast(`${r.c.name} hidden forever. Only you know`, r.restore);
+}
+
+/** A real block goes to WhatsApp or Instagram, which must confirm it, so this waits before it says "blocked". */
+async function blockOnApps(id: string, v: Platform | "all"): Promise<void> {
+  const name = chatById(getState(), id)?.name ?? "They";
+  const where = v === "all" ? "every app" : PF[v].name;
+  setState({ sheet: null });
+  toast(`Blocking ${name} on ${where}…`);
+  const pf = v === "all" ? undefined : v;
+  try {
+    await (await getBackend()).block(id, pf ? { kind: "platform", pf } : { kind: "everywhere" });
+  } catch (e) { toast(reason(e, "Couldn't block. Try again, or block them in the app")); return; }
+  const r = removeChat(id);
+  setState({ open: null });
+  toast(`${name} blocked on ${where}`, () => { r?.restore(); void unblockOnApps(id, name, pf); });
+}
+
+async function unblockOnApps(id: string, name: string, pf?: Platform): Promise<void> {
+  try {
+    await (await getBackend()).unblock(id, pf);
+    toast(`${name} unblocked`);
+  } catch (e) { toast(reason(e, "Couldn't unblock. Unblock them in the app")); }
 }
 
 /* ---------- System cards in a chat ---------- */

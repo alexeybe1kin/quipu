@@ -199,6 +199,7 @@ export function mockBackend(): Backend {
     createGroup: async (_pf, name) => { const id = `g-${Date.now()}`; chats.unshift({ id, name: name || "New group", pf: "wa", group: true, msgs: [] } as unknown as Chat); return id; },
     editMe: async p => { me = { ...me, ...(p.name !== undefined ? { name: p.name.trim() } : {}), ...(p.about !== undefined ? { about: p.about.trim() || undefined } : {}) }; return { ...me }; },
     block: async (chatId, _scope: BlockScope) => { chats = chats.filter(c => c.id !== chatId); },
+    unblock: async () => { /* the sample chat comes back through Undo */ },
     getModes: async () => ({ ...modes }),
     setModes: async p => { modes = { ...modes, ...p }; return { ...modes }; },
     bridges: async () => bridgeList.map(b => ({ ...b })),
