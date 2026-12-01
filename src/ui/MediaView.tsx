@@ -29,6 +29,13 @@ export function MediaView({ m, me, over }: { m: Media; me?: boolean; over?: Reac
   if (m.kind === "sticker") return (
     <div className="mm stk" style={ratio(m)}><Picture m={m} alt="Sticker" />{over}</div>
   );
+  if (m.kind === "gif") return (
+    <div className="mm" style={ratio(m)}>
+      <video autoPlay loop muted playsInline preload="auto" poster={m.thumb || undefined} src={m.src || undefined} aria-label="GIF" />
+      <span className="mm-dur">GIF</span>
+      {over}
+    </div>
+  );
   if (m.kind === "video") return (
     <div className="mm" style={ratio(m)}>
       <video controls preload="metadata" poster={m.thumb || undefined} src={m.src || undefined} aria-label="Video" />

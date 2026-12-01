@@ -1,4 +1,4 @@
-import type { BlockScope, Bridge, Chat, ChatListDef, Clip, Contact, MessageInfo, ContactCandidate, LoginStep, Message, Modes, Platform, ServerEvent, Me, AppMe, AiTurn } from "./types";
+import type { BlockScope, Bridge, Chat, ChatListDef, Clip, Contact, MessageInfo, ContactCandidate, LoginStep, Message, Modes, Platform, ServerEvent, Me, AppMe, AiTurn, Gif } from "./types";
 
 /**
  * Everything the UI asks of the outside world goes through this interface.
@@ -49,6 +49,12 @@ export interface Backend {
   askAi(question: string, history: AiTurn[], skip: string[]): Promise<string>;
   /** Makes a group on that app with the people of these one-to-one chats; returns the new chat's id. */
   createGroup(pf: Platform, name: string, chats: string[]): Promise<string>;
+  /** GIPHY: search (trending when `q` is empty), favourites kept on the server, and sending one into a chat. */
+  searchGifs(q: string, stickers: boolean, offset: number): Promise<Gif[]>;
+  gifFavorites(): Promise<Gif[]>;
+  addGifFavorite(g: Gif): Promise<Gif[]>;
+  removeGifFavorite(id: string): Promise<Gif[]>;
+  sendGif(chatId: string, id: string, title: string): Promise<Message>;
   block(chatId: string, scope: BlockScope): Promise<void>;
   /** Takes a block back, on one app or every app it was on. */
   unblock(chatId: string, pf?: Platform): Promise<void>;

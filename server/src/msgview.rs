@@ -97,6 +97,7 @@ fn media_kind(c: &Value) -> Option<&'static str> {
     if c["_t"] == "m.sticker" { return Some("sticker") }
     Some(match c["msgtype"].as_str()? {
         "m.image" => "image",
+        "m.video" if c["info"]["fi.mau.gif"] == true => "gif", // a GIF sent as a looping, silent video
         "m.video" => "video",
         "m.audio" if c.get("org.matrix.msc3245.voice").is_some() => "voice",
         "m.audio" => "audio",
@@ -111,7 +112,7 @@ fn media(c: &Value, signer: &Signer) -> Option<Media> {
     let info = &c["info"];
     let thumb = match kind {
         "image" => signer.path(url, Some(THUMB)),
-        "video" => info["thumbnail_url"].as_str().and_then(|t| signer.path(t, None)),
+        "video" | "gif" => info["thumbnail_url"].as_str().and_then(|t| signer.path(t, None)),
         _ => None,
     };
     let name = c["filename"].as_str().or_else(|| c["body"].as_str()).filter(|n| !n.is_empty()).map(str::to_string);
@@ -173,6 +174,8 @@ mod tests {
             "com.beeper.linkpreviews": [{ "matched_url": "https://x.y", "og:title": "X" }] })), &cx);
         assert_eq!(link.preview.unwrap().title.as_deref(), Some("X"));
         let sticker = build(&row(json!({ "_t": "m.sticker", "body": "smile", "url": "mxc://h/s" })), &cx);
+        let gif = build(&row(json!({ "msgtype": "m.video", "body": "GIF", "url": "mxc://h/g", "info": { "fi.mau.gif": true } })), &cx);
+        assert_eq!(gif.media.unwrap().kind, "gif");
         assert_eq!((sticker.media.unwrap().kind, sticker.t.as_str()), ("sticker", ""));
         assert_eq!(wave(&json!((0..400).collect::<Vec<i32>>())).len(), WAVE_BARS);
     }

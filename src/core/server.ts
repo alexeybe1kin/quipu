@@ -1,5 +1,5 @@
 import type { Backend } from "./backend";
-import type { BlockScope, Bridge, Chat, ChatListDef, Clip, Contact, MessageInfo, ContactCandidate, LoginStep, AppMe, Me, Message, Modes, Platform, ServerEvent } from "./types";
+import type { BlockScope, Bridge, Chat, ChatListDef, Clip, Contact, MessageInfo, ContactCandidate, LoginStep, AppMe, Gif, Me, Message, Modes, Platform, ServerEvent } from "./types";
 
 /**
  * Backend that talks to social-core, the Quipu server on the home machine (Raspberry Pi).
@@ -77,6 +77,11 @@ export function serverBackend(base: string, token?: string): Backend {
     askAi: (question, history, skip) => call<{ id: string }>("POST", "/ai/ask",
       { question, skip, history: history.filter(t => !t.error && t.content).map(t => ({ role: t.role, content: t.content })) }).then(r => r.id),
     createGroup: (pf, name, chats) => call<{ id: string }>("POST", "/groups", { pf, name, chats }).then(r => r.id),
+    searchGifs: (q, stickers, offset) => call<Gif[]>("GET", `/gifs?${new URLSearchParams({ q, stickers: String(stickers), offset: String(offset) })}`),
+    gifFavorites: () => call<Gif[]>("GET", "/gifs/favorites"),
+    addGifFavorite: g => call<Gif[]>("POST", "/gifs/favorites", g),
+    removeGifFavorite: gif => call<Gif[]>("DELETE", `/gifs/favorites/${id(gif)}`),
+    sendGif: (chatId, gif, title) => call<Message>("POST", `/chats/${id(chatId)}/gif`, { id: gif, title }).then(fixMsg),
     block: (chatId, scope: BlockScope) => call<void>("POST", `/chats/${id(chatId)}/block`, scope),
     unblock: (chatId, pf) => call<void>("POST", `/chats/${id(chatId)}/unblock`, pf ? { pf } : {}),
     getModes: () => call<Modes>("GET", "/modes"),

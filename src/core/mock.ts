@@ -1,7 +1,14 @@
 /* Mock backend: the Smart Social mock's sample people, chats and messages, kept in memory, with live events. */
 import type { Backend } from "./backend";
 import { withVote } from "./poll";
-import type { BlockScope, Bridge, Chat, ChatListDef, Contact, Message, Modes, Platform, Reaction, ReplyRef, ServerEvent, Me } from "./types";
+import type { BlockScope, Bridge, Chat, ChatListDef, Contact, Message, Modes, Platform, Reaction, Gif, ReplyRef, ServerEvent, Me } from "./types";
+
+/* Real GIPHY ids (their CDN needs no key), so the picker shows moving GIFs on sample data too. */
+const SAMPLE_GIFS: Gif[] = [
+  { id: "3o7aD2saalBwwftBIY", title: "Happy Friday", w: 200, h: 113 },
+  { id: "l0MYt5jPR6QX5pnqM", title: "Thumbs up", w: 200, h: 200 },
+];
+let gifFavs: Gif[] = [];
 
 const photo = (p: string) => `https://randomuser.me/api/portraits/${p}.jpg`;
 /** Display time the mock uses for anything sent now (the sample scene is set at 19:12). */
@@ -197,6 +204,15 @@ export function mockBackend(): Backend {
     myApps: async () => [{ pf: "wa", name: "You", handle: "+1 555 0100" }],
     copyMe: async () => ({ ...me }),
     createGroup: async (_pf, name) => { const id = `g-${Date.now()}`; chats.unshift({ id, name: name || "New group", pf: "wa", group: true, msgs: [] } as unknown as Chat); return id; },
+    searchGifs: async (q, stickers) => SAMPLE_GIFS.filter(g => !q || g.title.toLowerCase().includes(q.toLowerCase())).map(g => ({ ...g, sticker: stickers })),
+    gifFavorites: async () => gifFavs,
+    addGifFavorite: async g => (gifFavs = [g, ...gifFavs.filter(f => f.id !== g.id)]),
+    removeGifFavorite: async gif => (gifFavs = gifFavs.filter(f => f.id !== gif)),
+    sendGif: async (chatId, gif, title) => {
+      const m: Message = { id: `gif-${Date.now()}`, at: "now", t: "", me: true, media: { kind: "sticker", src: `https://media.giphy.com/media/${gif}/giphy.webp`, w: 200, h: 200, name: title } };
+      chats.find(c => c.id === chatId)?.msgs.push(m);
+      return m;
+    },
     editMe: async p => { me = { ...me, ...(p.name !== undefined ? { name: p.name.trim() } : {}), ...(p.about !== undefined ? { about: p.about.trim() || undefined } : {}) }; return { ...me }; },
     block: async (chatId, _scope: BlockScope) => { chats = chats.filter(c => c.id !== chatId); },
     unblock: async () => { /* the sample chat comes back through Undo */ },

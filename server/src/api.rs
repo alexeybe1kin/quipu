@@ -53,6 +53,7 @@ pub fn router(app: Arc<App>, origins: &[String]) -> Router {
         .merge(crate::lists::routes())
         .merge(crate::profile::routes())
         .merge(crate::groups::routes())
+        .merge(crate::gifs::routes())
         .merge(crate::ai::routes())
         .merge(crate::block::routes())
         .route("/v1/bridges/{pf}/login", post(login_start))

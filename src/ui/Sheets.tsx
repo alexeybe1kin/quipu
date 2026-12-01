@@ -16,6 +16,7 @@ import { InfoSheet } from "./InfoSheet";
 import { AddToListSheet, ListSheet } from "./ListSheet";
 import { EditMeSheet, MeMenuSheet } from "./ProfileSheet";
 import { GroupSheet } from "./GroupSheet";
+import { GifSheet } from "./GifSheet";
 
 const CLOSE_DRAG = 110;
 
@@ -132,6 +133,7 @@ function Body({ sh }: { sh: SheetState }) {
     case "chatmenu": return <ChatMenuSheet c={c} />;
     case "sched": return <SchedSheet c={c} />;
     case "block": return <BlockSheet c={c} />;
+    case "gif": return <GifSheet c={c} />;
     case "addlist": return <AddToListSheet c={c} />;
     case "info": return sh.msg ? <InfoSheet c={c} msgId={sh.msg} /> : null;
   }

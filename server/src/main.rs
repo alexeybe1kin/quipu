@@ -8,6 +8,7 @@ mod bridges;
 mod lists;
 mod profile;
 mod groups;
+mod gifs;
 mod ai;
 mod clips;
 mod config;

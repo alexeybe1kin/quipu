@@ -44,7 +44,7 @@ export function nameColor(name: string): string {
 }
 
 export const KIND_LABEL: Record<MediaKind, string> = {
-  image: "Photo", video: "Video", voice: "Voice message", audio: "Audio", file: "File", sticker: "Sticker",
+  image: "Photo", video: "Video", voice: "Voice message", audio: "Audio", file: "File", sticker: "Sticker", gif: "GIF",
 };
 const KIND_ICON: Partial<Record<MediaKind, string>> = { image: "📷", video: "🎥", voice: "🎤", audio: "🎵", file: "📎" };
 

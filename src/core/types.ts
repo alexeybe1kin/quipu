@@ -11,7 +11,7 @@ export type Reach = "all" | "dnd" | "never";
  *  seen = they saw you read it, no reply; new = new sender; quiet = going quiet. */
 export type Flag = "em" | "urg" | "wait" | "seen" | "new" | "quiet";
 
-export type MediaKind = "image" | "video" | "voice" | "audio" | "file" | "sticker";
+export type MediaKind = "image" | "video" | "voice" | "audio" | "file" | "sticker" | "gif";
 
 /** A photo, video, voice note, file or sticker. `src`/`thumb` are URLs on the server that need no token
  *  (they carry their own signature), so <img>, <video> and <audio> can load them directly. */
@@ -162,3 +162,5 @@ export interface ContactAccount {
 export interface Contact { id: number; name: string; photo?: string; muted: boolean; accounts: ContactAccount[] }
 export interface ContactCandidate { user: string; pf: Platform; name: string; photo?: string; chat: string }
 
+/** A GIF or sticker from GIPHY; the app builds its preview from the id (GIPHY's CDN). */
+export interface Gif { id: string; title: string; w: number; h: number; sticker?: boolean }

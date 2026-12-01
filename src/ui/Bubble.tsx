@@ -16,7 +16,7 @@ import { MediaView } from "./MediaView";
 
 const HOLD_MS = 480;
 const SLOP = 10;
-const OVERLAY_KINDS = new Set(["image", "video"]); // a sticker keeps its time in a pill under it, never over the drawing
+const OVERLAY_KINDS = new Set(["image", "video", "gif"]); // a sticker keeps its time in a pill under it, never over the drawing
 
 /** Long-press on touch opens the menu at the finger. */
 function useHold(fn: (x: number, y: number) => void) {
@@ -46,7 +46,7 @@ export function Bubble({ c, m, showName, tail }: BubbleProps) {
   const md = m.media;
   const kept = !m.deleted || !!(m.t || m.media || m.poll); // a deleted message whose content Quipu saw first
   const sticker = md?.kind === "sticker";
-  const visual = !!md && (md.kind === "image" || md.kind === "video");
+  const visual = !!md && (md.kind === "image" || md.kind === "video" || md.kind === "gif");
   const overlay = !!md && OVERLAY_KINDS.has(md.kind) && !m.t && !m.preview;
   const [clipOn, setClipOn] = useState(false); // the video player replaces the picture and link card
 

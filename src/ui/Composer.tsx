@@ -78,6 +78,7 @@ export function Composer({ c }: { c: ChatView }) {
               <span className="desk">Tab</span><span className="phone">{sug ? "Use" : `Next ${sIx + 2 > sugs.length ? 1 : sIx + 2}/${sugs.length}`}</span>
             </button>
           ) : null}
+          <button className="ib" onClick={() => openSheet("gif", c.id)} aria-label="GIFs and stickers"><Icon n="gif" /></button>
           <button className="ib" onClick={() => openSheet("sched", c.id)} aria-label="Send later"><Icon n="clock" /></button>
           <button className={cx("mic", s.draft && "has")} onClick={send} aria-label={s.draft ? "Send" : "Record voice"}>
             <Icon n="mic" c="ic-mic" /><Icon n="send" c="ic-send" /></button>
