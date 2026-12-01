@@ -8,6 +8,7 @@ import { openChat, toast } from "../state/actions";
 import { cx } from "../state/selectors";
 import { Icon, PF, Pfb } from "./Icons";
 import { SRow } from "./SRow";
+import { Emo } from "./Emoji";
 
 type Change = (fn: (b: Backend) => Promise<Contact>, done?: string) => Promise<void>;
 
@@ -43,7 +44,7 @@ export function ContactSheet({ user }: { user: string }) {
 
   return (
     <>
-      <div className="phead"><Face photo={c.photo} name={c.name} cls="lg" /><b dir="auto">{c.name}</b>
+      <div className="phead"><Face photo={c.photo} name={c.name} cls="lg" /><b dir="auto"><Emo t={c.name} /></b>
         <span>{c.accounts.length === 1 ? "1 account" : `${c.accounts.length} linked accounts`}</span></div>
       <div className="ptiles">
         <button disabled={!dm} onClick={() => dm && openChat(dm)}><Icon n="chats" c="s20" />Message</button>

@@ -13,6 +13,7 @@ import { nameColor } from "./format";
 import { openContact, openDmWith } from "../state/contactActions";
 import { Icon, Logo } from "./Icons";
 import { MediaView } from "./MediaView";
+import { onlyEmoji } from "./Emoji";
 
 const HOLD_MS = 480;
 const SLOP = 10;
@@ -78,7 +79,7 @@ export function Bubble({ c, m, showName, tail }: BubbleProps) {
         {m.deleted ? <div className="gone-h"><Icon n="ban" c="s16" />{m.me ? "You deleted this" : "Deleted. Only you still see it"}</div> : null}
         {m.reply ? <ReplyQuote c={c} m={m} /> : null}
         {md && !clipOn ? <MediaView m={md} me={m.me} over={overlay ? meta("over") : undefined} /> : null}
-        {m.t ? <div className="tx" dir="auto"><Linked t={m.t} />{textLast ? meta() : null}</div> : null}
+        {m.t ? <div className={onlyEmoji(m.t) ? "tx big" : "tx"} dir="auto"><Linked t={m.t} />{textLast ? meta() : null}</div> : null}
         {m.preview && !clipOn ? <LinkCard p={m.preview} /> : null}
         {m.clip && canAct ? <ClipView url={m.clip} onOpen={setClipOn} /> : null}
         {m.poll ? <PollCard chatId={c.id} m={m} /> : null}

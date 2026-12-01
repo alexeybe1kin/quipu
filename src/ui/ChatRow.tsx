@@ -10,6 +10,7 @@ import { Avatar } from "./Avatar";
 import { Tick } from "./Bubble";
 import { Icon, PF } from "./Icons";
 import { previewLine } from "./format";
+import { Emo } from "./Emoji";
 
 const SWIPE = 80;
 const HOLD_MS = 480;
@@ -19,7 +20,7 @@ const LIMIT = 130;
 const Typing = () => <span className="typing">typing<span className="dots"><i /><i /><i /></span></span>;
 
 function SubLine({ c }: { c: ChatView }) {
-  const m = last(c), t = previewLine(m);
+  const m = last(c), t = <Emo t={previewLine(m)} />;
   if (c.typing) return <Typing />;
   if (c.flag === "seen") return <span className="seen"><Icon n="ghost" c="s14" />Seen {c.seen} ago, no reply</span>;
   if (c.flag === "wait") return <><span className="wait">{c.wait}</span> · {t}</>;
@@ -105,7 +106,7 @@ export function ChatRow({ c }: { c: ChatView }) {
         onContextMenu={e => { e.preventDefault(); openSheet("row", c.id); }}>
         <Avatar c={c} ring={false} />
         <span className="info">
-          <span className="r1"><span className="title">{c.name}</span>
+          <span className="r1"><span className="title"><Emo t={c.name} /></span>
             {c.prio >= 4 ? <span className="prio"><Icon n="star" c="s14" />{c.prio}</span> : null}
             {c.muted ? <span className="mutedic"><Icon n="mute" c="s16" /></span> : null}
             <span className="time">{tick}{c.time}</span></span>

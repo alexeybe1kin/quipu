@@ -5,6 +5,7 @@ import { QUICK_REACTS, closeMsgMenu, copyText, openInfo, react, startReply } fro
 import { chatById } from "../state/selectors";
 import { useStore } from "../state/store";
 import { Icon } from "./Icons";
+import { Emo } from "./Emoji";
 
 const EDGE = 8;
 
@@ -37,7 +38,7 @@ export function MsgMenu() {
         <div className="mm-rx" role="group" aria-label="React">
           {QUICK_REACTS.map(k => (
             <button key={k} role="menuitem" className={mine.has(k) ? "on" : ""} aria-label={mine.has(k) ? `Remove ${k}` : `React ${k}`}
-              onClick={() => react(mm.chatId, m.id, k)}>{k}</button>
+              onClick={() => react(mm.chatId, m.id, k)}><Emo t={k} /></button>
           ))}
         </div>
         <button role="menuitem" className="mm-it" onClick={() => startReply(m.id)}><Icon n="reply" c="s20" />Reply</button>

@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import type { ChatView, MsgView } from "../state/store";
 import { Bubble } from "./Bubble";
 import { dayLabel, dayStart } from "./format";
+import { Emo } from "./Emoji";
 
 /** Two messages sit in one run (no name repeat, tail only on the last) when the same person sent both. */
 const sameRun = (a?: MsgView, b?: MsgView): boolean =>
@@ -17,7 +18,7 @@ export function Thread({ c }: { c: ChatView }) {
     const prev = c.msgs[i - 1], next = c.msgs[i + 1];
     const newDay = i === 0 || days[i] !== days[i - 1];
     if (newDay) out.push(<div key={`d-${m.id}`} className="day" role="separator">{dayLabel(days[i])}</div>);
-    if (m.notice) { out.push(<div key={m.id} id={`m-${m.id}`} className="notice" dir="auto">{m.t}</div>); return; }
+    if (m.notice) { out.push(<div key={m.id} id={`m-${m.id}`} className="notice" dir="auto"><Emo t={m.t} /></div>); return; }
     const nextBreaks = !next || days[i + 1] !== days[i] || !sameRun(m, next);
     const showName = !!c.group && !m.me && (newDay || !sameRun(prev, m));
     out.push(<Bubble key={m.id} c={c} m={m} showName={showName} tail={nextBreaks && !m.sched && !(c.typing && !next && !m.me)} />);

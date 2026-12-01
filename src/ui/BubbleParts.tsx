@@ -5,6 +5,7 @@ import { jumpTo, react, vote } from "../state/msgActions";
 import type { ChatView } from "../state/store";
 import { Icon } from "./Icons";
 import { KIND_LABEL, domainOf, nameColor, safeUrl } from "./format";
+import { Emo } from "./Emoji";
 
 const URL_RE = /(https?:\/\/[^\s<]+[^\s<.,:;"')\]!?])/gi;
 
@@ -13,7 +14,7 @@ export function Linked({ t }: { t: string }) {
   const parts = t.split(URL_RE);
   return <>{parts.map((p, i) => (i % 2 === 1
     ? <a key={i} href={p} target="_blank" rel="noopener noreferrer" onClick={e => e.stopPropagation()}>{p}</a>
-    : p))}</>;
+    : <Emo key={i} t={p} />))}</>;
 }
 
 /** Who wrote the quoted message: the server's name, else what the loaded original says, else "You". */
@@ -33,7 +34,7 @@ export function ReplyQuote({ c, m }: { c: ChatView; m: Message }) {
   return (
     <button className="rq" style={{ ["--qc" as string]: nameColor(who) }} onClick={e => { e.stopPropagation(); jumpTo(r.id); }}
       aria-label={`Reply to ${who}: ${line}. Show the message`}>
-      <span className="rq-w">{who}</span><span className="rq-t" dir="auto">{line}</span>
+      <span className="rq-w"><Emo t={who} /></span><span className="rq-t" dir="auto"><Emo t={line} /></span>
     </button>
   );
 }
@@ -58,7 +59,7 @@ export function Reactions({ chatId, m }: { chatId: string; m: Message }) {
       {list.map(r => (
         <button key={r.k} className={r.me ? "on" : ""} aria-pressed={!!r.me} onClick={() => react(chatId, m.id, r.k)}
           aria-label={`${r.k} ${r.n}${r.me ? ", yours. Remove" : ". Add yours"}`}>
-          <span className="rx-k">{r.k}</span>{r.n > 1 ? <span className="rx-n">{r.n}</span> : null}
+          <span className="rx-k"><Emo t={r.k} /></span>{r.n > 1 ? <span className="rx-n">{r.n}</span> : null}
         </button>
       ))}
     </div>

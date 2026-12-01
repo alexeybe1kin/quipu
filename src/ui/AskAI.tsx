@@ -4,6 +4,7 @@ import { askAi, clearAi } from "../state/aiActions";
 import { useStore } from "../state/store";
 import { Icon } from "./Icons";
 import { Logo } from "./Logo";
+import { Emo } from "./Emoji";
 
 const IDEAS = ["Catch me up on today", "Who is waiting for my answer?", "What did people ask me to do?", "Any plans for this week?"];
 const MAX_QUESTION = 500;
@@ -26,7 +27,7 @@ export function AskAI() {
             <button className="ask-new" onClick={clearAi} disabled={busy}><Icon n="plus" c="s16" />New chat</button></div>
           {ai.map((t, i) => (
             <div key={i} className={t.role === "user" ? "ask-q" : "ask-a"} dir="auto">
-              {t.content ? t.content : t.busy ? <span className="ask-wait"><span className="ask-dots" aria-hidden="true"><i /><i /><i /></span>
+              {t.content ? <Emo t={t.content} /> : t.busy ? <span className="ask-wait"><span className="ask-dots" aria-hidden="true"><i /><i /><i /></span>
                 Reading your messages. On this computer that takes about a minute</span> : null}
               {t.error ? <span className="ask-err">{t.error}</span> : null}
             </div>

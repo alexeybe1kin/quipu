@@ -180,3 +180,11 @@ button.mn:focus-visible{outline:2px solid #8fc2ff;outline-offset:2px;border-radi
 .clip-c ul{display:flex;flex-direction:column;gap:6px;max-height:40vh;margin:6px 0 0;padding:0;overflow:auto;list-style:none}
 .clip-c small{color:var(--text-2)}
 .clip-x{align-self:flex-start}
+/* Apple emoji from one 64 px sprite sheet: 62 x 62 cells of 66 px (1 px padding). --ex/--ey: the cell. */
+.emo{--es:1.25em;display:inline-block;width:var(--es);height:var(--es);vertical-align:-.28em;margin:0 .02em;overflow:hidden;
+  color:transparent;white-space:nowrap;line-height:var(--es);text-indent:0;
+  background:url("/emoji/apple-64.webp") no-repeat;background-size:calc(var(--es) * 4092 / 64) auto;
+  background-position:calc((var(--ex) * 66 + 1) * var(--es) / -64) calc((var(--ey) * 66 + 1) * var(--es) / -64)}
+.emo::selection{color:transparent;background:rgba(120,160,255,.35)}
+.tx.big{font-size:40px;line-height:1.15}
+.tx.big .emo{vertical-align:-.18em}

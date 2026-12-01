@@ -11,6 +11,7 @@ import { Icon, PF } from "./Icons";
 import { MsgMenu } from "./MsgMenu";
 import { Thread } from "./Thread";
 import { Viewer } from "./Viewer";
+import { Emo } from "./Emoji";
 
 function Cards({ c }: { c: ChatView }) {
   if (c.flag === "new") return (
@@ -69,7 +70,7 @@ export function Chat({ c }: { c: ChatView }) {
       <div className="ctop">
         <button className="gc glass back press" onClick={back} aria-label="Back"><Icon n="back" /></button>
         <button className="who glass" onClick={() => openSheet("person", c.id)}><Avatar c={c} cls="sm" pf={cur} />
-          <div><div className="nm">{c.name}</div><div className="st">{status}</div></div></button>
+          <div><div className="nm"><Emo t={c.name} /></div><div className="st">{status}</div></div></button>
         <div className="gp glass">
           <button onClick={() => toast(`Calls open in ${PF[cur].name}`)} aria-label="Call"><Icon n="phone" /></button>
           <button onClick={() => openSheet("chatmenu", c.id)} aria-label="More"><Icon n="more" /></button>
