@@ -200,13 +200,18 @@ async fn stream(app: Arc<App>, id: String, conf: Conf, convo: Vec<Value>) {
             "messages": convo, "options": { "num_ctx": 4096, "temperature": 0.3 } }))
     } else {
         crate::ai_model::authed(http.post(format!("{}/chat/completions", conf.url)), &conf)
-            .json(&json!({ "model": conf.model, "stream": true, "messages": convo, "temperature": 0.3 }))
+            // No temperature: newer models refuse it (Anthropic answers 400), and the provider's default is fine.
+            .json(&json!({ "model": conf.model, "stream": true, "messages": convo }))
     };
     let mut res = match req.send().await {
         Ok(r) if r.status().is_success() => r,
         Ok(r) => {
-            tracing::warn!("ai: {name} answered {}", r.status());
-            let why = if local { "The AI model isn't installed on this computer".to_string() } else { crate::ai_model::refusal(r.status().as_u16(), &name) };
+            let status = r.status().as_u16();
+            let detail = provider_message(&r.text().await.unwrap_or_default());
+            tracing::warn!("ai: {name} answered {status}: {detail}");
+            let why = if local { "The AI model isn't installed on this computer".to_string() }
+                else if status == 400 && !detail.is_empty() { format!("{name} refused the question: {detail}") }
+                else { crate::ai_model::refusal(status, &name) };
             return send(&app, &id, None, true, Some(&why));
         }
         Err(e) => {
@@ -236,6 +241,13 @@ async fn stream(app: Arc<App>, id: String, conf: Conf, convo: Vec<Value>) {
             }
         }
     }
+}
+
+/// The provider's own reason for an error (OpenAI and Anthropic both send `error.message`), kept short.
+fn provider_message(body: &str) -> String {
+    let v: Value = serde_json::from_str(body).unwrap_or(Value::Null);
+    let m = v["error"]["message"].as_str().map(str::to_string).unwrap_or_else(|| body.trim().to_string());
+    m.chars().take(200).collect()
 }
 
 #[derive(Debug, PartialEq)]
