@@ -18,9 +18,9 @@ export const BRIDGES = {
   telegram: { image: "dock.mau.dev/mautrix/telegram:v0.2611.0", port: 29317, env: "TG" },
   // mautrix's bridgev2 rewrite of the Discord bridge (branch megadiscord, not released yet), pinned by digest.
   discord: { image: "dock.mau.dev/mautrix/discord:megadiscord@sha256:c92b29e0be27a8a60a6b8530b4bc00cc89315471d1cad484f18611efa9083ccb", port: 29334, env: "DC" },
-  // Community bridge (github.com/httpjamesm/matrix-tiktok, amd64 only). Its image runs the bare binary, so the
-  // two setup runs pass the flags the mautrix images' start script would.
-  tiktok: { image: "ghcr.io/httpjamesm/matrix-tiktok:v1.1.0", port: 29380, env: "TT",
+  // Community bridge (github.com/httpjamesm/matrix-tiktok) with Quipu's cookie-renewal patch, built locally (see
+  // compose.yml). Its image runs the bare binary, so the two setup runs pass the flags the mautrix images' start script would.
+  tiktok: { image: "quipu/matrix-tiktok:518931d", port: 29380, env: "TT",
     firstRun: ["-e", "-c", "/data/config.yaml"], secondRun: ["-g", "-c", "/data/config.yaml", "-r", "/data/registration.yaml"] },
 };
 const name = process.argv[2] ?? "whatsapp";

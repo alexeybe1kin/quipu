@@ -48,9 +48,11 @@ services:
     ports: ["127.0.0.1:29334:29334"]
     volumes: ["./discord:/data"]
     profiles: [bridges]
-  # TikTok DMs (community bridge github.com/httpjamesm/matrix-tiktok, amd64 only). `node dev/bridge-setup.mjs tiktok`.
+  # TikTok DMs: community bridge github.com/httpjamesm/matrix-tiktok with Quipu's patch (keeps renewed cookies,
+  # reports a signed-out session), built locally from the matrix-tiktok checkout next to quipu/, branch quipu/cookie-refresh:
+  #   docker build -t quipu/matrix-tiktok:518931d .      then `node dev/bridge-setup.mjs tiktok`.
   tiktok:
-    image: ghcr.io/httpjamesm/matrix-tiktok:v1.1.0
+    image: quipu/matrix-tiktok:518931d
     restart: unless-stopped
     depends_on: [matrix]
     ports: ["127.0.0.1:29380:29380"]
