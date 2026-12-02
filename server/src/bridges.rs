@@ -240,7 +240,7 @@ impl Bridges {
 pub struct AppProfile { pub pf: &'static str, pub name: String, pub avatar: Option<String>, pub handle: Option<String> }
 
 fn puppet_prefix(pf: &str) -> Option<&'static str> {
-    match pf { "wa" => Some("whatsapp"), "ig" => Some("instagram"), _ => None }
+    match pf { "wa" => Some("whatsapp"), "ig" => Some("instagram"), "tg" => Some("telegram"), _ => None }
 }
 
 fn status_of(pf: &'static str, whoami: &Value) -> BridgeStatus {

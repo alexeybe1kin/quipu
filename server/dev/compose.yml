@@ -32,5 +32,13 @@ services:
     ports: ["127.0.0.1:29330:29330"]
     volumes: ["./instagram:/data"]
     profiles: [bridges]
+  # Telegram bridge (mautrix-telegram, Go). Needs TG_API_ID/TG_API_HASH in .env, then `node dev/bridge-setup.mjs telegram`.
+  telegram:
+    image: dock.mau.dev/mautrix/telegram:v0.2611.0
+    restart: unless-stopped
+    depends_on: [matrix]
+    ports: ["127.0.0.1:29317:29317"]
+    volumes: ["./telegram:/data"]
+    profiles: [bridges]
 volumes:
   matrix-db:

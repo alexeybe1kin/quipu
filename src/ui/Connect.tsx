@@ -1,5 +1,5 @@
-/* Link a messenger account through its bridge. WhatsApp: a QR to scan with the phone. Instagram: pick how to
-   sign in, then fill in what the bridge asks for (username and password, a code it sends you, or cookies).
+/* Link a messenger account through its bridge. WhatsApp: a QR to scan with the phone. Instagram and Telegram: pick
+   how to sign in, then fill in what the bridge asks for (a QR, username and password, a phone number, a code, cookies).
    What the owner types goes only to their own server, which hands it to the bridge. */
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
@@ -15,6 +15,10 @@ const METHODS: Partial<Record<Platform, Method[]>> = {
   ig: [
     { flow: "instagram-password", t: "Username and password", d: "Instagram may send you a code to type in" },
     { flow: "instagram", t: "Cookies from a browser", d: "If the password way gets blocked. Needs a computer" },
+  ],
+  tg: [
+    { flow: "qr", t: "Scan a QR code", d: "In Telegram on your phone: Settings, Devices, Link Desktop Device" },
+    { flow: "phone", t: "Phone number", d: "Telegram sends a code to your Telegram app, then asks your password if you set one" },
   ],
 };
 

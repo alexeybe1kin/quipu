@@ -1,9 +1,10 @@
 #!/usr/bin/env node
-// Local dev only: prepares a mautrix bridge (WhatsApp or Instagram) for the local Matrix server in dev/compose.yml.
+// Local dev only: prepares a mautrix bridge (WhatsApp, Instagram or Telegram) for the local Matrix server in dev/compose.yml.
+// Telegram also needs TG_API_ID and TG_API_HASH in server/.env (your own, from https://my.telegram.org/apps).
 //   1. generates the bridge's default config in dev/<bridge>/ (git-ignored: it holds secrets)
 //   2. points it at the local homeserver, SQLite, the owner as admin, the provisioning secret from .env
 //   3. generates the appservice registration and registers it with continuwuity (admin room command)
-// Run from server/:  node dev/bridge-setup.mjs [whatsapp|instagram]     then: docker compose ... up -d <bridge>
+// Run from server/:  node dev/bridge-setup.mjs [whatsapp|instagram|telegram]     then: docker compose ... up -d <bridge>
 
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -14,6 +15,7 @@ import { fileURLToPath } from "node:url";
 export const BRIDGES = {
   whatsapp: { image: "dock.mau.dev/mautrix/whatsapp:v0.2611.0", port: 29318, env: "WA" },
   instagram: { image: "dock.mau.dev/mautrix/meta:ig-v0.2611.0", port: 29330, env: "IG" },
+  telegram: { image: "dock.mau.dev/mautrix/telegram:v0.2611.0", port: 29317, env: "TG" },
 };
 const name = process.argv[2] ?? "whatsapp";
 const bridge = BRIDGES[name];
@@ -62,6 +64,14 @@ if (name === "whatsapp") {
   // Contacts by the name saved in the owner's phone first, not the name they gave themselves.
   c = c.replace(/displayname_template: .*/, `displayname_template: '{{or .FullName .BusinessName .PushName .Phone .RedactedPhone "Unknown user"}} (WA)'`);
   c = set(c, "network", "extev_polls", "true"); // real polls you can vote on, not a text fallback
+}
+if (name === "telegram") {
+  // Telegram wants each app to bring its own API keys; the bridge won't start without them.
+  if (!/^\d+$/.test(env.TG_API_ID ?? "") || !env.TG_API_HASH) {
+    throw new Error("Set TG_API_ID and TG_API_HASH in server/.env first (your own, from https://my.telegram.org/apps)");
+  }
+  c = set(c, "network", "api_id", env.TG_API_ID);
+  c = set(c, "network", "api_hash", env.TG_API_HASH);
 }
 c = set(c, "matrix", "message_status_events", "true"); // sent / delivered / failed ticks
 c = set(c, "backfill", "enabled", "true"); // bring recent messages of existing chats after login

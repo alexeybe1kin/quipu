@@ -39,6 +39,14 @@ services:
     volumes: ["./data/instagram:/data"]
     <<: *logs
 
+  telegram:
+    image: dock.mau.dev/mautrix/telegram:v0.2611.0
+    restart: unless-stopped
+    depends_on: [matrix]
+    volumes: ["./data/telegram:/data"]
+    profiles: [telegram]                               # once it is set up on the PC: --profile telegram
+    <<: *logs
+
   core:
     build: ../server
     image: quipu-server:local
@@ -55,4 +63,5 @@ services:
       MATRIX_URL: http://matrix:6167
       WA_PROVISION_URL: http://whatsapp:29318
       IG_PROVISION_URL: http://instagram:29330
+      TG_PROVISION_URL: http://telegram:29317
     <<: *logs
