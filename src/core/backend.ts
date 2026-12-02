@@ -1,4 +1,4 @@
-import type { BlockScope, Bridge, Chat, ChatListDef, Clip, Contact, MessageInfo, ContactCandidate, LoginStep, Message, Modes, Platform, ServerEvent, Me, AppMe, AiTurn, Gif } from "./types";
+import type { BlockScope, Bridge, Chat, ChatListDef, Clip, Contact, MessageInfo, ContactCandidate, LoginStep, Message, Modes, Platform, ServerEvent, Me, AppMe, AiChange, AiConfig, AiTurn, Gif } from "./types";
 
 /**
  * Everything the UI asks of the outside world goes through this interface.
@@ -47,8 +47,13 @@ export interface Backend {
   myApps(): Promise<AppMe[]>;
   /** Takes your name and photo from that app. */
   copyMe(pf: Platform): Promise<Me>;
-  /** Asks the local AI about your messages; the answer streams as "ai" events with the returned id. */
+  /** Asks the AI chosen in Settings > AI about your messages; the answer streams as "ai" events with the returned id. */
   askAi(question: string, history: AiTurn[], skip: string[]): Promise<string>;
+  /** Which model answers Ask AI, and changing it (an empty or missing key keeps the saved one for the same provider). */
+  aiConfig(): Promise<AiConfig>;
+  setAiConfig(change: AiChange): Promise<AiConfig>;
+  /** The models the saved provider offers. */
+  aiModels(): Promise<string[]>;
   /** Makes a group on that app with the people of these one-to-one chats; returns the new chat's id. */
   createGroup(pf: Platform, name: string, chats: string[]): Promise<string>;
   /** GIPHY: search (trending when `q` is empty), favourites kept on the server, and sending one into a chat. */

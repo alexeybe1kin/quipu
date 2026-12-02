@@ -10,6 +10,7 @@ mod profile;
 mod groups;
 mod gifs;
 mod ai;
+mod ai_model;
 mod clips;
 mod config;
 mod matrix;

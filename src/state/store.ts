@@ -1,6 +1,6 @@
 /* The app store: one state object, immutable updates, read in components with useSyncExternalStore. */
 import { useSyncExternalStore } from "react";
-import type { Bridge, Chat, ChatListDef, Media, Message, Modes, Platform, Me, AiTurn } from "../core/types";
+import type { Bridge, Chat, ChatListDef, Media, Message, Modes, Platform, Me, AiTurn, AiConfig } from "../core/types";
 
 /** UI-only additions to a message: `fresh` plays the grow animation once. */
 export interface MsgView extends Message { fresh?: boolean }
@@ -17,7 +17,7 @@ export type Tab = "chats" | "home" | "settings" | "profile";
 /** The middle filter row (All / Unread / Groups), plus the Archived list. */
 export type Folder = "all" | "unread" | "groups" | "archived";
 export type SortKey = "importance" | "recent" | "unread";
-export type SheetKind = "modes" | "person" | "contact" | "row" | "chatmenu" | "sched" | "block" | "sort" | "attn" | "apps" | "prios" | "new" | "info" | "list" | "addlist" | "editme" | "memenu" | "group" | "gif";
+export type SheetKind = "modes" | "person" | "contact" | "row" | "chatmenu" | "sched" | "block" | "sort" | "attn" | "apps" | "prios" | "new" | "info" | "list" | "addlist" | "editme" | "memenu" | "group" | "gif" | "ai";
 export interface SheetState { k: SheetKind; id?: string; msg?: string }
 export interface ToastState { id: number; text: string; undo: boolean }
 /** The message menu (Reply, reactions, Copy), opened by right-click, long-press or the bubble's action button. */
@@ -50,6 +50,7 @@ export interface AppState {
   msgMenu: MsgMenuState | null;
   viewer: Media | null;       // photo open full screen
   ai: AiTurn[];               // the Ask AI conversation
+  aiConf: AiConfig | null;    // which model answers it (Settings > AI); null until loaded
 }
 
 let state: AppState = {
@@ -57,7 +58,7 @@ let state: AppState = {
   modes: { reach: "all", until: "Until I turn it off", offline: false, softLanding: true },
   bridges: [], handled: false, draft: "", peek: null, sort: "importance", summary: false, emOpen: false,
   newPf: "wa", pfMenu: false, chats: [], lists: [], me: { name: "You" }, order: [], toast: null,
-  replyTo: null, msgMenu: null, viewer: null, ai: [],
+  replyTo: null, msgMenu: null, viewer: null, ai: [], aiConf: null,
 };
 
 const listeners = new Set<() => void>();

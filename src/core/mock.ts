@@ -1,7 +1,7 @@
 /* Mock backend: the Smart Social mock's sample people, chats and messages, kept in memory, with live events. */
 import type { Backend } from "./backend";
 import { withVote } from "./poll";
-import type { BlockScope, Bridge, Chat, ChatListDef, Contact, Message, Modes, Platform, Reaction, Gif, ReplyRef, ServerEvent, Me } from "./types";
+import type { BlockScope, Bridge, Chat, ChatListDef, Contact, Message, Modes, Platform, Reaction, Gif, ReplyRef, ServerEvent, Me, AiConfig } from "./types";
 
 /* Real GIPHY ids (their CDN needs no key), so the picker shows moving GIFs on sample data too. */
 const SAMPLE_GIFS: Gif[] = [
@@ -134,6 +134,14 @@ export function mockBackend(): Backend {
   let seq = 100;
   let lists: ChatListDef[] = [];
   let me: Me = { name: "You" };
+  let ai: AiConfig = {
+    provider: "ollama", name: "This computer (Ollama)", url: "http://127.0.0.1:11434", model: "qwen2.5:3b", hasKey: false, local: true,
+    providers: [
+      { id: "ollama", name: "This computer (Ollama)", url: "http://127.0.0.1:11434", model: "qwen2.5:3b", key: false },
+      { id: "openai", name: "OpenAI", url: "https://api.openai.com/v1", model: "", key: true },
+      { id: "custom", name: "Other (OpenAI-compatible address)", url: "", model: "", key: false },
+    ],
+  };
   let listSeq = 0;
   const allLists = () => structuredClone(lists);
 
@@ -202,6 +210,15 @@ export function mockBackend(): Backend {
       window.setTimeout(() => emit({ type: "ai", id, done: true }), 60 * words.length);
       return id;
     },
+    aiConfig: async () => ({ ...ai }),
+    setAiConfig: async c => {
+      const p = ai.providers.find(x => x.id === c.provider);
+      if (!p) throw new Error("Unknown provider");
+      const same = ai.provider === c.provider;
+      ai = { ...ai, provider: p.id, name: p.name, url: c.url || p.url, model: c.model, local: p.id === "ollama", hasKey: !!c.key || (same && ai.hasKey) };
+      return { ...ai };
+    },
+    aiModels: async () => (ai.local ? ["qwen2.5:3b", "llama3.2:3b"] : ["sample-model-small", "sample-model-large"]),
     myApps: async () => [{ pf: "wa", name: "You", handle: "+1 555 0100" }],
     copyMe: async () => ({ ...me }),
     createGroup: async (_pf, name) => { const id = `g-${Date.now()}`; chats.unshift({ id, name: name || "New group", pf: "wa", group: true, msgs: [] } as unknown as Chat); return id; },

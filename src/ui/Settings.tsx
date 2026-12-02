@@ -46,7 +46,7 @@ export function Settings() {
         <Row sq="siren" t="Emergency rules" d="Who can break through and how" />
       </div>
       <div className="grp">
-        <Row sq="wand" t="AI" d="Suggestions, summaries, drafts" />
+        <Row sq="wand" t="AI" d={s.aiConf ? `Ask AI uses ${s.aiConf.name}` : "Which model answers Ask AI"} onClick={() => openSheet("ai")} />
         <Row sq="eye" t="Privacy" d="Read receipts, last seen, peek" />
         <Row sq="folder" t="Chat folders" d="By app, by label" />
         <Row sq="star" t="Priorities" d="Who matters most, 1 to 5" onClick={() => openSheet("prios")} />

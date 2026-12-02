@@ -18,6 +18,7 @@ import { AddToListSheet, ListSheet } from "./ListSheet";
 import { EditMeSheet, MeMenuSheet } from "./ProfileSheet";
 import { GroupSheet } from "./GroupSheet";
 import { GifSheet } from "./GifSheet";
+import { AiSheet } from "./AiSheet";
 
 const CLOSE_DRAG = 110;
 
@@ -124,6 +125,7 @@ function Body({ sh }: { sh: SheetState }) {
     case "editme": return <EditMeSheet />;
     case "memenu": return <MeMenuSheet />;
     case "group": return <GroupSheet />;
+    case "ai": return <AiSheet />;
     case "contact": return sh.id ? <ContactSheet user={sh.id} /> : null;
     case "list": return <ListSheet id={sh.id} chat={sh.msg} />;
   }

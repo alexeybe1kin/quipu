@@ -1,6 +1,6 @@
-/* Ask AI: a chat with the AI about your own messages. Runs on your computer; your messages stay there. */
+/* Ask AI: a chat with the AI about your own messages, answered by the model chosen in Settings > AI. */
 import { useEffect, useRef, useState } from "react";
-import { askAi, clearAi } from "../state/aiActions";
+import { askAi, clearAi, loadAiConfig } from "../state/aiActions";
 import { useStore } from "../state/store";
 import { Icon } from "./Icons";
 import { Logo } from "./Logo";
@@ -10,7 +10,9 @@ const IDEAS = ["Catch me up on today", "Who is waiting for my answer?", "What di
 const MAX_QUESTION = 500;
 
 export function AskAI() {
-  const { ai } = useStore();
+  const { ai, aiConf } = useStore();
+  const local = aiConf?.local ?? true;
+  useEffect(() => { void loadAiConfig(); }, []);
   const [q, setQ] = useState("");
   const end = useRef<HTMLDivElement>(null);
   const busy = ai.some(t => t.busy);
@@ -28,7 +30,7 @@ export function AskAI() {
           {ai.map((t, i) => (
             <div key={i} className={t.role === "user" ? "ask-q" : "ask-a"} dir="auto">
               {t.content ? <Emo t={t.content} /> : t.busy ? <span className="ask-wait"><span className="ask-dots" aria-hidden="true"><i /><i /><i /></span>
-                Reading your messages. On this computer that takes about a minute</span> : null}
+                {local ? "Reading your messages. On this computer that takes about a minute" : `Reading your messages with ${aiConf?.name}`}</span> : null}
               {t.error ? <span className="ask-err">{t.error}</span> : null}
             </div>
           ))}
@@ -38,7 +40,7 @@ export function AskAI() {
         <div className="ask-empty">
           <Logo size={48} />
           <h2>Ask about your chats</h2>
-          <p>Runs on this computer. Your messages stay here.</p>
+          <p>{local ? "Runs on this computer. Your messages stay here." : `Answers come from ${aiConf?.name}. Only the messages that fit your question are sent.`}</p>
           <div className="ask-ideas">{IDEAS.map(i => <button key={i} className="glass press" onClick={() => send(i)}>{i}</button>)}</div>
         </div>
       )}

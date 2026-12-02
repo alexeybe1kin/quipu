@@ -1,7 +1,7 @@
-/* Ask AI: questions about your messages, answered by the AI on the server's computer (it streams back as
+/* Ask AI: questions about your messages, answered by the model chosen in Settings > AI (it streams back as
    "ai" events). Chats with "AI can read this chat" off are left out. */
 import { getBackend } from "../core/backend";
-import type { ServerEvent } from "../core/types";
+import type { AiChange, ServerEvent } from "../core/types";
 import { reason } from "./groupActions";
 import { getState, setState } from "./store";
 
@@ -31,6 +31,20 @@ export function aiPiece(e: AiEvent): void {
       ...t, content: t.content + (e.text ?? ""), busy: !e.done, ...(e.error ? { error: e.error } : {}),
     }),
   }));
+}
+
+/** Loads which model answers Ask AI (once; Settings > AI keeps it current). */
+export async function loadAiConfig(force = false): Promise<void> {
+  if (getState().aiConf && !force) return;
+  try { setState({ aiConf: await (await getBackend()).aiConfig() }); } catch { /* the sheet shows its own error */ }
+}
+
+/** Saves the choice; returns an error for the sheet to show, or null. */
+export async function saveAiConfig(change: AiChange): Promise<string | null> {
+  try {
+    setState({ aiConf: await (await getBackend()).setAiConfig(change) });
+    return null;
+  } catch (e) { return reason(e, "Couldn't save. Try again"); }
 }
 
 export const clearAi = (): void => { if (!aiBusy()) setState({ ai: [] }); };

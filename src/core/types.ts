@@ -145,6 +145,11 @@ export type ServerEvent =
 /** The owner: name and photo from their Matrix profile (the same on every device). */
 export interface Me { name: string; photo?: string; about?: string }
 /** One turn of an Ask AI conversation. `id` ties an answer to its stream; `busy` while it streams. */
+/** A model provider Settings > AI offers; `key`: it needs an API key. */
+export interface AiProvider { id: string; name: string; url: string; model: string; key: boolean }
+/** Which model answers Ask AI. The key itself never leaves the server, only whether one is saved. */
+export interface AiConfig { provider: string; name: string; url: string; model: string; hasKey: boolean; local: boolean; providers: AiProvider[] }
+export interface AiChange { provider: string; url?: string; model: string; key?: string }
 export interface AiTurn { role: "user" | "assistant"; content: string; id?: string; busy?: boolean; error?: string }
 /** How you appear on one linked app (read only: the bridges cannot change it). */
 export interface AppMe { pf: Platform; name: string; photo?: string; handle?: string }
