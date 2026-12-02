@@ -73,6 +73,11 @@ impl Store {
         Ok(n > 0)
     }
 
+    /// Drops a message still waiting to be sent. False when it is not queued in that room (already sent, or unknown).
+    pub fn remove_scheduled(&self, room: &str, id: &str) -> R<bool> {
+        Ok(self.0.execute("DELETE FROM messages WHERE id=?1 AND room=?2 AND sched=1", params![id, room])? > 0)
+    }
+
     pub fn remove_message(&self, id: &str) -> R<()> {
         self.0.execute("DELETE FROM messages WHERE id=?1", [id]).map(|_| ())
     }
@@ -253,6 +258,10 @@ mod tests {
         s.add_message("!a", "sched-1", 5000, true, "later", true).unwrap();
         assert_eq!(s.due(4000).unwrap().len(), 0);
         assert_eq!(s.due(6000).unwrap().len(), 1);
+        assert!(!s.remove_scheduled("!other", "sched-1").unwrap(), "only from its own room");
+        assert!(!s.remove_scheduled("!a", "$2").unwrap(), "a sent message is never removed this way");
+        assert!(s.remove_scheduled("!a", "sched-1").unwrap());
+        assert_eq!(s.due(6000).unwrap().len(), 0, "a cancelled message is never sent");
         s.set_flag("!a", Setting::Hidden, 1).unwrap();
         assert!(s.chats(&sig).unwrap().is_empty());
     }

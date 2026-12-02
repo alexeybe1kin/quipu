@@ -60,6 +60,7 @@ export function serverBackend(base: string, token?: string): Backend {
     link: (user, other) => call<Contact>("POST", `/people/${id(user)}/link`, { other }).then(fixContact),
     unlink: account => call<void>("POST", `/people/${id(account)}/unlink`),
     schedule: (chatId, text, at) => call<Message>("POST", `/chats/${id(chatId)}/scheduled`, { text, at }),
+    unschedule: (chatId, msgId) => call<void>("DELETE", `/chats/${id(chatId)}/scheduled/${id(msgId)}`),
     markRead: (chatId, sendReceipt) => call<void>("POST", `/chats/${id(chatId)}/read`, { receipt: sendReceipt }),
     setMuted: (chatId, muted) => call<void>("PATCH", `/chats/${id(chatId)}`, { muted }),
     setArchived: (chatId, archived) => call<void>("PATCH", `/chats/${id(chatId)}`, { archived }),

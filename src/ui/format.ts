@@ -64,5 +64,8 @@ export function domainOf(url: string): string {
   try { return new URL(url).hostname.replace(/^www\./, ""); } catch { return url; }
 }
 
+/** A schedule label inside a sentence: "today 10:40", "tomorrow 09:00", but "Sat 12 Dec, 10:40" keeps its capitals. */
+export const inSentence = (when: string): string => when.replace(/^(Today|Tomorrow|Tonight)\b/, w => w.toLowerCase());
+
 /** Only http(s) links are opened; anything else is shown as text. */
 export const safeUrl = (url: string): boolean => /^https?:\/\//i.test(url);

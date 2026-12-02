@@ -1,6 +1,6 @@
 /* The remaining sheets: send later / scheduled, block, sort, waiting on you, connected apps, priorities, new message. */
 import { closeSheet, openChat, openSheet, setNewPf, setSort } from "../state/actions";
-import { blockGo, sayHi, schedCancel, schedEdit, schedNow, schedule } from "../state/chatActions";
+import { blockGo, sayHi } from "../state/chatActions";
 import { chatById, cx, downSince, isDown, pfsOf } from "../state/selectors";
 import { useStore } from "../state/store";
 import type { ChatView, SortKey } from "../state/store";
@@ -10,25 +10,6 @@ import { Radio, SRow } from "./SRow";
 import { Connect } from "./Connect";
 import { useState } from "react";
 import type { Platform } from "../core/types";
-
-export function SchedSheet({ c }: { c: ChatView }) {
-  const { draft } = useStore();
-  const m = c.msgs.find(x => x.sched);
-  if (m && !draft) return (
-    <>
-      <h3>Scheduled message</h3><p className="sd">“{m.t}” to {c.name}, {m.at.toLowerCase()}</p>
-      <SRow icon="pencil" t="Edit" onClick={() => schedEdit(c.id)} />
-      <SRow icon="send" t="Send now" onClick={() => schedNow(c.id)} />
-      <SRow icon="ban" t="Cancel" onClick={() => schedCancel(c.id)} cls="danger" />
-    </>
-  );
-  return (
-    <>
-      <h3>Send later</h3><p className="sd">{draft ? `“${draft}”` : "Type a message first, then pick a time."}</p>
-      {["Tonight 21:00", "Tomorrow 09:00", "Monday 09:00"].map(t => <SRow key={t} icon="clock" t={t} onClick={() => schedule(c.id, t)} />)}
-    </>
-  );
-}
 
 export function BlockSheet({ c }: { c: ChatView }) {
   const apps = pfsOf(c);

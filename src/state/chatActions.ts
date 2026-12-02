@@ -1,6 +1,7 @@
 /* Per-chat actions: send, suggestions, schedule, read/mute/pin, person settings, block and hide, swipes. */
 import type { Platform } from "../core/types";
 import { PF } from "../ui/Icons";
+import { inSentence } from "../ui/format";
 import { getBackend } from "../core/backend";
 import { call, openChat, toast } from "./actions";
 import { reason } from "./groupActions";
@@ -63,27 +64,38 @@ export function pickPf(id: string, pf: Platform): void {
 }
 
 /* ---------- Scheduled messages ---------- */
-export function schedule(id: string, at: string): void {
+/** `at` is what the server reads (an RFC 3339 time or a label like "Tomorrow 09:00"); `label` is what the owner sees. */
+export function schedule(id: string, at: string, label = at): void {
   const text = getState().draft;
   if (!text) { toast("Type a message first"); return; }
   setState({ draft: "", sheet: null });
   call(b => b.schedule(id, text, at).then(m => updateChat(id, x => appendFresh(x, m))));
-  toast(`Scheduled for ${at.toLowerCase()}`);
+  toast(`Scheduled for ${inSentence(label)}`);
 }
-export function schedEdit(id: string): void {
+/** Takes the chat's scheduled message off the server's queue, then off the screen. Null when it could not (said in a toast). */
+async function dropScheduled(id: string): Promise<MsgView | null> {
   const m = chatById(getState(), id)?.msgs.find(x => x.sched);
-  if (!m) return;
-  updateChat(id, x => ({ ...x, msgs: x.msgs.filter(y => y !== m) }));
-  setState({ draft: m.t, sheet: null });
-}
-export function schedNow(id: string): void {
-  updateChat(id, x => ({ ...x, msgs: x.msgs.map(m => (m.sched ? { ...m, sched: false, at: "19:12", read: false } : m)) }));
   setState({ sheet: null });
+  if (!m) return null;
+  try {
+    await (await getBackend()).unschedule(id, m.id);
+  } catch (e) {
+    toast(reason(e, "Couldn't change the scheduled message. Try again"));
+    return null;
+  }
+  updateChat(id, x => ({ ...x, msgs: x.msgs.filter(y => y.id !== m.id) }));
+  return m;
 }
-export function schedCancel(id: string): void {
-  updateChat(id, x => ({ ...x, msgs: x.msgs.filter(m => !m.sched) }));
-  setState({ sheet: null });
-  toast("Scheduled message cancelled");
+export async function schedEdit(id: string): Promise<void> {
+  const m = await dropScheduled(id);
+  if (m) { setState({ draft: m.t }); focusMsg(); }
+}
+export async function schedNow(id: string): Promise<void> {
+  const m = await dropScheduled(id), c = chatById(getState(), id);
+  if (m && c) call(b => b.send(id, m.t, c.cur || c.pf).then(x => updateChat(id, y => appendFresh(y, x))));
+}
+export async function schedCancel(id: string): Promise<void> {
+  if (await dropScheduled(id)) toast("Scheduled message cancelled");
 }
 
 /* ---------- Read, mute, pin, person ---------- */

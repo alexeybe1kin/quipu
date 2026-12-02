@@ -25,6 +25,8 @@ export interface Backend {
   link(user: string, other: string): Promise<Contact>;
   unlink(account: string): Promise<void>;
   schedule(chatId: string, text: string, at: string): Promise<Message>;
+  /** Cancels a scheduled message before it goes out. */
+  unschedule(chatId: string, msgId: string): Promise<void>;
   markRead(chatId: string, sendReceipt: boolean): Promise<void>;
   setMuted(chatId: string, muted: boolean): Promise<void>;
   setArchived(chatId: string, archived: boolean): Promise<void>;

@@ -8,7 +8,7 @@ use axum::extract::{Path, Request, State};
 use axum::http::{HeaderValue, Method, StatusCode, header};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
-use axum::routing::{get, post};
+use axum::routing::{delete, get, post};
 use axum::{Json, Router};
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
@@ -40,6 +40,7 @@ pub fn router(app: Arc<App>, origins: &[String]) -> Router {
         .route("/v1/chats/{id}", get(get_chat).patch(patch_chat))
         .route("/v1/chats/{id}/messages", post(send))
         .route("/v1/chats/{id}/scheduled", post(schedule))
+        .route("/v1/chats/{id}/scheduled/{mid}", delete(unschedule))
         .route("/v1/chats/{id}/read", post(read))
         .route("/v1/modes", get(get_modes).patch(patch_modes))
         .route("/v1/chats/{id}/messages/{mid}/react", post(react))
@@ -192,6 +193,14 @@ async fn schedule(State(app): State<Arc<App>>, Path(id): Path<String>, Json(b): 
     let sid = format!("sched-{}-{}", when::now_ms(), SCHED_SEQ.fetch_add(1, Ordering::Relaxed));
     app.store().add_message(&id, &sid, due.timestamp_millis(), true, &b.text, true).map_err(internal)?;
     Ok(Json(Message { id: sid, at: when::due_label(due.timestamp_millis(), now), t: b.text, me: true, sched: true, ..Default::default() }))
+}
+
+/// Cancels a scheduled message (Edit and Send now in the app cancel it first). 404 once it has gone out.
+async fn unschedule(State(app): State<Arc<App>>, Path((id, mid)): Path<(String, String)>) -> Res<StatusCode> {
+    known(&app, &id)?;
+    let mut gone = false;
+    for room in rooms_of(&app, &id)? { gone |= app.store().remove_scheduled(&room, &mid).map_err(internal)? }
+    if gone { Ok(StatusCode::NO_CONTENT) } else { Err((StatusCode::NOT_FOUND, "That message has already been sent".into())) }
 }
 
 #[derive(Deserialize)]

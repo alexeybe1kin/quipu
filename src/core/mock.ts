@@ -183,6 +183,7 @@ export function mockBackend(): Backend {
     link: async user => soloContact(user),
     unlink: async () => {},
     schedule: async (chatId, text, at) => addMessage(chatId, { at, t: text, me: true, sched: true }),
+    unschedule: async (chatId, msgId) => { chats = chats.map(c => (c.id === chatId ? { ...c, msgs: c.msgs.filter(m => m.id !== msgId) } : c)); },
     markRead: async chatId => { patch(chatId, { unread: 0 }); },
     setMuted: async (chatId, muted) => { patch(chatId, { muted }); },
     setArchived: async (chatId, archived) => { patch(chatId, { archived }); },

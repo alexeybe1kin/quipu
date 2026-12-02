@@ -9,7 +9,7 @@ import type { ChatView } from "../state/store";
 import { Avatar } from "./Avatar";
 import { Tick } from "./Bubble";
 import { Icon, PF } from "./Icons";
-import { previewLine } from "./format";
+import { inSentence, previewLine } from "./format";
 import { Emo } from "./Emoji";
 
 const SWIPE = 80;
@@ -29,7 +29,8 @@ function SubLine({ c }: { c: ChatView }) {
   if (c.flag === "quiet") return <><span className="wait">No answer in 3 days</span> · You: {t}</>;
   if (c.peeked) return <><span className="wait">Peeked, they don't know</span> · {t}</>;
   if (c.streak) return <><span className="who">Streak {c.streak} days</span> · {t}</>;
-  if (c.msgs.some(x => x.sched)) return <><span className="wait">Scheduled for tomorrow 09:00</span> · You: {t}</>;
+  const sched = c.msgs.find(x => x.sched);
+  if (sched) return <><span className="wait">Scheduled for {inSentence(sched.at)}</span> · You: {t}</>;
   const by = m.me ? "You" : c.group && m.who && !m.notice ? m.who : "";
   return <>{by ? <><span className="who">{by}:</span> </> : null}{t}</>;
 }

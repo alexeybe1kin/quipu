@@ -27,7 +27,8 @@ pub fn due_label(ms: i64, now: DateTime<Local>) -> String {
     let day = match (t.date_naive() - now.date_naive()).num_days() {
         0 => "Today".to_string(),
         1 => "Tomorrow".to_string(),
-        _ => t.format("%a").to_string(),
+        2..=6 => t.format("%a").to_string(),
+        _ => return t.format("%a %-d %b, %H:%M").to_string(), // a week or more away: the weekday alone is ambiguous
     };
     format!("{day} {}", t.format("%H:%M"))
 }
@@ -97,5 +98,7 @@ mod tests {
         assert_eq!(label(ms(21, 8), now), "Sat");
         assert_eq!(label(ms(1, 8), now), "1 Nov");
         assert_eq!(due_label(ms(26, 9), now), "Tomorrow 09:30");
+        assert_eq!(due_label(ms(28, 9), now), "Sat 09:30");
+        assert_eq!(due_label(Local.with_ymd_and_hms(2026, 12, 9, 9, 30, 0).unwrap().timestamp_millis(), now), "Wed 9 Dec, 09:30");
     }
 }
