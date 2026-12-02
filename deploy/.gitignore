@@ -1,0 +1,3 @@
+# The server's secrets and data never go into git.
+.env
+data/

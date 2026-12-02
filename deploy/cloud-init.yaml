@@ -1,0 +1,33 @@
+#cloud-config
+# First boot of the Quipu server (Ubuntu 24.04). Paste this into the provider's "Cloud config" / "User data" box
+# when you create the server, after replacing TSKEY-PASTE-HERE with a one-time Tailscale auth key (deploy/README.md).
+# Afterwards the server has no open door: its own firewall lets in only Tailscale, OpenSSH is switched off
+# (logins go through Tailscale SSH), and Quipu is served on your tailnet only.
+package_update: true
+package_upgrade: true
+packages: [ufw, unattended-upgrades, curl, ca-certificates]
+
+users:
+  - name: quipu
+    groups: [sudo]
+    shell: /bin/bash
+    sudo: "ALL=(ALL) NOPASSWD:ALL"
+    lock_passwd: true
+
+runcmd:
+  # 1. Firewall first: refuse everything that comes in, except over the Tailscale interface.
+  - ufw default deny incoming
+  - ufw default allow outgoing
+  - ufw allow in on tailscale0
+  - ufw --force enable
+  # 2. Tailscale (official installer), with Tailscale SSH so no SSH port is needed.
+  - curl -fsSL https://tailscale.com/install.sh | sh
+  - tailscale up --ssh --hostname=quipu --authkey=TSKEY-PASTE-HERE
+  # 3. OpenSSH off, but only once Tailscale is up (otherwise the provider's web console is the way back in).
+  - tailscale status >/dev/null && systemctl disable --now ssh.socket ssh.service
+  # 4. Docker (official installer) for the Quipu containers.
+  - curl -fsSL https://get.docker.com | sh
+  - usermod -aG docker quipu
+  - mkdir -p /opt/quipu && chown quipu:quipu /opt/quipu
+  # 5. Quipu over HTTPS to your tailnet only: `serve`, never `funnel` (funnel would put it on the internet).
+  - tailscale serve --bg --https=443 http://127.0.0.1:8787

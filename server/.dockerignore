@@ -1,0 +1,5 @@
+# Only Cargo.toml, Cargo.lock and src/ go into the image: never secrets, databases or bridge state.
+*
+!Cargo.toml
+!Cargo.lock
+!src/

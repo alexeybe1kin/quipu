@@ -1,0 +1,58 @@
+# Quipu on a server (rented VPS now, Raspberry Pi later). Run from deploy/ on the server: docker compose up -d --build
+#
+# The only door is Tailscale. No container publishes a port to the internet: social-core is published on the server's
+# loopback (127.0.0.1:8787) and `tailscale serve` hands it to your tailnet as https://<server>.<tailnet>.ts.net.
+# Matrix and the bridges have no published ports at all; they only talk to each other on the compose network.
+# See deploy/README.md for the firewall and Tailscale side.
+#
+# Secrets and settings: deploy/.env on the server (copied from server/.env, never committed). The `environment:`
+# entries below override it with the in-container addresses.
+x-logs: &logs
+  logging: { driver: json-file, options: { max-size: "10m", max-file: "3" } }
+
+services:
+  matrix:
+    image: ghcr.io/continuwuity/continuwuity:v26.9.4
+    restart: unless-stopped
+    volumes: ["./data/matrix:/var/lib/continuwuity"]
+    environment:
+      CONTINUWUITY_SERVER_NAME: quipu.localhost        # same name as on the PC, so moved data and bridges keep working
+      CONTINUWUITY_DATABASE_PATH: /var/lib/continuwuity
+      CONTINUWUITY_ADDRESS: 0.0.0.0
+      CONTINUWUITY_PORT: "6167"
+      CONTINUWUITY_ALLOW_FEDERATION: "false"
+      CONTINUWUITY_MAX_REQUEST_SIZE: "209715200"       # 200 MB for WhatsApp videos and files
+      CONTINUWUITY_ALLOW_REGISTRATION: "false"         # the accounts already exist; bridges use their appservice
+    <<: *logs
+
+  whatsapp:
+    image: dock.mau.dev/mautrix/whatsapp:v0.2611.0
+    restart: unless-stopped
+    depends_on: [matrix]
+    volumes: ["./data/whatsapp:/data"]
+    <<: *logs
+
+  instagram:
+    image: dock.mau.dev/mautrix/meta:ig-v0.2611.0
+    restart: unless-stopped
+    depends_on: [matrix]
+    volumes: ["./data/instagram:/data"]
+    <<: *logs
+
+  core:
+    build: ../server
+    image: quipu-server:local
+    restart: unless-stopped
+    depends_on: [matrix, whatsapp, instagram]
+    ports: ["127.0.0.1:8787:8787"]                     # loopback only: reachable through `tailscale serve`, nothing else
+    volumes: ["./data/core:/data"]
+    env_file: .env
+    environment:
+      QUIPU_LISTEN: 0.0.0.0:8787
+      QUIPU_DB: /data/quipu-server.sqlite
+      QUIPU_CLIPS_DIR: /data/clips
+      QUIPU_YTDLP: yt-dlp
+      MATRIX_URL: http://matrix:6167
+      WA_PROVISION_URL: http://whatsapp:29318
+      IG_PROVISION_URL: http://instagram:29330
+    <<: *logs

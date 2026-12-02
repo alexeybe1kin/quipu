@@ -87,6 +87,21 @@ async fn scheduler(app: Arc<App>) {
     }
 }
 
+/// Ctrl-C, or SIGTERM from Docker or systemd on Linux: stop taking requests and let open ones finish.
+async fn stop_signal() {
+    #[cfg(unix)]
+    {
+        let mut term = match tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()) {
+            Ok(s) => s,
+            Err(e) => { tracing::warn!("SIGTERM handler: {e}"); let _ = tokio::signal::ctrl_c().await; return }
+        };
+        tokio::select! { _ = tokio::signal::ctrl_c() => {}, _ = term.recv() => {} }
+    }
+    #[cfg(not(unix))]
+    { let _ = tokio::signal::ctrl_c().await; }
+    tracing::info!("stopping");
+}
+
 #[tokio::main]
 async fn main() {
     tracing_subscriber::fmt()
@@ -117,7 +132,7 @@ async fn main() {
 
     let listener = match tokio::net::TcpListener::bind(cfg.listen).await { Ok(l) => l, Err(e) => { eprintln!("listen {}: {e}", cfg.listen); std::process::exit(1) } };
     tracing::info!("social-core listening on {}", cfg.listen);
-    let shutdown = async { let _ = tokio::signal::ctrl_c().await; };
+    let shutdown = stop_signal();
     if let Err(e) = axum::serve(listener, api::router(app, &cfg.origins)).with_graceful_shutdown(shutdown).await {
         eprintln!("server: {e}");
     }
