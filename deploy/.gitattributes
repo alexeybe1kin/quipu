@@ -1,0 +1,2 @@
+# Linux files: a Windows line ending would end up inside shell commands (the Tailscale key, for one).
+* text eol=lf
