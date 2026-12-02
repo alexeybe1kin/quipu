@@ -49,7 +49,7 @@ impl Config {
             .split(',').map(|o| o.trim().to_string()).filter(|o| !o.is_empty()).collect();
         // A bridge is used when both its provisioning URL and secret are set.
         let mut bridges = Vec::new();
-        for (pf, key) in [("wa", "WA"), ("ig", "IG"), ("tg", "TG")] {
+        for (pf, key) in [("wa", "WA"), ("ig", "IG"), ("tg", "TG"), ("dc", "DC"), ("tt", "TT")] {
             if let (Ok(url), Ok(secret)) = (env::var(format!("{key}_PROVISION_URL")), env::var(format!("{key}_PROVISION_SECRET"))) {
                 if !url.is_empty() && secret.len() >= 16 {
                     bridges.push(crate::bridges::BridgeConf {

@@ -1,10 +1,10 @@
 #!/usr/bin/env node
-// Local dev only: prepares a mautrix bridge (WhatsApp, Instagram or Telegram) for the local Matrix server in dev/compose.yml.
+// Local dev only: prepares a bridgev2 bridge (WhatsApp, Instagram, Telegram, Discord or TikTok) for the local Matrix server in dev/compose.yml.
 // Telegram also needs TG_API_ID and TG_API_HASH in server/.env (your own, from https://my.telegram.org/apps).
 //   1. generates the bridge's default config in dev/<bridge>/ (git-ignored: it holds secrets)
 //   2. points it at the local homeserver, SQLite, the owner as admin, the provisioning secret from .env
 //   3. generates the appservice registration and registers it with continuwuity (admin room command)
-// Run from server/:  node dev/bridge-setup.mjs [whatsapp|instagram|telegram]     then: docker compose ... up -d <bridge>
+// Run from server/:  node dev/bridge-setup.mjs [whatsapp|instagram|telegram|discord|tiktok]     then: docker compose ... up -d <bridge>
 
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -16,6 +16,12 @@ export const BRIDGES = {
   whatsapp: { image: "dock.mau.dev/mautrix/whatsapp:v0.2611.0", port: 29318, env: "WA" },
   instagram: { image: "dock.mau.dev/mautrix/meta:ig-v0.2611.0", port: 29330, env: "IG" },
   telegram: { image: "dock.mau.dev/mautrix/telegram:v0.2611.0", port: 29317, env: "TG" },
+  // mautrix's bridgev2 rewrite of the Discord bridge (branch megadiscord, not released yet), pinned by digest.
+  discord: { image: "dock.mau.dev/mautrix/discord:megadiscord@sha256:c92b29e0be27a8a60a6b8530b4bc00cc89315471d1cad484f18611efa9083ccb", port: 29334, env: "DC" },
+  // Community bridge (github.com/httpjamesm/matrix-tiktok, amd64 only). Its image runs the bare binary, so the
+  // two setup runs pass the flags the mautrix images' start script would.
+  tiktok: { image: "ghcr.io/httpjamesm/matrix-tiktok:v1.1.0", port: 29380, env: "TT",
+    firstRun: ["-e", "-c", "/data/config.yaml"], secondRun: ["-g", "-c", "/data/config.yaml", "-r", "/data/registration.yaml"] },
 };
 const name = process.argv[2] ?? "whatsapp";
 const bridge = BRIDGES[name];
@@ -31,7 +37,7 @@ for (const k of ["MATRIX_URL", "MATRIX_USER", "MATRIX_PASSWORD", secretKey]) {
   if (!env[k]) throw new Error(`${k} is missing in server/.env`);
 }
 const domain = env.MATRIX_USER.split(":")[1];
-const runBridgeOnce = () => execFileSync("docker", ["run", "--rm", "-v", `${dataDir}:/data`, bridge.image],
+const runBridgeOnce = (args = []) => execFileSync("docker", ["run", "--rm", "-v", `${dataDir}:/data`, bridge.image, ...args],
   { stdio: "pipe", env: { ...process.env, MSYS_NO_PATHCONV: "1" } });
 
 /** Replaces `key: value` inside the top-level `section`, keeping indentation. Fails loudly if absent. */
@@ -50,7 +56,7 @@ function set(text, section, key, value) {
 mkdirSync(dataDir, { recursive: true });
 const configPath = join(dataDir, "config.yaml");
 const regPath = join(dataDir, "registration.yaml");
-if (!existsSync(configPath)) runBridgeOnce();
+if (!existsSync(configPath)) runBridgeOnce(bridge.firstRun);
 let c = readFileSync(configPath, "utf8");
 c = set(c, "homeserver", "address", "http://matrix:6167");
 c = set(c, "homeserver", "domain", domain);
@@ -79,8 +85,18 @@ c = c.replace(/^(\s+)"example\.com": user\n(\s+)"@admin:example\.com": admin$/m,
   `$1"${domain}": user\n$2"${env.MATRIX_USER}": admin`);
 if (!c.includes(`"${env.MATRIX_USER}": admin`)) throw new Error("could not set bridge permissions");
 writeFileSync(configPath, c);
-if (!existsSync(regPath)) runBridgeOnce(); // writes registration.yaml and the tokens into config.yaml
+if (!existsSync(regPath)) runBridgeOnce(bridge.secondRun); // writes registration.yaml and the tokens into config.yaml
 if (!existsSync(regPath)) throw new Error("the bridge did not write registration.yaml");
+// The mautrix images copy the generated tokens into config.yaml; a bare binary (TikTok) leaves placeholders.
+{
+  const reg = readFileSync(regPath, "utf8");
+  let cfg = readFileSync(configPath, "utf8");
+  for (const key of ["as_token", "hs_token"]) {
+    const value = new RegExp(`^${key}: (\\S+)$`, "m").exec(reg)?.[1];
+    if (value && /^\s+\w+_token: "This value is generated/m.test(cfg)) cfg = set(cfg, "appservice", key, value);
+  }
+  writeFileSync(configPath, cfg);
+}
 // social-core hands read receipts to the bridge itself (continuwuity sends appservices no ephemeral events).
 const hsToken = /^hs_token: (\S+)$/m.exec(readFileSync(regPath, "utf8"))?.[1];
 const envPath = join(here, "..", ".env");

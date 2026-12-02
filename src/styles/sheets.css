@@ -70,7 +70,7 @@
 /* Signing in to an app: the way-in choice and the bridge's forms. */
 .lform{align-self:stretch;display:flex;flex-direction:column;gap:12px;margin:0}
 .lform .srow.lpick{border-radius:16px;background:rgba(255,255,255,.06);padding:12px 16px;text-align:start}
-.lnote{margin:0;color:var(--text-2);font-size:14.5px;line-height:1.5}
+.lnote{margin:0;color:var(--text-2);font-size:14.5px;line-height:1.5;white-space:pre-line}
 ol.lnote{padding-left:22px}
 .lfield{display:flex;flex-direction:column;gap:6px;font-size:14px;color:var(--text-2)}
 .lfield input,.lfield select,.lfield textarea{height:48px;border-radius:12px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);padding:0 14px;color:var(--text);font:inherit;font-size:16px;outline:none}

@@ -20,6 +20,17 @@ const METHODS: Partial<Record<Platform, Method[]>> = {
     { flow: "qr", t: "Scan a QR code", d: "In Telegram on your phone: Settings, Devices, Link Desktop Device" },
     { flow: "phone", t: "Phone number", d: "Telegram sends a code to your Telegram app, then asks your password if you set one" },
   ],
+  dc: [
+    { flow: "qr", t: "Scan a QR code", d: "With the Discord app on your phone" },
+    { flow: "machine", t: "Email and password", d: "Discord may then ask for a code from your authenticator app or a text" },
+  ],
+};
+
+/** Where each app keeps its QR scanner. */
+const QR_STEPS: Partial<Record<Platform, string>> = {
+  wa: "Go to Settings, then Linked devices, then Link a device",
+  tg: "Go to Settings, then Devices, then Link Desktop Device",
+  dc: "Tap your photo, then Scan QR Code",
 };
 
 export function Connect({ pf, onClose }: { pf: Platform; onClose: () => void }) {
@@ -99,7 +110,7 @@ function Login({ pf, flow, onClose }: { pf: Platform; flow?: string; onClose: ()
       {step?.qr && !err ? (
         <ol>
           <li>Open {name} on your phone</li>
-          <li>Go to Settings, then Linked devices, then Link a device</li>
+          <li>{QR_STEPS[pf] ?? "Find where it links a new device"}</li>
           <li>Point your phone at this code</li>
         </ol>
       ) : null}

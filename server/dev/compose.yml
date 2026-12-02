@@ -40,5 +40,21 @@ services:
     ports: ["127.0.0.1:29317:29317"]
     volumes: ["./telegram:/data"]
     profiles: [bridges]
+  # Discord bridge (mautrix's bridgev2 rewrite, unreleased branch build). `node dev/bridge-setup.mjs discord`.
+  discord:
+    image: dock.mau.dev/mautrix/discord:megadiscord@sha256:c92b29e0be27a8a60a6b8530b4bc00cc89315471d1cad484f18611efa9083ccb
+    restart: unless-stopped
+    depends_on: [matrix]
+    ports: ["127.0.0.1:29334:29334"]
+    volumes: ["./discord:/data"]
+    profiles: [bridges]
+  # TikTok DMs (community bridge github.com/httpjamesm/matrix-tiktok, amd64 only). `node dev/bridge-setup.mjs tiktok`.
+  tiktok:
+    image: ghcr.io/httpjamesm/matrix-tiktok:v1.1.0
+    restart: unless-stopped
+    depends_on: [matrix]
+    ports: ["127.0.0.1:29380:29380"]
+    volumes: ["./tiktok:/data"]
+    profiles: [bridges]
 volumes:
   matrix-db:
