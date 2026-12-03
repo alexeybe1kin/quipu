@@ -9,6 +9,7 @@ mod lists;
 mod profile;
 mod groups;
 mod gifs;
+mod forward;
 mod ai;
 mod ai_model;
 mod clips;

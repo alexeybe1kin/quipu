@@ -1,7 +1,9 @@
 /* Per-message actions: reply, reactions, the message menu, the photo viewer, jump to a quoted message, live upserts. */
 import { withVote } from "../core/poll";
 import type { Media, Message, Reaction } from "../core/types";
+import { getBackend } from "../core/backend";
 import { call, toast } from "./actions";
+import { reason } from "./groupActions";
 import { chatById } from "./selectors";
 import { getState, setState, updateChat } from "./store";
 import type { ChatView, MsgView } from "./store";
@@ -68,6 +70,28 @@ export const closeMsgMenu = () => setState({ msgMenu: null });
 export const openInfo = (chatId: string, msgId: string) => setState({ msgMenu: null, sheet: { k: "info", id: chatId, msg: msgId } });
 export const openViewer = (m: Media) => setState({ viewer: m, msgMenu: null });
 export const closeViewer = () => setState({ viewer: null });
+
+/* ---------- Forward ---------- */
+/** Opens the chat picker for forwarding one message. */
+export const openForward = (chatId: string, msgId: string) => setState({ msgMenu: null, sheet: { k: "fwd", id: chatId, msg: msgId } });
+
+/** Sends a copy of `msgId` into each picked chat, one after another; says how it went. */
+export async function forwardTo(msgId: string, targets: string[]): Promise<void> {
+  setState({ sheet: null });
+  const b = await getBackend();
+  let sent = 0, why = "";
+  for (const id of targets) {
+    const c = chatById(getState(), id);
+    try {
+      const m = await b.forward(id, msgId, c?.cur);
+      updateChat(id, x => upsertMessage(x, m, true));
+      sent++;
+    } catch (e) { why = reason(e, "Couldn't forward. Try again") }
+  }
+  const one = targets.length === 1 ? chatById(getState(), targets[0])?.name : undefined;
+  if (sent === targets.length) toast(one ? `Forwarded to ${one}` : `Forwarded to ${sent} chats`);
+  else toast(sent ? `Forwarded to ${sent} of ${targets.length}. ${why}` : why);
+}
 
 export function copyText(t: string): void {
   setState({ msgMenu: null });

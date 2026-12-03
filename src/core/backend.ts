@@ -12,6 +12,8 @@ export interface Backend {
   getChat(id: string): Promise<Chat>;
   /** `replyTo`: id of the message this one answers. */
   send(chatId: string, text: string, pf: Platform, replyTo?: string): Promise<Message>;
+  /** Sends a copy of message `msgId` (from any chat) into `chatId`; `pf` picks the app in a merged chat. */
+  forward(chatId: string, msgId: string, pf?: Platform): Promise<Message>;
   /** Add the owner's emoji under a message, or take it away if it is already there. */
   react(chatId: string, messageId: string, key: string): Promise<void>;
   vote(chatId: string, messageId: string, answers: string[]): Promise<void>;

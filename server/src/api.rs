@@ -24,7 +24,7 @@ pub(crate) fn internal<E: std::fmt::Display>(e: E) -> (StatusCode, String) {
     tracing::error!("{e}");
     (StatusCode::INTERNAL_SERVER_ERROR, "Server error".into())
 }
-fn upstream<E: std::fmt::Display>(e: E) -> (StatusCode, String) {
+pub(crate) fn upstream<E: std::fmt::Display>(e: E) -> (StatusCode, String) {
     tracing::warn!("Matrix: {e}");
     (StatusCode::BAD_GATEWAY, "The message server did not answer".into())
 }
@@ -55,6 +55,7 @@ pub fn router(app: Arc<App>, origins: &[String]) -> Router {
         .merge(crate::profile::routes())
         .merge(crate::groups::routes())
         .merge(crate::gifs::routes())
+        .merge(crate::forward::routes())
         .merge(crate::ai::routes())
         .merge(crate::ai_model::routes())
         .merge(crate::block::routes())

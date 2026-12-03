@@ -82,6 +82,19 @@ impl Store {
         self.0.execute("DELETE FROM messages WHERE id=?1", [id]).map(|_| ())
     }
 
+    /// A message as it reads now (edits applied), for forwarding: its room and Matrix content.
+    /// None when it is unknown, deleted or still waiting to be sent.
+    pub fn current_content(&self, id: &str) -> R<Option<(String, Value)>> {
+        let found: Option<(String, Option<String>, String)> = self.0.query_row(
+            "SELECT room, content, body FROM messages WHERE id=?1 AND deleted=0 AND sched=0", [id],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+        ).optional()?;
+        Ok(found.map(|(room, content, body)| {
+            let content = content.and_then(|c| serde_json::from_str(&c).ok()).unwrap_or_else(|| crate::matrix::text_content(&body, None));
+            (room, content)
+        }))
+    }
+
     /// An edit (m.replace): the new content replaces the old, the reply link stays. Returns the room.
     pub fn edit(&self, target: &str, new_content: &Value) -> R<Option<String>> {
         type Old = (String, Option<String>, String, Option<String>);

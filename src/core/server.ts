@@ -85,6 +85,7 @@ export function serverBackend(base: string, token?: string): Backend {
     gifFavorites: () => call<Gif[]>("GET", "/gifs/favorites"),
     addGifFavorite: g => call<Gif[]>("POST", "/gifs/favorites", g),
     removeGifFavorite: gif => call<Gif[]>("DELETE", `/gifs/favorites/${id(gif)}`),
+    forward: (chatId, msgId, pf) => call<Message>("POST", `/chats/${id(chatId)}/forward`, { msg: msgId, ...(pf ? { pf } : {}) }).then(fixMsg),
     sendGif: (chatId, gif, title) => call<Message>("POST", `/chats/${id(chatId)}/gif`, { id: gif, title }).then(fixMsg),
     block: (chatId, scope: BlockScope) => call<void>("POST", `/chats/${id(chatId)}/block`, scope),
     unblock: (chatId, pf) => call<void>("POST", `/chats/${id(chatId)}/unblock`, pf ? { pf } : {}),

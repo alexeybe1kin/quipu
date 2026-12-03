@@ -19,6 +19,7 @@ import { EditMeSheet, MeMenuSheet } from "./ProfileSheet";
 import { GroupSheet } from "./GroupSheet";
 import { GifSheet } from "./GifSheet";
 import { AiSheet } from "./AiSheet";
+import { ForwardSheet } from "./ForwardSheet";
 
 const CLOSE_DRAG = 110;
 
@@ -128,6 +129,7 @@ function Body({ sh }: { sh: SheetState }) {
     case "ai": return <AiSheet />;
     case "contact": return sh.id ? <ContactSheet user={sh.id} /> : null;
     case "list": return <ListSheet id={sh.id} chat={sh.msg} />;
+    case "fwd": return sh.id && sh.msg ? <ForwardSheet from={sh.id} msgId={sh.msg} /> : null;
   }
   if (!c) return null;
   switch (sh.k) {

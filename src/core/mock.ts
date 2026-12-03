@@ -190,6 +190,11 @@ export function mockBackend(): Backend {
     linkCandidates: async () => [],
     link: async user => soloContact(user),
     unlink: async () => {},
+    forward: async (chatId, msgId, pf) => {
+      const o = chats.flatMap(c => c.msgs).find(m => m.id === msgId);
+      if (!o || o.deleted || o.poll) throw new Error(o?.poll ? "Polls can't be forwarded" : "That message is gone");
+      return addMessage(chatId, { at: NOW, ts: Date.now(), t: o.t, media: o.media, preview: o.preview, clip: o.clip, me: true, read: false, pf: pf ?? find(chatId).pf });
+    },
     schedule: async (chatId, text, at) => addMessage(chatId, { at, t: text, me: true, sched: true }),
     unschedule: async (chatId, msgId) => { chats = chats.map(c => (c.id === chatId ? { ...c, msgs: c.msgs.filter(m => m.id !== msgId) } : c)); },
     markRead: async chatId => { patch(chatId, { unread: 0 }); },

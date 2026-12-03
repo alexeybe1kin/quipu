@@ -117,3 +117,4 @@ ol.lnote{padding-left:22px}
 .gif-note{margin:18px 20px;text-align:center}
 .gif-more{display:block;margin:8px auto 0;height:40px;padding:0 18px;border-radius:20px;background:var(--surf);color:var(--text);font-weight:500}
 .gif-by{margin:10px 20px 2px;text-align:center;color:var(--text-2);font-size:12px}
+.sheet .fwd-what{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
