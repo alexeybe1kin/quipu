@@ -1,6 +1,6 @@
 /* Open chat: thread (Thread.tsx) and system cards, message menu, photo viewer, glass top bar, pinned bar (emergency, peek, streak), composer. */
 import { useLayoutEffect, useRef } from "react";
-import { back, openSheet, sendSeen, toast } from "../state/actions";
+import { back, markHandled, openSheet, sendSeen, toast } from "../state/actions";
 import { ghost, pushy, sayHi, applySuggestion, streakNow } from "../state/chatActions";
 import { cx, held, isEm, pfsOf } from "../state/selectors";
 import { useStore } from "../state/store";
@@ -38,7 +38,7 @@ function PinBar({ c, kind }: { c: ChatView; kind: "em" | "peek" | "streak" }) {
   if (kind === "em") return (
     <div className="pinb glass"><Avatar c={c} cls="xs" />
       <div className="t"><b>Needs you now · rated by AI</b><span>{(c.msgs[2] || c.msgs[c.msgs.length - 1])?.t}</span></div>
-      <button className="pbtn press" onClick={() => toast(`Opening ${PF[c.pf].name} to call ${c.name}`)}><Icon n="phone" c="s18" />Call</button></div>
+      <button className="pbtn press" onClick={markHandled}>Handled</button></div>
   );
   if (kind === "peek") return (
     <div className="pinb glass"><span className="ln" /><div className="t"><b>Peeking</b><span>{c.name} doesn't know you read this</span></div>

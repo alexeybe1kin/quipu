@@ -143,3 +143,11 @@ button.srow:hover{background:rgba(255,255,255,.035)}
 .ask-go{width:40px;height:40px;flex:none;border-radius:50%;display:grid;place-items:center;background:var(--text);color:var(--bg)}
 .ask-go:disabled{opacity:.3}
 .ask-wait{display:flex;align-items:center;gap:10px;color:var(--text-2);font-size:14px}
+/* Home sections: one card each, a count beside the title. */
+.hsec{margin-top:14px;padding:6px 12px 8px;border-radius:22px;background:var(--surf)}
+.hsec .hh{display:flex;align-items:center;gap:8px;margin:8px 2px 6px;font-size:14px;color:var(--text)}
+.hsec .hn{min-width:22px;height:22px;padding:0 7px;border-radius:11px;background:var(--surf-2);color:var(--text-2);font-size:12.5px;line-height:22px;text-align:center}
+.hsec .live{margin:0 0 6px}
+.hcalm{margin:40px 0 0;text-align:center;color:var(--text-2);font-size:16px}
+.hstat .warn{color:var(--red-t)}
+.hnote .s16{vertical-align:-3px;margin-right:6px}

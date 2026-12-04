@@ -41,7 +41,6 @@
 .live-top .tx{flex:1;min-width:0}
 .live-top b{display:block;font-weight:500;font-size:16px}
 .live-top span.s{display:block;color:var(--text-2);font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.callc{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.12);flex:none}
 .live-body{display:grid;grid-template-rows:0fr;transition:grid-template-rows .5s var(--spring)}
 .live[data-open="true"] .live-body{grid-template-rows:1fr}
 .live-body>div{overflow:hidden;min-height:0}
@@ -62,7 +61,6 @@
   .live-in .ai{margin:4px 0 0;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .live-in .la{margin-top:8px}
   .live-in .la button{height:36px;font-size:14px}
-  .live-in .la button.lcall{display:none}
 }
 
 /* ---------- Chat rows with swipe ---------- */

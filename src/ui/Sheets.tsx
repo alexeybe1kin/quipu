@@ -9,7 +9,7 @@ import { DURS, REACH, REACH_KEYS, chatById, cx, held, pfsOf } from "../state/sel
 import { useStore } from "../state/store";
 import type { AppState, ChatView, SheetState } from "../state/store";
 import { Avatar } from "./Avatar";
-import { Icon, PF, Pfb } from "./Icons";
+import { Icon, Pfb } from "./Icons";
 import { Radio, SRow, Toggle } from "./SRow";
 import { AppsSheet, AttnSheet, BlockSheet, NewSheet, PriosSheet, SortSheet } from "./SheetsMore";
 import { SchedSheet } from "./SchedSheet";
@@ -59,7 +59,6 @@ function PersonSheet({ c }: { c: ChatView }) {
         <div className="apps" style={{ marginTop: 6 }}>{pfsOf(c).map(p => <Pfb key={p} pf={p} size={28} />)}</div></div>
       <div className="ptiles">
         <button onClick={() => openChat(c.id)}><Icon n="chats" c="s20" />Message</button>
-        <button onClick={() => toast(`Calls open in ${PF[c.pf].name}`)}><Icon n="phone" c="s20" />Call</button>
         <button onClick={() => mute(c.id)}><Icon n="mute" c="s20" />{c.muted ? "Unmute" : "Mute"}</button>
       </div>
       {c.peer ? <SRow icon="user" t="Contact and linked accounts" d="Their other apps, mute per app" onClick={() => openContact(c.peer!)} /> : null}
