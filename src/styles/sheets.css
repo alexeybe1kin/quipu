@@ -118,3 +118,20 @@ ol.lnote{padding-left:22px}
 .gif-more{display:block;margin:8px auto 0;height:40px;padding:0 18px;border-radius:20px;background:var(--surf);color:var(--text);font-weight:500}
 .gif-by{margin:10px 20px 2px;text-align:center;color:var(--text-2);font-size:12px}
 .sheet .fwd-what{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* Catfish check */
+.sheet .ck-score{display:flex;align-items:baseline;gap:4px;margin:4px 20px 6px}
+.sheet .ck-score b{font-size:44px;font-weight:600;line-height:1}
+.sheet .ck-score span{color:var(--text-2);font-size:16px}
+.sheet .ck-score em{margin-left:10px;font-style:normal;font-weight:500;font-size:15px;padding:3px 10px;border-radius:12px;background:var(--surf-3)}
+.ck-score.lv-high em{background:#5a2328;color:#ffb4b4}
+.ck-score.lv-mid em{background:#4d3d1c;color:#ffd98a}
+.ck-score.lv-low em{background:#1f4029;color:#a8e6b4}
+.sheet .ck-sign,.sheet .ck-src{display:flex;align-items:center;gap:12px;margin:0 12px;padding:10px 8px;border-radius:12px;color:inherit;text-decoration:none}
+.sheet .ck-src:hover{background:var(--surf-3)}
+.sheet .ck-sign div,.sheet .ck-src div{flex:1;min-width:0;display:flex;flex-direction:column}
+.sheet .ck-sign b,.sheet .ck-src b{font-weight:500;font-size:15px}
+.sheet .ck-sign span,.sheet .ck-src span{color:var(--text-2);font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sheet .ck-sign span{white-space:normal}
+.sheet .ck-sign i,.sheet .ck-src i{flex:none;font-style:normal;color:var(--text-2);font-size:13px}
+.sheet .done svg{vertical-align:-3px;margin-right:6px}

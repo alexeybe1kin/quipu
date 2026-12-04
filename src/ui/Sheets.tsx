@@ -20,6 +20,7 @@ import { GroupSheet } from "./GroupSheet";
 import { GifSheet } from "./GifSheet";
 import { AiSheet } from "./AiSheet";
 import { ForwardSheet } from "./ForwardSheet";
+import { CheckSheet } from "./CheckSheet";
 
 const CLOSE_DRAG = 110;
 
@@ -72,6 +73,7 @@ function PersonSheet({ c }: { c: ChatView }) {
       <SRow icon="moon" t="Can reach you in Do not disturb" d="Their messages come through when a mode is on" onClick={() => toggleDndPass(c.id)} right={<Toggle on={!!c.dndPass} />} />
       <SRow icon="wand" t="AI can read this chat" d="For suggestions, summaries and emergency checks" onClick={() => toggleAi(c.id)} right={<Toggle on={!c.aiOff} />} />
       {c.streak ? <SRow icon="flame" t="Streak reminder" d={`${c.streak} days. Reminds you between 19:00 and 21:00`} onClick={() => toast("Streak reminder on")} right={<Toggle on />} /> : null}
+      {c.group ? null : <SRow icon="shield" t="Catfish check" d="Where their photo appears online, and scam signs in their messages" onClick={() => openSheet("check", c.id)} />}
       <SRow icon="hide" t="Hide from Inbox" d="Messages still arrive, quietly" onClick={() => hidePerson(c.id)} />
       <SRow icon="ban" t={`Block ${c.name}`} d="Hide forever, or block on one app or all" onClick={() => openSheet("block", c.id)} cls="danger" />
     </>
@@ -141,6 +143,7 @@ function Body({ sh }: { sh: SheetState }) {
     case "gif": return <GifSheet c={c} />;
     case "addlist": return <AddToListSheet c={c} />;
     case "info": return sh.msg ? <InfoSheet c={c} msgId={sh.msg} /> : null;
+    case "check": return <CheckSheet c={c} />;
   }
   return null;
 }

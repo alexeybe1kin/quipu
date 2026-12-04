@@ -74,3 +74,5 @@
 .mic.has{background:rgba(255,255,255,.24)}
 .mic.has .ic-send{transform:none;opacity:1}
 .mic.has .ic-mic{transform:scale(.3) rotate(90deg);opacity:0}
+.sys.ck.lv-high{box-shadow:inset 0 0 0 1px #8a3a40}
+.sys.ck.lv-mid{box-shadow:inset 0 0 0 1px #7a6330}

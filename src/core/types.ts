@@ -165,6 +165,17 @@ export interface ContactAccount {
   chat?: string;         // your one-to-one chat with this account
 }
 export interface Contact { id: number; name: string; photo?: string; muted: boolean; accounts: ContactAccount[] }
+/** Catfish check of a one-to-one chat: a 0-100 risk score, the signs behind it and where the photo was found. */
+export interface CatfishSign { t: string; d: string; w: number }
+export interface PhotoSource { url: string; title: string; site: string; full: boolean }
+export interface CatfishCheck {
+  score: number; level: "low" | "mid" | "high"; signs: CatfishSign[]; sources: PhotoSource[];
+  guess?: string | null; entities: string[];
+  /** searched; none = no profile photo; nokey = no Google Vision key on the server; failed = the search failed */
+  photo: "searched" | "none" | "nokey" | "failed"; at: number;
+}
+/** `new`: a person who wrote first, recently, and you never answered. `canSearch`: the server can search photos. */
+export interface CheckState { new: boolean; check: CatfishCheck | null; canSearch: boolean }
 export interface ContactCandidate { user: string; pf: Platform; name: string; photo?: string; chat: string }
 
 /** A GIF or sticker from GIPHY; the app builds its preview from the id (GIPHY's CDN). */

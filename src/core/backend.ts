@@ -1,4 +1,4 @@
-import type { BlockScope, Bridge, Chat, ChatListDef, Clip, Contact, MessageInfo, ContactCandidate, LoginStep, Message, Modes, Platform, ServerEvent, Me, AppMe, AiChange, AiConfig, AiTurn, Gif } from "./types";
+import type { CatfishCheck, CheckState, BlockScope, Bridge, Chat, ChatListDef, Clip, Contact, MessageInfo, ContactCandidate, LoginStep, Message, Modes, Platform, ServerEvent, Me, AppMe, AiChange, AiConfig, AiTurn, Gif } from "./types";
 
 /**
  * Everything the UI asks of the outside world goes through this interface.
@@ -74,6 +74,9 @@ export interface Backend {
   connectStart(pf: Platform, flow?: string): Promise<LoginStep>;
   connectWait(pf: Platform, loginId: string, step?: string): Promise<LoginStep>;
   /** Sends what the owner typed into a login form; the answer is the next step. */
+  /** Catfish check of a one-to-one chat: the saved result, and running it again. */
+  catfishCheck(chatId: string): Promise<CheckState>;
+  runCatfishCheck(chatId: string): Promise<CatfishCheck>;
   /** When a message was sent, delivered and read. */
   messageInfo(chatId: string, messageId: string): Promise<MessageInfo>;
   /** Fetches (once) the video behind a TikTok or Instagram link, with its caption, counts and top comments. */

@@ -12,6 +12,7 @@ import { MsgMenu } from "./MsgMenu";
 import { Thread } from "./Thread";
 import { Viewer } from "./Viewer";
 import { Emo } from "./Emoji";
+import { CheckCard } from "./CheckSheet";
 
 function Cards({ c }: { c: ChatView }) {
   if (c.flag === "new") return (
@@ -65,7 +66,7 @@ export function Chat({ c }: { c: ChatView }) {
   return (
     <>
       <div ref={thread} className={cx("thread", pin && "pinned", sug && "sug", s.replyTo && "replying")} id="thread">
-        <div className="msgs"><Thread c={c} /><Cards c={c} /></div>
+        <div className="msgs"><Thread c={c} /><CheckCard c={c} /><Cards c={c} /></div>
       </div>
       <div className="ctop">
         <button className="gc glass back press" onClick={back} aria-label="Back"><Icon n="back" /></button>

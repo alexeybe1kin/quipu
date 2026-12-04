@@ -10,6 +10,8 @@ mod profile;
 mod groups;
 mod gifs;
 mod forward;
+mod catfish;
+mod catfish_signs;
 mod ai;
 mod ai_model;
 mod clips;
@@ -131,6 +133,7 @@ async fn main() {
     tokio::spawn(scheduler(app.clone()));
     tokio::spawn(push::run(app.clone()));
     tokio::spawn(archive::load_all(app.clone()));
+    tokio::spawn(catfish::run(app.clone()));
 
     let listener = match tokio::net::TcpListener::bind(cfg.listen).await { Ok(l) => l, Err(e) => { eprintln!("listen {}: {e}", cfg.listen); std::process::exit(1) } };
     tracing::info!("social-core listening on {}", cfg.listen);

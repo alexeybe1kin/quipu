@@ -1,5 +1,5 @@
 import type { Backend } from "./backend";
-import type { BlockScope, Bridge, Chat, ChatListDef, Clip, Contact, MessageInfo, ContactCandidate, LoginStep, AppMe, AiChange, AiConfig, Gif, Me, Message, Modes, Platform, ServerEvent } from "./types";
+import type { BlockScope, Bridge, Chat, ChatListDef, Clip, Contact, MessageInfo, ContactCandidate, LoginStep, AppMe, AiChange, AiConfig, Gif, Me, Message, Modes, Platform, ServerEvent, CatfishCheck, CheckState } from "./types";
 
 /**
  * Backend that talks to social-core, the Quipu server on the home machine (Raspberry Pi).
@@ -96,6 +96,8 @@ export function serverBackend(base: string, token?: string): Backend {
     connectWait: (pf, loginId, step) => call<LoginStep>("POST", `/bridges/${pf}/login/${id(loginId)}/wait`, step ? { step } : {}),
     messageInfo: (chatId, messageId) => call<MessageInfo>("GET", `/chats/${id(chatId)}/messages/${id(messageId)}/info`)
       .then(i => ({ ...i, people: i.people?.map(p => ({ ...p, photo: abs(p.photo) })) })),
+    catfishCheck: chatId => call<CheckState>("GET", `/chats/${id(chatId)}/check`),
+    runCatfishCheck: chatId => call<CatfishCheck>("POST", `/chats/${id(chatId)}/check`),
     pushKey: () => call<{ key: string }>("GET", "/push/key").then(r => r.key),
     pushSubscribe: subscription => call<void>("POST", "/push/subscribe", { subscription }),
     pushUnsubscribe: endpoint => call<void>("POST", "/push/unsubscribe", { endpoint }),

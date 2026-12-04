@@ -1,7 +1,23 @@
 /* Mock backend: the Smart Social mock's sample people, chats and messages, kept in memory, with live events. */
 import type { Backend } from "./backend";
 import { withVote } from "./poll";
-import type { BlockScope, Bridge, Chat, ChatListDef, Contact, Message, Modes, Platform, Reaction, Gif, ReplyRef, ServerEvent, Me, AiConfig } from "./types";
+import type { BlockScope, Bridge, Chat, ChatListDef, Contact, Message, Modes, Platform, Reaction, Gif, ReplyRef, ServerEvent, Me, AiConfig, CatfishCheck } from "./types";
+
+const SAMPLE_CHECK: CatfishCheck = {
+  score: 70, level: "high", photo: "searched", at: Date.now(), guess: "male model", entities: ["Model", "Portrait photography"],
+  signs: [
+    { t: "Their photo is on 4 websites", d: "Real people's photos are rarely this widely posted. Could also be a public figure", w: 35 },
+    { t: "Photo found on Pinterest", d: "Photos from photo sites are a classic fake profile", w: 25 },
+    { t: "Sweet talk from a stranger", d: "Pet names from someone you never met", w: 10 },
+  ],
+  sources: [
+    { url: "https://www.pinterest.com/pin/0000", title: "Men's style inspiration", site: "pinterest.com", full: true },
+    { url: "https://example.com/model-portfolio", title: "Portfolio: studio portraits", site: "example.com", full: true },
+    { url: "https://example.org/blog/summer", title: "Summer looks 2026", site: "example.org", full: true },
+    { url: "https://example.net/profile/1234", title: "Profile", site: "example.net", full: true },
+    { url: "https://forum.example/thread/9", title: "Is this guy real?", site: "forum.example", full: false },
+  ],
+};
 
 /* Real GIPHY ids (their CDN needs no key), so the picker shows moving GIFs on sample data too. */
 const SAMPLE_GIFS: Gif[] = [
@@ -244,6 +260,14 @@ export function mockBackend(): Backend {
     bridges: async () => bridgeList.map(b => ({ ...b })),
     connectStart: async () => { throw new Error("Connecting an app needs your own server"); },
     connectWait: async () => { throw new Error("Connecting an app needs your own server"); },
+    /* Catfish check: Alex is the sample new person, with a photo found on Pinterest. */
+    catfishCheck: async chatId => ({ new: chatId === "alex", check: chatId === "alex" ? SAMPLE_CHECK : null, canSearch: true }),
+    runCatfishCheck: async chatId => {
+      await new Promise(r => setTimeout(r, 900));
+      if (find(chatId).group) throw new Error("Only one-to-one chats can be checked");
+      return chatId === "alex" ? { ...SAMPLE_CHECK, at: Date.now() }
+        : { score: 0, level: "low", signs: [], sources: [], entities: [], photo: "searched", at: Date.now() };
+    },
     messageInfo: async () => { throw new Error("Message info needs your own server"); },
     pushKey: async () => { throw new Error("Push needs your own server"); },
     pushSubscribe: async () => {},

@@ -17,7 +17,7 @@ export type Tab = "chats" | "home" | "settings" | "profile";
 /** The middle filter row (All / Unread / Groups), plus the Archived list. */
 export type Folder = "all" | "unread" | "groups" | "archived";
 export type SortKey = "importance" | "recent" | "unread";
-export type SheetKind = "modes" | "person" | "contact" | "row" | "chatmenu" | "sched" | "block" | "sort" | "attn" | "apps" | "prios" | "new" | "info" | "list" | "addlist" | "editme" | "memenu" | "group" | "gif" | "ai" | "fwd";
+export type SheetKind = "modes" | "person" | "contact" | "row" | "chatmenu" | "sched" | "block" | "sort" | "attn" | "apps" | "prios" | "new" | "info" | "list" | "addlist" | "editme" | "memenu" | "group" | "gif" | "ai" | "fwd" | "check";
 export interface SheetState { k: SheetKind; id?: string; msg?: string }
 export interface ToastState { id: number; text: string; undo: boolean }
 /** The message menu (Reply, reactions, Copy), opened by right-click, long-press or the bubble's action button. */
