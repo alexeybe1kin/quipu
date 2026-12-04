@@ -1,11 +1,62 @@
-# Quipu
+<p align="center">
+  <img src="assets/logo/quipu.svg" width="96" alt="Quipu logo">
+</p>
 
-One calm inbox for every messenger: WhatsApp, Instagram, Telegram, Discord and TikTok. There are no
-feeds, only people. Quipu runs on Windows, macOS, Linux, Android and in the browser, all from one
-codebase.
+<h1 align="center">Quipu</h1>
+
+<p align="center">
+  <b>One calm inbox for every messenger. No feeds, only people.</b><br>
+  WhatsApp · Instagram · Telegram · Discord · TikTok, on a server you own.
+</p>
+
+<p align="center">
+  <img alt="Tauri 2" src="https://img.shields.io/badge/Tauri-2-24C8DB?logo=tauri&logoColor=white">
+  <img alt="React 19" src="https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black">
+  <img alt="Rust" src="https://img.shields.io/badge/Rust-server%20%2B%20core-CE422B?logo=rust&logoColor=white">
+  <img alt="Matrix" src="https://img.shields.io/badge/Matrix-mautrix%20bridges-000000?logo=matrix&logoColor=white">
+  <img alt="Platforms" src="https://img.shields.io/badge/runs%20on-Windows%20·%20macOS%20·%20Linux%20·%20Android%20·%20Web-555">
+</p>
+
+<p align="center">
+  <img src="docs/shots/readme-home.png" width="100%" alt="Quipu inbox on desktop: an emergency card, people waiting on you, and every chat from every app in one list">
+</p>
 
 The name comes from the *quipu*, the knotted cord that Inca relay runners carried between towns: a
 message system without letters. Quipu ties all your threads into one cord.
+
+## What it does
+
+- **Every app, one list.** WhatsApp, Instagram, Telegram, Discord and TikTok DMs side by side, each
+  marked with its app. Reply from Quipu and it goes out through the right one.
+- **Who needs you first.** Emergencies rise to the top with a call button. A "waiting on you" line
+  lists the people you owe an answer, and the chat list says why each chat matters ("no answer in
+  3 days", "seen 3 h ago, no reply").
+- **Catfish check.** When a stranger writes, Quipu reverse-searches their profile photo (Google
+  Cloud Vision: Pinterest, stock sites, other profiles) and reads their first messages for scam
+  openers. You get a 0–100 risk score, the signs behind it and every page where the photo appears.
+- **Read without being seen.** Peek at a chat with read receipts held back, then send "seen" when
+  you're ready.
+- **Ask about your chats.** "Catch me up on today", "who is waiting for my answer?" The AI suggests
+  and drafts, and it never sends anything by itself.
+- **The everyday basics.** Scheduled send, forwarding to several chats, replies, reactions,
+  voice notes, media, and offline full-text search from an on-device cache.
+- **Yours.** Messages live on your own server (a Raspberry Pi or a small VPS), reachable only over
+  Tailscale. Nothing is exposed to the internet.
+
+<table>
+  <tr>
+    <td width="62%"><img src="docs/shots/readme-catfish.png" alt="A new Instagram contact flagged by the catfish check with a 70/100 risk score"></td>
+    <td width="19%"><img src="docs/shots/readme-phone-inbox.png" alt="Quipu inbox on a phone"></td>
+    <td width="19%"><img src="docs/shots/readme-phone-chat.png" alt="A chat on a phone with a suggested reply"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Catfish check on a new sender</sub></td>
+    <td align="center"><sub>Phone inbox</sub></td>
+    <td align="center"><sub>Suggested reply</sub></td>
+  </tr>
+</table>
+
+<sub>Screenshots show the built-in sample data, with made-up people.</sub>
 
 ## How it fits together
 
