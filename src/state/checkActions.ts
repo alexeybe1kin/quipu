@@ -2,7 +2,7 @@
    and again on request. Kept here (not in the app store) because only the chat card and the check sheet read them. */
 import { useEffect, useSyncExternalStore } from "react";
 import { getBackend } from "../core/backend";
-import type { CheckState } from "../core/types";
+import type { CheckState, NewPerson } from "../core/types";
 import { reason } from "./groupActions";
 
 export interface CheckView extends CheckState { running: boolean; error?: string }
@@ -38,4 +38,21 @@ export function useCheck(chatId: string, enabled = true): CheckView | undefined 
   const v = useSyncExternalStore(subscribe, () => views[chatId]);
   useEffect(() => { if (enabled && !views[chatId]) void load(chatId); }, [chatId, enabled]);
   return v;
+}
+
+/* New people for Home: loaded when Home shows, again after a check runs. */
+let people: NewPerson[] | null = null;
+const peopleSubs = new Set<() => void>();
+const putPeople = (p: NewPerson[]) => { people = p; peopleSubs.forEach(f => f()); };
+
+export async function loadNewPeople(): Promise<void> {
+  try { putPeople(await (await getBackend()).newPeople()); } catch { putPeople([]); /* an older server: no section */ }
+}
+
+/** Everyone new, newest first, with their check as the app knows it now (a fresh run overrides the saved one). */
+export function useNewPeople(): NewPerson[] | null {
+  const p = useSyncExternalStore(f => { peopleSubs.add(f); return () => { peopleSubs.delete(f); }; }, () => people);
+  useSyncExternalStore(subscribe, () => views);
+  useEffect(() => { void loadNewPeople(); }, []);
+  return p?.map(x => ({ ...x, check: views[x.chat]?.check ?? x.check })) ?? null;
 }

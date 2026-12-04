@@ -2,7 +2,7 @@
 import { endModes, fixBridge, openSheet } from "../state/actions";
 import { REACH, cx, downSince, isDown } from "../state/selectors";
 import { useStore } from "../state/store";
-import { Icon, PF, Pfb } from "./Icons";
+import { Icon, PF, PF_KEYS, Pfb } from "./Icons";
 
 /** One labelled mode control: who can reach you, plus a cloud when you appear offline. Always opens the Modes sheet. */
 export function ModePill() {
@@ -29,12 +29,14 @@ export function ModeBanner() {
   );
 }
 
+/** The first connected app that is down, if any. */
 export function BridgeBanner() {
   const s = useStore();
-  if (!isDown(s, "dc")) return null;
+  const pf = PF_KEYS.find(p => isDown(s, p));
+  if (!pf) return null;
   return (
-    <div className="banner"><Pfb pf="dc" size={32} cls="off" />
-      <div className="tx">{PF.dc.name} disconnected<small>{downSince(s, "dc")}. Messages there may be late</small></div>
-      <button className="bb press" onClick={fixBridge}>Fix</button></div>
+    <div className="banner"><Pfb pf={pf} size={32} cls="off" />
+      <div className="tx">{PF[pf].name} disconnected<small>{downSince(s, pf)}. Messages there may be late</small></div>
+      <button className="bb press" onClick={() => fixBridge(pf)}>Fix</button></div>
   );
 }

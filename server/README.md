@@ -19,7 +19,7 @@ the mautrix bridges, keeps its own small SQLite store, and turns Matrix into the
 - Live events over `/v1/events`: new messages, typing, read receipts, chat changes.
 - Hide (the quiet block): adds the person to the owner's Matrix `m.ignored_user_list` and drops the
   chat. They are never told.
-- One chat is one Matrix room. A room with a bridge puppet (`@whatsapp_…`, `@discord_…`) gets that
+- One chat is one Matrix room. A room with a bridge puppet (`@whatsapp_…`, `@telegram_…`) gets that
   platform; a plain Matrix room is `mx`.
 
 ## What works (stage 2: WhatsApp)

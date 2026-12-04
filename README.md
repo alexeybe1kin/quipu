@@ -6,7 +6,7 @@
 
 <p align="center">
   <b>One calm inbox for every messenger. No feeds, only people.</b><br>
-  WhatsApp · Instagram · Telegram · Discord · TikTok, on a server you own.
+  WhatsApp · Instagram · Telegram · TikTok, on a server you own.
 </p>
 
 <p align="center">
@@ -26,7 +26,7 @@ message system without letters. Quipu ties all your threads into one cord.
 
 ## What it does
 
-- **Every app, one list.** WhatsApp, Instagram, Telegram, Discord and TikTok DMs side by side, each
+- **Every app, one list.** WhatsApp, Instagram, Telegram and TikTok DMs side by side, each
   marked with its app. Reply from Quipu and it goes out through the right one.
 - **Who needs you first.** Emergencies rise to the top with a call button. A "waiting on you" line
   lists the people you owe an answer, and the chat list says why each chat matters ("no answer in
@@ -66,7 +66,7 @@ message system without letters. Quipu ties all your threads into one cord.
  │  ┌────────────────────┐  invoke  ┌────────┐  │ HTTPS  │  social-core ── Matrix homeserver ── bridges ──► │ WhatsApp
  │  │ React UI (webview) │ ───────► │  Rust  │  │  + WS  │  (owner API)    (continuwuity)      (mautrix)    │ Instagram
  │  │  src/ui, src/state │          │  core  │  │◄──────►│                                                  │ Telegram
- │  │  src/core/backend  │          │ SQLite │  │        │                                                  │ Discord …
+ │  │  src/core/backend  │          │ SQLite │  │        │                                                  │ TikTok …  
  │  └────────────────────┘          └────────┘  │        └──────────────────────────────────────────────────┘
  └──────────────────────────────────────────────┘           reached over Tailscale; never exposed publicly
 ```

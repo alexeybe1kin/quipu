@@ -2,7 +2,7 @@
 
 /** Messaging apps, bridged on the home server (mautrix bridges over Matrix).
  *  "mx" is a plain Matrix room with no bridge (for example the local test server). */
-export type Platform = "wa" | "ig" | "dc" | "tt" | "tg" | "mx";
+export type Platform = "wa" | "ig" | "tt" | "tg" | "mx";
 
 /** Who can reach you: everyone, do not disturb (urgent + emergencies), never disturb (emergencies only). */
 export type Reach = "all" | "dnd" | "never";
@@ -176,6 +176,8 @@ export interface CatfishCheck {
 }
 /** `new`: a person who wrote first, recently, and you never answered. `canSearch`: the server can search photos. */
 export interface CheckState { new: boolean; check: CatfishCheck | null; canSearch: boolean }
+/** A new person on Home: their chat and last catfish check (null until the server has run one). */
+export interface NewPerson { chat: string; check: CatfishCheck | null }
 export interface ContactCandidate { user: string; pf: Platform; name: string; photo?: string; chat: string }
 
 /** A GIF or sticker from GIPHY; the app builds its preview from the id (GIPHY's CDN). */

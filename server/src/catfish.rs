@@ -45,6 +45,12 @@ impl Store {
         self.0.query_row(&sql, params![now - NEW_FOR_MS, room], |_| Ok(())).optional().map(|o| o.is_some())
     }
 
+    /// Every new person's chat, newest first.
+    fn new_people(&self, now: i64) -> R<Vec<String>> {
+        let sql = format!("SELECT r.id FROM rooms r WHERE {NEW} ORDER BY r.last_ts DESC");
+        self.0.prepare(&sql)?.query_map([now - NEW_FOR_MS], |r| r.get(0))?.collect()
+    }
+
     /// New people's chats with no check yet, newest first.
     fn unchecked_new(&self, now: i64) -> R<Vec<String>> {
         let sql = format!("SELECT r.id FROM rooms r WHERE {NEW} AND NOT EXISTS(SELECT 1 FROM checks c WHERE c.room=r.id) ORDER BY r.last_ts DESC");
@@ -131,6 +137,17 @@ pub async fn run(app: Arc<App>) {
 }
 
 #[derive(Serialize)]
+struct NewPerson { chat: String, check: Option<Check> }
+
+/// `GET /v1/checks/new`: everyone new (for Home), with their last check.
+async fn list_new(State(app): State<Arc<App>>) -> Res<Json<Vec<NewPerson>>> {
+    let store = app.store();
+    let ids = store.new_people(crate::when::now_ms()).map_err(internal)?;
+    let people = ids.into_iter().map(|id| Ok(NewPerson { check: store.saved_check(&id)?, chat: id })).collect::<R<Vec<_>>>().map_err(internal)?;
+    Ok(Json(people))
+}
+
+#[derive(Serialize)]
 struct View { new: bool, check: Option<Check>, #[serde(rename = "canSearch")] can_search: bool }
 
 /// `GET /v1/chats/{id}/check`: whether this is a new person, and the last check.
@@ -151,7 +168,9 @@ async fn post_check(State(app): State<Arc<App>>, Path(id): Path<String>) -> Res<
     }
 }
 
-pub fn routes() -> Router<Arc<App>> { Router::new().route("/v1/chats/{id}/check", get(get_check).post(post_check)) }
+pub fn routes() -> Router<Arc<App>> {
+    Router::new().route("/v1/chats/{id}/check", get(get_check).post(post_check)).route("/v1/checks/new", get(list_new))
+}
 
 #[cfg(test)]
 mod tests {
@@ -173,6 +192,7 @@ mod tests {
         assert!(!s.is_new("!grp", 2000).unwrap(), "groups are not people");
         assert!(!s.is_new("!new", 1000 + NEW_FOR_MS + 1).unwrap(), "too long ago");
         assert_eq!(s.unchecked_new(2000).unwrap(), vec!["!new".to_string()]);
+        assert_eq!(s.new_people(2000).unwrap(), vec!["!new".to_string()]);
     }
 
     #[test]

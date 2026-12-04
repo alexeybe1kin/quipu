@@ -104,6 +104,7 @@ function ChatMenuSheet({ c }: { c: ChatView }) {
     <>
       <h3>{c.name}</h3>
       <SRow icon="user" t="Person page" d="Priority, label, read receipts, AI" onClick={() => openSheet("person", c.id)} />
+      {c.group ? null : <SRow icon="shield" t="Catfish check" d="Search the web for their photo, read their first messages for scam signs" onClick={() => openSheet("check", c.id)} />}
       <SRow icon="clock" t="Send later" d="Schedule a message" onClick={() => openSheet("sched", c.id)} />
       <SRow icon="eyeoff" t={peeking ? "Send seen now" : "Peek next time"} d="Read without read receipts" onClick={peeking ? sendSeen : peekNext} />
       {c.suggest ? <SRow icon="wand" t="AI suggestions" d="A suggested reply in grey inside the message field" onClick={() => toggleSug(c.id)} right={<Toggle on={!c.sugOff} />} /> : null}

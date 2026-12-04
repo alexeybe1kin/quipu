@@ -123,7 +123,11 @@ export function sendSeen(): void {
   toast(`${c.name} now sees that you read it`);
 }
 export const back = () => setState({ open: null, peek: null, replyTo: null, msgMenu: null });
-export const goTab = (t: Tab) => setState(s => ({ tab: t, open: isWide() ? s.open : null }));
+/** On wide screens Home and AI show in the right pane, so choosing them closes the open chat; other tabs keep it. */
+export const goTab = (t: Tab) => setState(s => {
+  const keep = isWide() && t !== "home" && t !== "ai";
+  return { tab: t, open: keep ? s.open : null, peek: keep ? s.peek : null };
+});
 export const setFolder = (f: Folder) => setState({ folder: f });
 /** Switches one app on or off in the filter row; switching off the last one turns every app back on. */
 export const togglePf = (pf: Platform) => setState(s => {
@@ -176,7 +180,7 @@ export function markHandled(): void {
   setState({ handled: true });
   toast(`${em?.name ?? "Emergency"} marked handled`, () => setState({ handled: false }));
 }
-export function fixBridge(): void {
-  setState(s => ({ bridges: s.bridges.map(b => (b.pf === "dc" ? { ...b, up: true } : b)) }));
-  toast(`${PF.dc.name} reconnected. 2 late messages arrived`);
+export function fixBridge(pf: Platform): void {
+  setState(s => ({ bridges: s.bridges.map(b => (b.pf === pf ? { ...b, up: true } : b)) }));
+  toast(`${PF[pf].name} reconnected. 2 late messages arrived`);
 }

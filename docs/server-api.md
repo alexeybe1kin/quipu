@@ -71,8 +71,8 @@ Real blocks act on the outside world, so the app asks the owner to confirm first
 
 ## Mapping to Matrix (implementation notes for social-core)
 
-- `Platform` comes from the bridge's puppet users in the room (`@whatsapp_…` → `wa`, `@discord_…` →
-  `dc`). A plain Matrix room with no bridge is `mx`.
+- `Platform` comes from the bridge's puppet users in the room (`@whatsapp_…` → `wa`, `@telegram_…` →
+  `tg`). A plain Matrix room with no bridge is `mx`.
 - Messages are Matrix events: `Message.id` is the event id, so the echo of a message the app just
   sent is recognised and not shown twice.
 - `read` with `receipt: false` sends a private receipt (`m.read.private`): it clears unread on

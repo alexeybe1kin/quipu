@@ -40,14 +40,6 @@ services:
     ports: ["127.0.0.1:29317:29317"]
     volumes: ["./telegram:/data"]
     profiles: [bridges]
-  # Discord bridge (mautrix's bridgev2 rewrite, unreleased branch build). `node dev/bridge-setup.mjs discord`.
-  discord:
-    image: dock.mau.dev/mautrix/discord:megadiscord@sha256:c92b29e0be27a8a60a6b8530b4bc00cc89315471d1cad484f18611efa9083ccb
-    restart: unless-stopped
-    depends_on: [matrix]
-    ports: ["127.0.0.1:29334:29334"]
-    volumes: ["./discord:/data"]
-    profiles: [bridges]
   # TikTok DMs: community bridge github.com/httpjamesm/matrix-tiktok with Quipu's patch (keeps renewed cookies,
   # reports a signed-out session), built locally from the matrix-tiktok checkout next to quipu/, branch quipu/cookie-refresh:
   #   docker build -t quipu/matrix-tiktok:518931d .      then `node dev/bridge-setup.mjs tiktok`.

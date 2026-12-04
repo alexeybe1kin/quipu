@@ -13,7 +13,7 @@ export interface ChatView extends Omit<Chat, "msgs"> {
   sugOff?: boolean;
 }
 
-export type Tab = "chats" | "home" | "settings" | "profile";
+export type Tab = "chats" | "home" | "ai" | "settings" | "profile";
 /** The middle filter row (All / Unread / Groups), plus the Archived list. */
 export type Folder = "all" | "unread" | "groups" | "archived";
 export type SortKey = "importance" | "recent" | "unread";

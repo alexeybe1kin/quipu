@@ -18,7 +18,6 @@ const WHERE: Partial<Record<Platform, string>> = {
   wa: "On your phone: WhatsApp, Settings, tap your name",
   ig: "In Instagram: Profile, Edit profile (Bio is the About)",
   tg: "In Telegram: Settings, Edit profile (Bio)",
-  dc: "In Discord: You, Edit profile (About me)",
 };
 
 export function EditMeSheet() {

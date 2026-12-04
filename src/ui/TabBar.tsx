@@ -1,4 +1,4 @@
-/* Floating glass tab bar with the sliding liquid indicator. Home is a tab only on phones. */
+/* Floating glass tab bar with the sliding liquid indicator: Chats, Home, AI, Settings, Profile. */
 import { useEffect, useLayoutEffect, useRef } from "react";
 import type { ReactNode } from "react";
 import { goTab } from "../state/actions";
@@ -8,7 +8,7 @@ import type { Tab } from "../state/store";
 import { MyPhoto } from "./Avatar";
 import { Icon } from "./Icons";
 
-export function TabBar({ tab, wide }: { tab: Tab; wide: boolean }) {
+export function TabBar({ tab }: { tab: Tab }) {
   const s = useStore();
   const bar = useRef<HTMLElement>(null);
   const ind = useRef<HTMLSpanElement>(null);
@@ -40,8 +40,9 @@ export function TabBar({ tab, wide }: { tab: Tab; wide: boolean }) {
   );
   return (
     <nav ref={bar} className="tabbar glass" aria-label="Main"><span ref={ind} className="ind" />
+      {t("home", <Icon n="home" />, "Home")}
       {t("chats", <Icon n="chats" />, "Chats")}
-      {wide ? null : t("home", <Icon n="home" />, "Home")}
+      {t("ai", <Icon n="wand" />, "AI")}
       {t("settings", <Icon n="gear" />, "Settings")}
       {t("profile", <MyPhoto cls="face" />, "Profile")}
     </nav>

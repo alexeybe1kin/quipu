@@ -1,10 +1,10 @@
 #!/usr/bin/env node
-// Local dev only: prepares a bridgev2 bridge (WhatsApp, Instagram, Telegram, Discord or TikTok) for the local Matrix server in dev/compose.yml.
+// Local dev only: prepares a bridgev2 bridge (WhatsApp, Instagram, Telegram or TikTok) for the local Matrix server in dev/compose.yml.
 // Telegram also needs TG_API_ID and TG_API_HASH in server/.env (your own, from https://my.telegram.org/apps).
 //   1. generates the bridge's default config in dev/<bridge>/ (git-ignored: it holds secrets)
 //   2. points it at the local homeserver, SQLite, the owner as admin, the provisioning secret from .env
 //   3. generates the appservice registration and registers it with continuwuity (admin room command)
-// Run from server/:  node dev/bridge-setup.mjs [whatsapp|instagram|telegram|discord|tiktok]     then: docker compose ... up -d <bridge>
+// Run from server/:  node dev/bridge-setup.mjs [whatsapp|instagram|telegram|tiktok]     then: docker compose ... up -d <bridge>
 
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -16,8 +16,6 @@ export const BRIDGES = {
   whatsapp: { image: "dock.mau.dev/mautrix/whatsapp:v0.2611.0", port: 29318, env: "WA" },
   instagram: { image: "dock.mau.dev/mautrix/meta:ig-v0.2611.0", port: 29330, env: "IG" },
   telegram: { image: "dock.mau.dev/mautrix/telegram:v0.2611.0", port: 29317, env: "TG" },
-  // mautrix's bridgev2 rewrite of the Discord bridge (branch megadiscord, not released yet), pinned by digest.
-  discord: { image: "dock.mau.dev/mautrix/discord:megadiscord@sha256:c92b29e0be27a8a60a6b8530b4bc00cc89315471d1cad484f18611efa9083ccb", port: 29334, env: "DC" },
   // Community bridge (github.com/httpjamesm/matrix-tiktok) with Quipu's cookie-renewal patch, built locally (see
   // compose.yml). Its image runs the bare binary, so the two setup runs pass the flags the mautrix images' start script would.
   tiktok: { image: "quipu/matrix-tiktok:518931d", port: 29380, env: "TT",

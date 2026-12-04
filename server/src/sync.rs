@@ -231,14 +231,14 @@ fn ingest(app: &App, room: &str, e: &Value, live: bool) {
 
 /// The mautrix bridge bots (`@whatsappbot:…`, `@metabot:…`, …).
 fn is_bridge_bot(user: &str) -> bool {
-    const BOTS: [&str; 6] = ["whatsappbot", "metabot", "instagrambot", "discordbot", "telegrambot", "tiktokbot"];
+    const BOTS: [&str; 5] = ["whatsappbot", "metabot", "instagrambot", "telegrambot", "tiktokbot"];
     let local = user.trim_start_matches('@').split(':').next().unwrap_or_default();
     BOTS.contains(&local)
 }
 
 /// Bridges mark contact names with the platform, like "Maya (WA)"; Quipu shows the platform as a badge.
 pub fn strip_platform_suffix(name: &str) -> String {
-    for s in [" (WA)", " (WhatsApp)", " (Instagram)", " (Discord)", " (Telegram)"] {
+    for s in [" (WA)", " (WhatsApp)", " (Instagram)", " (Telegram)"] {
         if let Some(n) = name.strip_suffix(s) { return n.to_string() }
     }
     name.to_string()

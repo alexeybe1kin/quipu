@@ -39,17 +39,17 @@ const SEED: Seed[] = [
   { id: "maya", name: "Maya", photo: photo("women/44"), pf: "wa", pfs: ["wa", "ig"], prio: 5, label: "Friends", time: "19:10", unread: 2, flag: "urg", pinned: true, typing: true,
     suggest: ["Yes, 8 works, see you there", "Running late, 8:30?"], msgs: [
     { at: "13:02", t: "you still up for tonight?", pf: "wa" }, { at: "13:03", t: "Jules got us a table at 8", pf: "wa" }, { at: "19:10", t: "so are we doing tonight or not", pf: "ig" }] },
-  { id: "priya", name: "Priya", photo: photo("women/90"), pf: "dc", prio: 4, label: "Work", time: "18:45", unread: 2, flag: "wait", wait: "Waiting 2 h",
+  { id: "priya", name: "Priya", photo: photo("women/90"), pf: "tg", prio: 4, label: "Work", time: "18:45", unread: 2, flag: "wait", wait: "Waiting 2 h",
     suggest: ["Yes, which version do you need?", "On it, before 10"], msgs: [
     { at: "18:44", t: "Can you send the slides before 10 tomorrow?" }, { at: "18:45", t: "Also can you add the Q3 numbers from the sheet Ben sent on Tuesday" }] },
   { id: "tomas", name: "Tomás", photo: photo("men/46"), pf: "ig", prio: 3, label: "Friends", time: "16:10", unread: 0, flag: "seen", seen: "3 h", msgs: [
     { at: "15:55", t: "loved your story" }, { at: "16:10", t: "are you coming on saturday?" }] },
-  { id: "jonas", name: "Jonas", photo: photo("men/12"), pf: "dc", prio: 3, label: "Work", time: "17:15", unread: 0, msgs: [
+  { id: "jonas", name: "Jonas", photo: photo("men/12"), pf: "tg", prio: 3, label: "Work", time: "17:15", unread: 0, msgs: [
     { at: "17:10", t: "pushed the fix, can you check?" }, { at: "17:15", t: "on it tomorrow morning", me: true, read: true },
     { at: "Tomorrow 09:00", t: "checked it, looks good", me: true, sched: true }] },
   { id: "alex", name: "Alex", photo: photo("men/22"), pf: "ig", prio: 1, label: "", time: "Yesterday", unread: 3, flag: "new", receipts: "hold", msgs: [
     { at: "21:02", t: "hey" }, { at: "21:20", t: "???" }, { at: "21:41", t: "why aren't you answering me. answer me now" }] },
-  { id: "kenji", name: "Kenji", photo: photo("men/75"), pf: "dc", prio: 2, label: "Friends", time: "17:45", unread: 7, muted: true, msgs: [
+  { id: "kenji", name: "Kenji", photo: photo("men/75"), pf: "tg", prio: 2, label: "Friends", time: "17:45", unread: 7, muted: true, msgs: [
     { at: "17:44", t: "anyone up for a game?" }, { at: "17:45", t: "in, give me 10 min", me: true, read: false }] },
   { id: "sam", name: "Sam", photo: photo("men/32"), pf: "wa", prio: 4, label: "Friends", time: "Wed", unread: 0, flag: "quiet", msgs: [
     { at: "Wed", t: "hey, all good? haven't heard from you", me: true, read: true }] },
@@ -144,7 +144,7 @@ export function mockBackend(): Backend {
   let chats: Chat[] = [...SEED, CLUB].map(withIds);
   let modes: Modes = { reach: "all", until: "Until I turn it off", offline: false, softLanding: true };
   const bridgeList: Bridge[] = [
-    { pf: "wa", up: true }, { pf: "ig", up: true }, { pf: "dc", up: false, since: "12 min ago" }, { pf: "tt", up: true }, { pf: "tg", up: true },
+    { pf: "wa", up: true }, { pf: "ig", up: true }, { pf: "tt", up: true }, { pf: "tg", up: false, since: "12 min ago" },
   ];
   const listeners = new Set<(e: ServerEvent) => void>();
   let seq = 100;
@@ -262,6 +262,7 @@ export function mockBackend(): Backend {
     connectWait: async () => { throw new Error("Connecting an app needs your own server"); },
     /* Catfish check: Alex is the sample new person, with a photo found on Pinterest. */
     catfishCheck: async chatId => ({ new: chatId === "alex", check: chatId === "alex" ? SAMPLE_CHECK : null, canSearch: true }),
+    newPeople: async () => [{ chat: "alex", check: SAMPLE_CHECK }],
     runCatfishCheck: async chatId => {
       await new Promise(r => setTimeout(r, 900));
       if (find(chatId).group) throw new Error("Only one-to-one chats can be checked");

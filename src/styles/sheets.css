@@ -43,7 +43,7 @@
  .desk{display:none}
 }
 @media (min-width:700px){
- .ctop .back{display:none} .toast{bottom:28px} .phone{display:none}
+ .toast{bottom:28px} .phone{display:none}
  .sheet{left:50%;right:auto;top:50%;bottom:auto;width:420px;transform:translate(-50%,-50%);animation:fade .2s}
  .sheet .grab{display:none}
 }

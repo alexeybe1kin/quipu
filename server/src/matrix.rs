@@ -231,8 +231,8 @@ pub fn text_content(body: &str, reply_to: Option<&str>) -> Value {
 /// Which messenger a room comes from, by the bridge's puppet user ids (`@whatsapp_123:...`).
 /// Plain Matrix rooms are "mx".
 pub fn platform_of(user_ids: &[String]) -> &'static str {
-    const PREFIXES: [(&str, &str); 6] = [
-        ("whatsapp_", "wa"), ("instagram_", "ig"), ("meta_", "ig"), ("discord_", "dc"), ("telegram_", "tg"), ("tiktok_", "tt"),
+    const PREFIXES: [(&str, &str); 5] = [
+        ("whatsapp_", "wa"), ("instagram_", "ig"), ("meta_", "ig"), ("telegram_", "tg"), ("tiktok_", "tt"),
     ];
     for u in user_ids {
         let local = u.trim_start_matches('@');
@@ -247,7 +247,6 @@ mod tests {
     #[test]
     fn detects_bridged_platforms() {
         assert_eq!(platform_of(&["@whatsapp_4917:home".into()]), "wa");
-        assert_eq!(platform_of(&["@discord_99:home".into()]), "dc");
         assert_eq!(platform_of(&["@maya:home".into()]), "mx");
     }
 }

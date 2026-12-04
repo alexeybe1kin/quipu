@@ -9,7 +9,7 @@ import { Icon, Logo, PF, PF_KEYS } from "./Icons";
 
 /** The colour a switch takes when its app is on (TikTok: its cyan-to-pink; its black tile is styled by `.pf-tt`). */
 const ON: Record<Platform, string> = {
-  wa: PF.wa.bg, ig: PF.ig.bg, dc: PF.dc.bg, tg: PF.tg.bg, mx: PF.mx.bg,
+  wa: PF.wa.bg, ig: PF.ig.bg, tg: PF.tg.bg, mx: PF.mx.bg,
   tt: "linear-gradient(90deg,#25F4EE,#FE2C55)",
 };
 

@@ -29,7 +29,7 @@ pub fn routes() -> Router<Arc<App>> {
 }
 
 fn app_name(pf: &str) -> &'static str {
-    match pf { "wa" => "WhatsApp", "ig" => "Instagram", "tg" => "Telegram", "dc" => "Discord", "tt" => "TikTok", "mx" => "Matrix", _ => "this app" }
+    match pf { "wa" => "WhatsApp", "ig" => "Instagram", "tg" => "Telegram", "tt" => "TikTok", "mx" => "Matrix", _ => "this app" }
 }
 
 async fn block(State(app): State<Arc<App>>, Path(id): Path<String>, Json(scope): Json<BlockScope>) -> Res<StatusCode> {
@@ -128,7 +128,6 @@ mod tests {
         assert_eq!(targets(&fam(), Some("ig")).unwrap(), vec![("!ig".to_string(), "ig".to_string())]);
         assert_eq!(targets(&fam(), None).unwrap().len(), 2); // Telegram can't block yet, so it is left out
         assert!(targets(&fam(), Some("tg")).unwrap_err().contains("can't block on Telegram"));
-        assert!(targets(&fam(), Some("dc")).unwrap_err().contains("no chat with them on Discord"));
         assert!(targets(&[("!tg".into(), "tg".into())], None).is_err());
     }
 
