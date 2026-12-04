@@ -7,6 +7,10 @@
 #
 # Secrets and settings: deploy/.env on the server (copied from server/.env, never committed). The `environment:`
 # entries below override it with the in-container addresses.
+#
+# The project name is fixed: a second copy under another name would start a second WhatsApp bridge on the same login.
+name: quipu
+
 x-logs: &logs
   logging: { driver: json-file, options: { max-size: "10m", max-file: "3" } }
 
