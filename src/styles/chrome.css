@@ -137,9 +137,10 @@ button.srow:hover{background:rgba(255,255,255,.035)}
 .ask-dots i:nth-child(2){animation-delay:.15s}.ask-dots i:nth-child(3){animation-delay:.3s}
 @keyframes ask-dot{0%,80%,100%{opacity:.3;transform:translateY(0)}40%{opacity:1;transform:translateY(-3px)}}
 @media (prefers-reduced-motion:reduce){.ask-dots i{animation:none}}
-.ask-in{flex:none;display:flex;align-items:center;gap:8px;height:52px;margin-top:8px;padding:0 6px 0 16px;border-radius:26px;color:var(--text-2)}
-.ask-in input{flex:1;min-width:0;height:100%;outline:none;font-size:16px;color:var(--text)}
-.ask-in input::placeholder{color:var(--text-2)}
+.ask-in{flex:none;display:flex;align-items:flex-end;gap:8px;min-height:52px;margin-top:8px;padding:6px 6px 6px 16px;border-radius:26px;color:var(--text-2)}
+.ask-in>svg{flex:none;margin-bottom:10px}
+.ask-in textarea{flex:1;min-width:0;resize:none;border:0;background:none;outline:none;font:inherit;font-size:16px;line-height:22px;padding:9px 0;max-height:168px;overflow-y:auto;color:var(--text);scrollbar-width:thin}
+.ask-in textarea::placeholder{color:var(--text-2)}
 .ask-go{width:40px;height:40px;flex:none;border-radius:50%;display:grid;place-items:center;background:var(--text);color:var(--bg)}
 .ask-go:disabled{opacity:.3}
 .ask-wait{display:flex;align-items:center;gap:10px;color:var(--text-2);font-size:14px}

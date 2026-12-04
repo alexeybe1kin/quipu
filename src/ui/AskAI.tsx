@@ -8,6 +8,10 @@ import { Emo } from "./Emoji";
 
 const IDEAS = ["Catch me up on today", "Who is waiting for my answer?", "What did people ask me to do?", "Any plans for this week?"];
 const MAX_QUESTION = 500;
+const MAX_FIELD_PX = 168; // about 7 lines, then the field scrolls
+
+/** Enter sends on a keyboard; on a touch screen Enter makes a new line and the button sends. */
+const enterSends = (): boolean => !window.matchMedia("(pointer: coarse)").matches;
 
 export function AskAI() {
   const { ai, aiConf } = useStore();
@@ -15,6 +19,14 @@ export function AskAI() {
   useEffect(() => { void loadAiConfig(); }, []);
   const [q, setQ] = useState("");
   const end = useRef<HTMLDivElement>(null);
+  const field = useRef<HTMLTextAreaElement>(null);
+  /* The field grows with what you type, up to MAX_FIELD_PX. */
+  useEffect(() => {
+    const el = field.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, MAX_FIELD_PX)}px`;
+  }, [q]);
   const busy = ai.some(t => t.busy);
   const last = ai[ai.length - 1];
   useEffect(() => { end.current?.scrollIntoView({ block: "end" }); }, [ai.length, last?.content]);
@@ -46,7 +58,8 @@ export function AskAI() {
       )}
       <form className="ask-in glass" onSubmit={e => { e.preventDefault(); send(); }}>
         <Icon n="ai" c="s20" />
-        <input value={q} onChange={e => setQ(e.target.value)} maxLength={MAX_QUESTION} placeholder="Ask about your messages…" aria-label="Ask about your messages" />
+        <textarea ref={field} rows={1} value={q} onChange={e => setQ(e.target.value)} maxLength={MAX_QUESTION} placeholder="Ask about your messages…" aria-label="Ask about your messages"
+          onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && enterSends()) { e.preventDefault(); send(); } }} />
         <button type="submit" className="ask-go" disabled={busy || !q.trim()} aria-label="Ask"><Icon n="send" c="s20" /></button>
       </form>
     </section>
