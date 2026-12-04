@@ -155,6 +155,20 @@ pub struct Chat {
     /// ...and the rooms it is made of, so the apps drop their separate rows.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub rooms: Vec<String>,
+    /// The owner's per-chat switches: Ask AI and the emergency check never read it; it gets through Do not
+    /// disturb; no read receipts are sent for it.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub ai_off: bool,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub dnd_pass: bool,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub no_receipts: bool,
+    /// "em" while the chat has an emergency from the last 24 hours the owner has not handled (emergency.rs).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub flag: Option<String>,
+    /// ...and the AI's one-sentence reason for it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub em_reason: Option<String>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]

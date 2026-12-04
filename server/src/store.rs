@@ -38,7 +38,7 @@ CREATE TABLE IF NOT EXISTS members(room TEXT NOT NULL, user TEXT NOT NULL, name 
 pub(crate) type R<T> = rusqlite::Result<T>;
 
 #[derive(Clone, Copy)]
-pub enum Setting { Muted, Prio, Hidden }
+pub enum Setting { Muted, Prio, Hidden, AiOff, DndPass, NoReceipts }
 
 /// What a room looks like in Matrix right now (from its state).
 pub struct RoomInfo<'a> { pub name: &'a str, pub pf: &'a str, pub photo: Option<&'a str>, pub group: bool,
@@ -54,6 +54,7 @@ impl Store {
         c.execute_batch(crate::push::SCHEMA)?;
         c.execute_batch(crate::lists::SCHEMA)?;
         c.execute_batch(crate::catfish::SCHEMA)?;
+        c.execute_batch(crate::emergency::SCHEMA)?;
         let version: i64 = c.query_row("PRAGMA user_version", [], |r| r.get(0))?;
         if version < VERSION {
             c.execute_batch("DROP TABLE IF EXISTS messages; DROP TABLE IF EXISTS reactions; DROP TABLE IF EXISTS members;
@@ -71,6 +72,11 @@ impl Store {
         let _ = c.execute("ALTER TABLE members ADD COLUMN photo TEXT", []); // their profile photo (mxc)
         let _ = c.execute("ALTER TABLE rooms ADD COLUMN peer TEXT", []); // the other person in a one-to-one chat
         let _ = c.execute("ALTER TABLE rooms ADD COLUMN archived INTEGER NOT NULL DEFAULT 0", []); // see archive.rs
+        // The owner's per-chat switches (AI off, let through Do not disturb, no read receipts) and the newest
+        // message time the emergency check has rated (emergency.rs). "Already there" errors are fine.
+        for col in ["ai_off", "dnd_pass", "no_receipts", "em_rated"] {
+            let _ = c.execute(&format!("ALTER TABLE rooms ADD COLUMN {col} INTEGER NOT NULL DEFAULT 0"), []);
+        }
         c.execute_batch(&format!("PRAGMA user_version={VERSION}"))?;
         Ok(Self(c))
     }
@@ -126,21 +132,33 @@ impl Store {
             Setting::Muted => "UPDATE rooms SET muted=?2 WHERE id=?1",
             Setting::Prio => "UPDATE rooms SET prio=?2 WHERE id=?1",
             Setting::Hidden => "UPDATE rooms SET hidden=?2 WHERE id=?1",
+            Setting::AiOff => "UPDATE rooms SET ai_off=?2 WHERE id=?1",
+            Setting::DndPass => "UPDATE rooms SET dnd_pass=?2 WHERE id=?1",
+            Setting::NoReceipts => "UPDATE rooms SET no_receipts=?2 WHERE id=?1",
         };
         Ok(self.0.execute(sql, params![room, value])? > 0)
     }
 
+    /// Rooms the owner switched AI off for: Ask AI and the emergency check never read them.
+    pub fn ai_off_rooms(&self) -> R<Vec<String>> {
+        self.0.prepare("SELECT id FROM rooms WHERE ai_off=1")?.query_map([], |r| r.get(0))?.collect()
+    }
+
     /// One room as a chat (merge.rs puts a linked person's rooms together).
     pub(crate) fn room_chat(&self, room: &str, signer: &Signer) -> R<Option<Chat>> {
-        type Row = (String, String, i64, bool, i64, i64, Option<String>, bool, Option<String>, bool);
+        type Row = (String, String, i64, bool, i64, i64, Option<String>, bool, Option<String>, bool, [bool; 3]);
         let row: Option<Row> = self.0.query_row(
-            "SELECT name,pf,prio,muted,unread,last_ts,photo,grp,peer,archived FROM rooms WHERE id=?1 AND hidden=0", [room],
-            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?, r.get(7)?, r.get(8)?, r.get(9)?)),
+            "SELECT name,pf,prio,muted,unread,last_ts,photo,grp,peer,archived,ai_off,dnd_pass,no_receipts FROM rooms WHERE id=?1 AND hidden=0",
+            [room],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?, r.get(7)?, r.get(8)?, r.get(9)?,
+                [r.get(10)?, r.get(11)?, r.get(12)?])),
         ).optional()?;
-        let Some((name, pf, prio, muted, unread, last, photo, group, peer, archived)) = row else { return Ok(None) };
+        let Some((name, pf, prio, muted, unread, last, photo, group, peer, archived, [ai_off, dnd_pass, no_receipts])) = row else { return Ok(None) };
         let msgs = self.messages(room, &pf, group, signer)?;
         let time = if last > 0 { when::label(last, chrono::Local::now()) } else { String::new() };
         let photo = photo.and_then(|p| signer.path(&p, Some((96, 96))));
-        Ok(Some(Chat { id: room.to_string(), name, pf, photo, group, peer, prio, time, unread, muted, archived, msgs, pfs: vec![], rooms: vec![] }))
+        let em_reason = self.open_emergency(room, when::now_ms())?;
+        Ok(Some(Chat { id: room.to_string(), name, pf, photo, group, peer, prio, time, unread, muted, archived, msgs, pfs: vec![], rooms: vec![],
+            ai_off, dnd_pass, no_receipts, flag: em_reason.as_ref().map(|_| "em".to_string()), em_reason }))
     }
 }

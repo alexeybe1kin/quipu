@@ -103,7 +103,9 @@ export interface Chat {
   typing?: boolean;
   streak?: number;
   dndPass?: boolean;   // may reach you in Do not disturb
-  receipts?: "hold";   // read receipts held for this chat
+  receipts?: "hold";   // read receipts held for this chat (sample data)
+  noReceipts?: boolean; // read receipts off for this chat (saved on the server)
+  emReason?: string;    // why the AI rated it an emergency (with flag "em")
   aiOff?: boolean;
   suggest?: string[];  // AI reply suggestions, shown as grey text in the field
   msgs: Message[];
@@ -185,3 +187,8 @@ export interface Gif { id: string; title: string; w: number; h: number; sticker?
 
 /** A service key in Settings > Keys: whether it is set (the value never comes back), and whether it came from the server file. */
 export interface KeyInfo { id: string; name: string; help: string; set: boolean; fromFile: boolean }
+
+/** One emergency the AI found, for the emergency log. */
+export interface EmergencyEntry { id: number; chat: string; name: string; pf: Platform; ts: number; reason: string; quote: string; handled: boolean }
+/** Per-chat switches the server keeps. */
+export interface ChatFlags { aiOff?: boolean; dndPass?: boolean; noReceipts?: boolean }

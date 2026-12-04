@@ -1,4 +1,4 @@
-import type { CatfishCheck, CheckState, NewPerson, BlockScope, Bridge, Chat, ChatListDef, Clip, Contact, MessageInfo, ContactCandidate, LoginStep, Message, Modes, Platform, ServerEvent, Me, AppMe, AiChange, AiConfig, AiTurn, Gif, KeyInfo } from "./types";
+import type { CatfishCheck, CheckState, NewPerson, BlockScope, Bridge, Chat, ChatListDef, Clip, Contact, MessageInfo, ContactCandidate, LoginStep, Message, Modes, Platform, ServerEvent, Me, AppMe, AiChange, AiConfig, AiTurn, Gif, KeyInfo, ChatFlags, EmergencyEntry } from "./types";
 
 /**
  * Everything the UI asks of the outside world goes through this interface.
@@ -33,6 +33,11 @@ export interface Backend {
   setMuted(chatId: string, muted: boolean): Promise<void>;
   setArchived(chatId: string, archived: boolean): Promise<void>;
   setPriority(chatId: string, prio: number): Promise<void>;
+  /** AI may read it, may reach you in modes, read receipts off. */
+  setChatFlags(chatId: string, flags: ChatFlags): Promise<void>;
+  /** The emergency log (newest first), and marking a chat's emergencies handled. */
+  emergencies(): Promise<EmergencyEntry[]>;
+  handleEmergency(chatId: string): Promise<void>;
   /** The owner's chat lists; every change answers with all of them. */
   lists(): Promise<ChatListDef[]>;
   createList(name: string, chats: string[]): Promise<ChatListDef[]>;

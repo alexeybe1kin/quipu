@@ -16,8 +16,10 @@ const EMPTY: MsgView = { id: "", at: "", t: "" };
 export const chatById = (s: AppState, id?: string | null): ChatView | undefined =>
   id ? s.chats.find(c => c.id === id) : undefined;
 export const last = (c: ChatView): MsgView => c.msgs.filter(m => !m.sched).slice(-1)[0] ?? EMPTY;
-export const isEm = (c: ChatView, s: AppState): boolean => c.flag === "em" && !s.handled;
-export const held = (c: ChatView, s: AppState): boolean => s.modes.offline || c.receipts === "hold";
+export const isEm = (c: ChatView, _s?: AppState): boolean => c.flag === "em";
+/** Read receipts off for this chat (saved on the server; sample data uses receipts: "hold"). */
+export const noReceipts = (c: ChatView): boolean => !!c.noReceipts || c.receipts === "hold";
+export const held = (c: ChatView, s: AppState): boolean => s.modes.offline || noReceipts(c);
 export const pfsOf = (c: ChatView): Platform[] => c.pfs || [c.pf];
 export const isDown = (s: AppState, pf: Platform): boolean => s.bridges.some(b => b.pf === pf && !b.up && !b.unlinked);
 /** Bridges with an account connected (an unlinked bridge only offers Connect). */

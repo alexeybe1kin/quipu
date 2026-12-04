@@ -1,14 +1,17 @@
 /* Settings pages about people: who can reach you in Do not disturb, privacy per chat, priorities and chat lists.
    Every page shows the people a setting is on for, plus a search to add someone, so nothing is hidden in a long list. */
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { getBackend } from "../core/backend";
+import type { EmergencyEntry } from "../core/types";
+import { reason } from "../state/groupActions";
 import type { ReactNode } from "react";
-import { openPage, setOffline } from "../state/actions";
+import { handleEmergency, openChat, openPage, setOffline } from "../state/actions";
 import { setPrio, toggleAi, toggleDndPass, toggleReceipts } from "../state/chatActions";
-import { cx } from "../state/selectors";
+import { chatById, cx, noReceipts } from "../state/selectors";
 import { useStore } from "../state/store";
 import type { ChatView } from "../state/store";
 import { Avatar } from "./Avatar";
-import { Icon } from "./Icons";
+import { Icon, PF } from "./Icons";
 import { SRow, Toggle } from "./SRow";
 
 const SEARCH_MAX = 20;
@@ -48,12 +51,54 @@ function PeopleSwitch({ title, on, flip, empty, add }: { title: string; on: (c: 
   );
 }
 
+/** "14:05" today, "Yesterday 14:05", else "3 Dec 14:05". */
+function when(ts: number): string {
+  const d = new Date(ts), now = new Date();
+  const hm = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  const day = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const ago = Math.round((day(now) - day(d)) / 86_400_000);
+  return ago === 0 ? hm : ago === 1 ? `Yesterday ${hm}` : `${d.toLocaleDateString([], { day: "numeric", month: "short" })} ${hm}`;
+}
+
+/** Every emergency the AI found, newest first: who, when, why, their words, and whether it is handled. */
+function EmergencyLog() {
+  const s = useStore();
+  const [log, setLog] = useState<EmergencyEntry[] | null>(null);
+  const [err, setErr] = useState("");
+  const open = s.chats.filter(c => c.flag === "em").map(c => c.id).join();
+  useEffect(() => {
+    void (async () => { try { setLog(await (await getBackend()).emergencies()); setErr(""); } catch (e) { setErr(reason(e, "Couldn't load the log")); } })();
+  }, [open]);
+  return (
+    <>
+      <div className="sec">Log{log?.length ? ` · ${log.length}` : ""}</div>
+      {err ? <p className="sd ask-err" role="alert">{err}</p> : null}
+      {log && !log.length ? <p className="sd">No emergencies yet. When the AI rates a message an emergency, it shows here.</p> : null}
+      {log?.map(e => {
+        const c = chatById(s, e.chat);
+        return (
+          <div key={e.id} className={cx("emlog", !e.handled && "open")}>
+            <button className="emlog-main" onClick={() => c && openChat(c.id)} disabled={!c}>
+              {c ? <Avatar c={c} cls="xs" /> : <span className="sq"><Icon n="siren" /></span>}
+              <span className="emlog-tx"><span className="emlog-top"><b>{c?.name ?? e.name}</b><span>{PF[e.pf]?.name} · {when(e.ts)}</span></span>
+                <span className="emlog-why">{e.reason}</span>{e.quote ? <q>{e.quote}</q> : null}</span>
+            </button>
+            {e.handled ? <span className="emlog-st"><Icon n="check" c="s14" />Handled</span>
+              : <button className="kbtn" onClick={() => handleEmergency(e.chat)}>Mark handled</button>}
+          </div>
+        );
+      })}
+    </>
+  );
+}
+
 export function EmergencyPage() {
   return (
     <>
-      <p className="sd">When Do not disturb or another mode is on, only emergencies and these people come through.</p>
+      <p className="sd">The AI reads new messages as they arrive. When one is an emergency, it comes through every mode, is sent to your phone and stays pinned on Home until you mark it handled.</p>
       <div className="sec">What counts as an emergency</div>
-      <SRow icon="siren" t="Rated urgent by AI" d="Someone in danger, an accident, or an urgent call for help. It always comes through and stays pinned on Home until you mark it handled" />
+      <SRow icon="siren" t="Someone in danger or asking for urgent help" d="An accident, someone hurt or ill, a crime, a family crisis, “call me now, it's urgent”. Not deadlines, plans, sales or jokes. Chats the AI can't read are never checked" />
+      <EmergencyLog />
       <PeopleSwitch title="People who can always reach you" on={c => !!c.dndPass} flip={toggleDndPass}
         empty="Nobody yet. Add family or anyone who must reach you." add="Add someone" />
     </>
@@ -67,7 +112,7 @@ export function PrivacyPage() {
       <div className="sec">Everywhere</div>
       <SRow icon="cloud" t="Appear offline" d="Nobody sees you online, typing or reading" onClick={() => setOffline(!modes.offline)} right={<Toggle on={modes.offline} />} />
       <SRow icon="eyeoff" t="Peek" d="Open a chat from its menu with Peek to read without sending read receipts" />
-      <PeopleSwitch title="No read receipts for" on={c => c.receipts === "hold"} flip={toggleReceipts}
+      <PeopleSwitch title="No read receipts for" on={noReceipts} flip={toggleReceipts}
         empty="Everyone sees when you read their messages." add="Turn off read receipts for…" />
       <PeopleSwitch title="AI can't read" on={c => !!c.aiOff} flip={toggleAi}
         empty="AI can read every chat for answers and emergency checks." add="Keep a chat away from AI…" />

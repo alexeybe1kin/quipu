@@ -3,9 +3,9 @@ import type { Platform } from "../core/types";
 import { PF } from "../ui/Icons";
 import { inSentence } from "../ui/format";
 import { getBackend } from "../core/backend";
-import { call, openChat, toast } from "./actions";
+import { call, handleEmergency, openChat, toast } from "./actions";
 import { reason } from "./groupActions";
-import { chatById, held, isEm } from "./selectors";
+import { chatById, held, isEm, noReceipts } from "./selectors";
 import { getState, setState, updateChat } from "./store";
 import type { ChatView, MsgView } from "./store";
 
@@ -38,10 +38,7 @@ export function send(): void {
   updateChat(c.id, x => ({ ...x, flag: x.flag === "em" ? x.flag : undefined, suggest: undefined, typing: false, peeked: false }));
   setState({ draft: "", peek: null, replyTo: null });
   call(b => b.send(c.id, text, pf, replyTo).then(m => updateChat(c.id, x => appendFresh(x, m))));
-  if (isEm(c, s)) {
-    setState({ handled: true });
-    toast(`Sent. ${c.name}'s emergency marked handled`, () => setState({ handled: false }));
-  }
+  if (isEm(c, s)) handleEmergency(c.id, `Sent. ${c.name}'s emergency marked handled`);
 }
 
 export function sayHi(id: string): void { openChat(id); setState({ draft: "hey! how have you been?" }); }
@@ -127,9 +124,17 @@ export function archive(id: string): void {
 export function pin(id: string): void { updateChat(id, x => ({ ...x, pinned: !x.pinned })); setState({ sheet: null }); }
 export function setPrio(id: string, prio: number): void { updateChat(id, x => ({ ...x, prio })); call(b => b.setPriority(id, prio)); }
 export const setLabel = (id: string, label: string) => updateChat(id, x => ({ ...x, label }));
-export const toggleReceipts = (id: string) => updateChat(id, x => ({ ...x, receipts: x.receipts === "hold" ? undefined : "hold" }));
-export const toggleDndPass = (id: string) => updateChat(id, x => ({ ...x, dndPass: !x.dndPass }));
-export const toggleAi = (id: string) => updateChat(id, x => ({ ...x, aiOff: !x.aiOff }));
+/** Flips a per-chat switch here and saves it on the server (so it survives a reload and the server's AI checks see it). */
+function flipFlag(id: string, k: "aiOff" | "dndPass" | "noReceipts"): void {
+  const c = chatById(getState(), id);
+  if (!c) return;
+  const on = k === "noReceipts" ? !noReceipts(c) : !c[k];
+  updateChat(id, x => ({ ...x, [k]: on, ...(k === "noReceipts" ? { receipts: undefined } : {}) }));
+  call(b => b.setChatFlags(id, { [k]: on }));
+}
+export const toggleReceipts = (id: string) => flipFlag(id, "noReceipts");
+export const toggleDndPass = (id: string) => flipFlag(id, "dndPass");
+export const toggleAi = (id: string) => flipFlag(id, "aiOff");
 export const toggleSug = (id: string) => updateChat(id, x => ({ ...x, sugOff: !x.sugOff }));
 
 /* ---------- Hide and block (Undo puts the chat back where it was) ---------- */

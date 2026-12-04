@@ -1,5 +1,5 @@
 import type { Backend } from "./backend";
-import type { BlockScope, Bridge, Chat, ChatListDef, Clip, Contact, MessageInfo, ContactCandidate, LoginStep, AppMe, AiChange, AiConfig, Gif, Me, Message, Modes, Platform, ServerEvent, CatfishCheck, NewPerson, CheckState, KeyInfo } from "./types";
+import type { BlockScope, Bridge, Chat, ChatListDef, Clip, Contact, MessageInfo, ContactCandidate, LoginStep, AppMe, AiChange, AiConfig, Gif, Me, Message, Modes, Platform, ServerEvent, CatfishCheck, NewPerson, CheckState, KeyInfo, EmergencyEntry } from "./types";
 
 /**
  * Backend that talks to social-core, the Quipu server on the home machine (Raspberry Pi).
@@ -65,6 +65,9 @@ export function serverBackend(base: string, token?: string): Backend {
     setMuted: (chatId, muted) => call<void>("PATCH", `/chats/${id(chatId)}`, { muted }),
     setArchived: (chatId, archived) => call<void>("PATCH", `/chats/${id(chatId)}`, { archived }),
     setPriority: (chatId, prio) => call<void>("PATCH", `/chats/${id(chatId)}`, { prio }),
+    setChatFlags: (chatId, flags) => call<void>("PATCH", `/chats/${id(chatId)}`, flags),
+    emergencies: () => call<EmergencyEntry[]>("GET", "/emergencies"),
+    handleEmergency: chatId => call<void>("POST", `/chats/${id(chatId)}/handled`),
     lists: () => call<ChatListDef[]>("GET", "/lists"),
     createList: (name, chats) => call<ChatListDef[]>("POST", "/lists", { name, chats }),
     updateList: (listId, patch) => call<ChatListDef[]>("PATCH", `/lists/${id(listId)}`, patch),

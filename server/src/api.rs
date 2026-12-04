@@ -60,6 +60,7 @@ pub fn router(app: Arc<App>, origins: &[String]) -> Router {
         .merge(crate::ai_model::routes())
         .merge(crate::keys::routes())
         .merge(crate::block::routes())
+        .merge(crate::emergency::routes())
         .route("/v1/bridges/{pf}/login", post(login_start))
         .route("/v1/bridges/{pf}/login/{id}/wait", post(login_wait))
         .route("/v1/bridges/{pf}/login/{id}/cancel", post(login_cancel))
@@ -223,7 +224,9 @@ async fn read(State(app): State<Arc<App>>, Path(id): Path<String>, Json(b): Json
 }
 
 #[derive(Deserialize)]
-struct ChatPatch { muted: Option<bool>, prio: Option<i64>, archived: Option<bool> }
+#[serde(rename_all = "camelCase")]
+struct ChatPatch { muted: Option<bool>, prio: Option<i64>, archived: Option<bool>,
+    ai_off: Option<bool>, dnd_pass: Option<bool>, no_receipts: Option<bool> }
 
 async fn patch_chat(State(app): State<Arc<App>>, Path(id): Path<String>, Json(b): Json<ChatPatch>) -> Res<StatusCode> {
     known(&app, &id)?;
@@ -231,6 +234,9 @@ async fn patch_chat(State(app): State<Arc<App>>, Path(id): Path<String>, Json(b)
     for room in rooms_of(&app, &id)? {
         if let Some(p) = b.prio { app.store().set_flag(&room, Setting::Prio, p).map_err(internal)?; }
         if let Some(m) = b.muted { app.store().set_flag(&room, Setting::Muted, m as i64).map_err(internal)?; }
+        for (v, s) in [(b.ai_off, Setting::AiOff), (b.dnd_pass, Setting::DndPass), (b.no_receipts, Setting::NoReceipts)] {
+            if let Some(v) = v { app.store().set_flag(&room, s, v as i64).map_err(internal)?; }
+        }
         if let Some(a) = b.archived { crate::archive::set(&app, &room, a).await.map_err(upstream)?; }
     }
     Ok(StatusCode::NO_CONTENT)

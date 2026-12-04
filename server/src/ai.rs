@@ -2,7 +2,7 @@
 //! ai_model.rs): Ollama on this computer by default, so the messages never leave it, or a model API the owner
 //! connected, which then receives the messages picked for each question. social-core picks them (chats
 //! named in it, messages with its words, else the latest), and streams the answer over the event socket.
-//! Chats the owner switched AI off for are skipped (the app sends them).
+//! Chats the owner switched AI off for are skipped (the app sends them, and the server keeps its own list).
 
 use crate::App;
 use crate::ai_model::Conf;
@@ -230,7 +230,8 @@ fn system_prompt(messages: &str, days: u32) -> String {
 async fn ask(State(app): State<Arc<App>>, Json(b): Json<Ask>) -> Res<Json<Started>> {
     let question = b.question.trim().to_string();
     if question.is_empty() || question.chars().count() > MAX_QUESTION { return Err(bad("Ask in up to 500 characters")) }
-    let skip: HashSet<String> = b.skip.into_iter().collect();
+    let mut skip: HashSet<String> = b.skip.into_iter().collect();
+    skip.extend(app.store().ai_off_rooms().map_err(crate::api::internal)?); // the server's own list, too
     let conf = crate::ai_model::load(&app);
     let from = since(conf.days, crate::when::now_ms());
     let msgs = context(&app.store(), &question, &skip, budget(&conf), from).map_err(crate::api::internal)?;

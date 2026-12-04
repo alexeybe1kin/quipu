@@ -2,7 +2,7 @@
    Pages open full screen on phones and in the right pane on wide screens (SettingsPage). */
 import type { ReactNode } from "react";
 import { goTab, openPage } from "../state/actions";
-import { REACH, cx, isDown, linkedBridges } from "../state/selectors";
+import { REACH, cx, isDown, linkedBridges, noReceipts } from "../state/selectors";
 import { notifyState, toggleNotify } from "../state/notify";
 import type { NotifyState } from "../state/notify";
 import { useLock } from "../state/lock";
@@ -41,7 +41,7 @@ export function Settings() {
   const apps = !linked.length ? "None connected yet"
     : down.length ? `${down.map(b => PF[b.pf].name).join(", ")} disconnected` : `All ${linked.length} connected`;
   const pass = s.chats.filter(c => c.dndPass).length;
-  const noReceipts = s.chats.filter(c => c.receipts === "hold").length;
+  const offReceipts = s.chats.filter(noReceipts).length;
   const starred = s.chats.filter(c => c.prio >= 4).length;
   const notify = notifyState();
   return (
@@ -65,7 +65,7 @@ export function Settings() {
       </div>
       <div className="grp">
         <Row k="lock" sq="shield" t="App lock" d={!lock.enabled ? "Off" : lock.bio ? "PIN and fingerprint" : "PIN"} />
-        <Row k="privacy" sq="eye" t="Privacy" d={`${s.modes.offline ? "Appear offline. " : ""}${noReceipts ? `No read receipts for ${noReceipts}` : "Read receipts on for everyone"}`} />
+        <Row k="privacy" sq="eye" t="Privacy" d={`${s.modes.offline ? "Appear offline. " : ""}${offReceipts ? `No read receipts for ${offReceipts}` : "Read receipts on for everyone"}`} />
       </div>
       <div className="grp">
         <Row k="folders" sq="folder" t="Chat lists" d={s.lists.length ? s.lists.map(l => l.name).join(", ") : "Family, Friends, Work…"} />

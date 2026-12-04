@@ -117,7 +117,7 @@ export function shouldNotify(c: ChatView, m: Message, s: AppState): boolean {
   if (m.me || m.sched || m.notice || c.muted) return false;
   const watching = s.open === c.id && document.visibilityState === "visible" && document.hasFocus();
   if (watching) return false;
-  const em = c.flag === "em" && !s.handled;
+  const em = c.flag === "em";
   if (s.modes.reach === "never") return em;
   if (s.modes.reach === "dnd") return em || c.flag === "urg";
   return true;

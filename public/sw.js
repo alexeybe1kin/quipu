@@ -8,10 +8,11 @@ self.addEventListener("push", e => {
   try { d = e.data ? e.data.json() : {}; } catch { d = { body: e.data ? e.data.text() : "" }; }
   e.waitUntil((async () => {
     const wins = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-    if (d.chatId && wins.some(w => w.visibilityState === "visible")) return; // the open app shows it
+    if (d.chatId && !d.em && wins.some(w => w.visibilityState === "visible")) return; // the open app shows it (emergencies always show)
     await self.registration.showNotification(d.title || "Quipu", {
       body: d.body || "", tag: d.chatId || "quipu", renotify: !!d.chatId,
       icon: "/quipu-128.png", badge: "/quipu-badge.png", data: { chatId: d.chatId || null },
+      requireInteraction: !!d.em, vibrate: d.em ? [300, 150, 300, 150, 300] : undefined,
     });
   })());
 });

@@ -62,6 +62,8 @@ impl Conf {
         }
     }
     pub fn is_local(&self) -> bool { self.provider == "ollama" }
+    /// The provider wants a key and none is saved, so nothing can be asked yet.
+    pub fn missing_key(&self) -> bool { self.key.is_empty() && provider(&self.provider).is_some_and(|p| p.key) }
     pub fn name(&self) -> String {
         if self.provider == "custom" { host(&self.url) } else { provider(&self.provider).map(|p| p.name.to_string()).unwrap_or_default() }
     }

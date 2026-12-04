@@ -1,5 +1,5 @@
 /* Emergency live capsule: collapsed it shows who needs you; open it shows their last messages, why it was rated urgent, and Reply / Handled. */
-import { markHandled, openChat } from "../state/actions";
+import { handleEmergency, openChat } from "../state/actions";
 import { REACH, isEm } from "../state/selectors";
 import { useStore } from "../state/store";
 import { Avatar } from "./Avatar";
@@ -9,7 +9,7 @@ export function LiveCapsule({ open, onToggle }: { open: boolean; onToggle: () =>
   const s = useStore();
   const em = s.chats.find(c => isEm(c, s));
   if (!em) return null;
-  const how = s.modes.reach === "all" ? "Rated urgent by AI" : "Got through " + REACH[s.modes.reach].name;
+  const how = (em.emReason ? `AI: ${em.emReason}` : "Rated an emergency by AI") + (s.modes.reach === "all" ? "" : `. Got through ${REACH[s.modes.reach].name}`);
   const unread = em.unread ? `${em.unread} unread` : "unread";
   return (
     <div className="live glass" data-open={open} role="alert">
@@ -23,7 +23,7 @@ export function LiveCapsule({ open, onToggle }: { open: boolean; onToggle: () =>
         <p className="ai">{how}</p>
         <div className="la">
           <button className="press" onClick={() => openChat(em.id)}>Reply</button>
-          <button className="press" onClick={markHandled}>Handled</button>
+          <button className="press" onClick={() => handleEmergency(em.id)}>Handled</button>
         </div>
       </div></div></div>
     </div>

@@ -1,7 +1,7 @@
 //! Push notifications for when no Quipu app is open: Web Push (RFC 8030 with RFC 8291 encryption and
 //! RFC 8292 VAPID). A browser or installed web app subscribes through its push service; the same
 //! protocol serves UnifiedPush endpoints later. The push service only sees an encrypted blob.
-//! Pushes follow Modes (only "Everyone" pushes: the server does not rate urgency yet) and mutes.
+//! Pushes follow Modes (only "Everyone" pushes) and mutes; an emergency (emergency.rs) pushes whatever they say.
 
 use crate::App;
 use crate::api::{Res, bad, internal};
@@ -75,13 +75,21 @@ fn payload(app: &App, room: &str, m: &Message) -> Option<Value> {
     let (name, group, muted) = store.room_brief(room).ok().flatten()?;
     let reach = store.get("modes").ok().flatten()
         .and_then(|s| serde_json::from_str::<crate::model::Modes>(&s).ok()).unwrap_or_default().reach;
-    if muted || reach != "all" { return None }
+    // A mode holds everyone back except the people the owner lets through (Settings > Emergencies).
+    if muted || (reach != "all" && !store.passes_modes(room).unwrap_or(false)) { return None }
     let title = match (&m.who, group) { (Some(w), true) => format!("{w} · {name}"), _ => name };
     let mut body = if !m.t.is_empty() { m.t.clone() }
         else if let Some(p) = &m.poll { format!("Poll: {}", p.q) }
         else if m.media.is_some() { "Attachment".into() } else { "New message".into() };
     if body.chars().count() > MAX_BODY { body = body.chars().take(MAX_BODY - 1).collect::<String>() + "…" }
     Some(json!({ "chatId": room, "id": m.id, "title": title, "body": body }))
+}
+
+impl Store {
+    /// The owner lets this chat reach them while a mode is on.
+    fn passes_modes(&self, room: &str) -> R<bool> {
+        self.0.query_row("SELECT dnd_pass FROM rooms WHERE id=?1", [room], |r| r.get(0))
+    }
 }
 
 /// Hands notifications to the sender task, so the sync loop never waits on a push service.
@@ -97,6 +105,15 @@ pub fn notify(app: &App, room: &str, m: &Message) {
     let _ = app.push.tx.send(body.to_string());
     let s = |k: &str| body[k].as_str().unwrap_or_default().to_string();
     app.emit(crate::model::Event::Notify { chat_id: room.into(), id: s("id"), title: s("title"), body: s("body") });
+}
+
+/// Pushes an emergency to every device and the Android service, ignoring Modes and mutes. `em: true` marks it.
+pub fn notify_emergency(app: &App, chat_id: &str, id: &str, title: &str, body: &str) {
+    let mut body = body.to_string();
+    if body.chars().count() > MAX_BODY { body = body.chars().take(MAX_BODY - 1).collect::<String>() + "…" }
+    let v = json!({ "chatId": chat_id, "id": id, "title": title, "body": body, "em": true });
+    let _ = app.push.tx.send(v.to_string());
+    app.emit(crate::model::Event::Notify { chat_id: chat_id.into(), id: id.into(), title: title.into(), body });
 }
 
 /// Sends queued notifications, one at a time.

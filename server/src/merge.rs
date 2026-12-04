@@ -89,6 +89,10 @@ pub fn merge(parts: Vec<Chat>) -> Option<Chat> {
         out.unread += c.unread;
         out.prio = out.prio.max(c.prio);
         out.photo = out.photo.take().or(c.photo.take());
+        out.ai_off |= c.ai_off;
+        out.dnd_pass |= c.dnd_pass;
+        out.no_receipts |= c.no_receipts;
+        if out.flag.is_none() && c.flag.is_some() { (out.flag, out.em_reason) = (c.flag.take(), c.em_reason.take()) }
         for m in &mut c.msgs { m.pf = Some(c.pf.clone()) }
         out.msgs.append(&mut c.msgs);
     }
@@ -124,7 +128,8 @@ mod tests {
     fn msg(id: &str, ts: i64) -> Message { Message { id: id.into(), ts: Some(ts), t: id.into(), ..Default::default() } }
     fn chat(id: &str, pf: &str, unread: i64, msgs: Vec<Message>) -> Chat {
         Chat { id: id.into(), name: id.into(), pf: pf.into(), photo: None, group: false, prio: 0, time: format!("t{id}"), unread,
-            peer: None, muted: false, archived: false, msgs, pfs: vec![], rooms: vec![] }
+            peer: None, muted: false, archived: false, msgs, pfs: vec![], rooms: vec![],
+            ai_off: false, dnd_pass: false, no_receipts: false, flag: None, em_reason: None }
     }
 
     #[test]

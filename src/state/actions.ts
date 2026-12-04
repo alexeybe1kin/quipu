@@ -180,10 +180,12 @@ export function endModes(): void {
 }
 
 /* ---------- Emergency, bridges ---------- */
-export function markHandled(): void {
-  const em = getState().chats.find(c => c.flag === "em");
-  setState({ handled: true });
-  toast(`${em?.name ?? "Emergency"} marked handled`, () => setState({ handled: false }));
+/** Marks a chat's emergency handled: off Home and the pinned bar here, and on the server (the log keeps it). */
+export function handleEmergency(id: string, note?: string): void {
+  const c = getState().chats.find(x => x.id === id);
+  updateChat(id, x => ({ ...x, flag: undefined, emReason: undefined }));
+  call(b => b.handleEmergency(id));
+  toast(note ?? `${c?.name ?? "Emergency"} marked handled`);
 }
 export function fixBridge(pf: Platform): void {
   setState(s => ({ bridges: s.bridges.map(b => (b.pf === pf ? { ...b, up: true } : b)) }));
