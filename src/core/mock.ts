@@ -1,7 +1,7 @@
 /* Mock backend: the Smart Social mock's sample people, chats and messages, kept in memory, with live events. */
 import type { Backend } from "./backend";
 import { withVote } from "./poll";
-import type { BlockScope, Bridge, Chat, ChatListDef, Contact, Message, Modes, Platform, Reaction, Gif, ReplyRef, ServerEvent, Me, AiConfig, CatfishCheck } from "./types";
+import type { BlockScope, Bridge, Chat, ChatListDef, Contact, Message, Modes, Platform, Reaction, Gif, ReplyRef, ServerEvent, Me, AiConfig, CatfishCheck, KeyInfo } from "./types";
 
 const SAMPLE_CHECK: CatfishCheck = {
   score: 70, level: "high", photo: "searched", at: Date.now(), guess: "male model", entities: ["Model", "Portrait photography"],
@@ -150,6 +150,12 @@ export function mockBackend(): Backend {
   let seq = 100;
   let lists: ChatListDef[] = [];
   let me: Me = { name: "You" };
+  let keys: KeyInfo[] = [
+    { id: "vision", name: "Google Vision API key", help: "Catfish check: searches the web for a new person's photo", set: false, fromFile: false },
+    { id: "giphy", name: "GIPHY API key", help: "GIF and sticker search", set: true, fromFile: true },
+    { id: "tg_id", name: "Telegram api_id", help: "my.telegram.org > API development tools (a number)", set: false, fromFile: false },
+    { id: "tg_hash", name: "Telegram api_hash", help: "my.telegram.org > API development tools", set: false, fromFile: false },
+  ];
   let ai: AiConfig = {
     provider: "ollama", name: "This computer (Ollama)", url: "http://127.0.0.1:11434", model: "qwen2.5:3b", hasKey: false, local: true,
     providers: [
@@ -230,6 +236,11 @@ export function mockBackend(): Backend {
       words.forEach((w, i) => window.setTimeout(() => emit({ type: "ai", id, text: (i ? " " : "") + w, done: false }), 60 * i));
       window.setTimeout(() => emit({ type: "ai", id, done: true }), 60 * words.length);
       return id;
+    },
+    keys: async () => keys.map(k => ({ ...k })),
+    setKeys: async c => {
+      keys = keys.map(k => k.id in c ? { ...k, set: !!c[k.id].trim(), fromFile: false } : k);
+      return keys.map(k => ({ ...k }));
     },
     aiConfig: async () => ({ ...ai }),
     setAiConfig: async c => {

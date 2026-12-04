@@ -58,7 +58,7 @@ pub fn routes() -> Router<Arc<App>> {
 
 fn valid_id(id: &str) -> bool { !id.is_empty() && id.len() <= 40 && id.chars().all(|c| c.is_ascii_alphanumeric()) }
 
-fn key() -> Option<String> { std::env::var("GIPHY_KEY").ok().filter(|k| !k.trim().is_empty()) }
+fn key(app: &App) -> Option<String> { crate::keys::lookup(app, "giphy") }
 
 fn http(limit: Duration) -> Result<reqwest::Client, (StatusCode, String)> {
     reqwest::Client::builder().timeout(limit).build().map_err(internal)
@@ -75,8 +75,8 @@ fn giphy_down<E: std::fmt::Display>(e: E) -> (StatusCode, String) {
 struct SearchQuery { #[serde(default)] q: String, #[serde(default)] stickers: bool, #[serde(default)] offset: u32 }
 
 /// `GET /v1/gifs?q=&stickers=&offset=`: GIPHY results, or what is trending when `q` is empty.
-async fn search(Query(p): Query<SearchQuery>) -> Res<Json<Vec<Gif>>> {
-    let key = key().ok_or((StatusCode::SERVICE_UNAVAILABLE, "GIF search needs a GIPHY key on the server (GIPHY_KEY)".to_string()))?;
+async fn search(State(app): State<Arc<App>>, Query(p): Query<SearchQuery>) -> Res<Json<Vec<Gif>>> {
+    let key = key(&app).ok_or((StatusCode::SERVICE_UNAVAILABLE, "GIF search needs a GIPHY key (Settings > Keys)".to_string()))?;
     let q = p.q.trim();
     if q.chars().count() > MAX_QUERY { return Err(bad("Search for something shorter")) }
     let kind = if p.stickers { "stickers" } else { "gifs" };

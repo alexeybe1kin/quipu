@@ -19,6 +19,7 @@ import { EditMeSheet, MeMenuSheet } from "./ProfileSheet";
 import { GroupSheet } from "./GroupSheet";
 import { GifSheet } from "./GifSheet";
 import { AiSheet } from "./AiSheet";
+import { KeysSheet } from "./KeysSheet";
 import { ForwardSheet } from "./ForwardSheet";
 import { CheckSheet } from "./CheckSheet";
 
@@ -129,6 +130,7 @@ function Body({ sh }: { sh: SheetState }) {
     case "memenu": return <MeMenuSheet />;
     case "group": return <GroupSheet />;
     case "ai": return <AiSheet />;
+    case "keys": return <KeysSheet />;
     case "contact": return sh.id ? <ContactSheet user={sh.id} /> : null;
     case "list": return <ListSheet id={sh.id} chat={sh.msg} />;
     case "fwd": return sh.id && sh.msg ? <ForwardSheet from={sh.id} msgId={sh.msg} /> : null;

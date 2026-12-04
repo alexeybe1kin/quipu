@@ -14,6 +14,7 @@ mod catfish;
 mod catfish_signs;
 mod ai;
 mod ai_model;
+mod keys;
 mod clips;
 mod config;
 mod matrix;

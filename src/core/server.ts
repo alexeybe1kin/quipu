@@ -1,5 +1,5 @@
 import type { Backend } from "./backend";
-import type { BlockScope, Bridge, Chat, ChatListDef, Clip, Contact, MessageInfo, ContactCandidate, LoginStep, AppMe, AiChange, AiConfig, Gif, Me, Message, Modes, Platform, ServerEvent, CatfishCheck, NewPerson, CheckState } from "./types";
+import type { BlockScope, Bridge, Chat, ChatListDef, Clip, Contact, MessageInfo, ContactCandidate, LoginStep, AppMe, AiChange, AiConfig, Gif, Me, Message, Modes, Platform, ServerEvent, CatfishCheck, NewPerson, CheckState, KeyInfo } from "./types";
 
 /**
  * Backend that talks to social-core, the Quipu server on the home machine (Raspberry Pi).
@@ -79,6 +79,8 @@ export function serverBackend(base: string, token?: string): Backend {
       { question, skip, history: history.filter(t => !t.error && t.content).map(t => ({ role: t.role, content: t.content })) }).then(r => r.id),
     aiConfig: () => call<AiConfig>("GET", "/ai/config"),
     setAiConfig: (change: AiChange) => call<AiConfig>("PUT", "/ai/config", change),
+    keys: () => call<KeyInfo[]>("GET", "/keys"),
+    setKeys: (change: Record<string, string>) => call<KeyInfo[]>("PUT", "/keys", change),
     aiModels: () => call<string[]>("GET", "/ai/models"),
     createGroup: (pf, name, chats) => call<{ id: string }>("POST", "/groups", { pf, name, chats }).then(r => r.id),
     searchGifs: (q, stickers, offset) => call<Gif[]>("GET", `/gifs?${new URLSearchParams({ q, stickers: String(stickers), offset: String(offset) })}`),

@@ -2,7 +2,7 @@
 //! two weeks), social-core searches the web for their profile photo with Google Cloud Vision (web detection:
 //! the pages that show the same or a similar photo, Pinterest and stock sites included) and reads their first
 //! messages for scam openers, then keeps a 0-100 risk score with the signs behind it (catfish_signs.rs).
-//! The photo search needs QUIPU_VISION_KEY in server/.env; without it only the messages are checked.
+//! The photo search needs the Vision key (Settings > Keys, or QUIPU_VISION_KEY in server/.env); without it only the messages are checked.
 //! The owner can run the check on any one-to-one chat. Results live with the owner's settings.
 
 use crate::App;
@@ -82,7 +82,7 @@ impl Store {
     }
 }
 
-fn vision_key() -> Option<String> { std::env::var("QUIPU_VISION_KEY").ok().map(|k| k.trim().to_string()).filter(|k| k.len() >= 20) }
+fn vision_key(app: &App) -> Option<String> { crate::keys::lookup(app, "vision") }
 
 /// Fetches the photo from Matrix and asks Vision where else it appears.
 async fn search_photo(app: &App, mxc: &str, key: &str) -> Result<Found, String> {
@@ -108,7 +108,7 @@ async fn search_photo(app: &App, mxc: &str, key: &str) -> Result<Found, String> 
 pub async fn run_check(app: &App, room: &str) -> Result<Option<Check>, String> {
     let input = app.store().check_input(room).map_err(|e| e.to_string())?;
     let Some(input) = input else { return Ok(None) };
-    let (state, found) = match (&input.photo, vision_key()) {
+    let (state, found) = match (&input.photo, vision_key(app)) {
         (None, _) => (PhotoState::None, None),
         (Some(_), None) => (PhotoState::NoKey, None),
         (Some(p), Some(k)) => match search_photo(app, p, &k).await {
@@ -155,7 +155,7 @@ async fn get_check(State(app): State<Arc<App>>, Path(id): Path<String>) -> Res<J
     let store = app.store();
     if !store.has_room(&id).map_err(internal)? { return Err((StatusCode::NOT_FOUND, "No such chat".into())) }
     let new = store.is_new(&id, crate::when::now_ms()).map_err(internal)?;
-    Ok(Json(View { new, check: store.saved_check(&id).map_err(internal)?, can_search: vision_key().is_some() }))
+    Ok(Json(View { new, check: store.saved_check(&id).map_err(internal)?, can_search: vision_key(&app).is_some() }))
 }
 
 /// `POST /v1/chats/{id}/check`: runs it now.

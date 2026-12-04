@@ -1,4 +1,4 @@
-import type { CatfishCheck, CheckState, NewPerson, BlockScope, Bridge, Chat, ChatListDef, Clip, Contact, MessageInfo, ContactCandidate, LoginStep, Message, Modes, Platform, ServerEvent, Me, AppMe, AiChange, AiConfig, AiTurn, Gif } from "./types";
+import type { CatfishCheck, CheckState, NewPerson, BlockScope, Bridge, Chat, ChatListDef, Clip, Contact, MessageInfo, ContactCandidate, LoginStep, Message, Modes, Platform, ServerEvent, Me, AppMe, AiChange, AiConfig, AiTurn, Gif, KeyInfo } from "./types";
 
 /**
  * Everything the UI asks of the outside world goes through this interface.
@@ -54,6 +54,9 @@ export interface Backend {
   /** Which model answers Ask AI, and changing it (an empty or missing key keeps the saved one for the same provider). */
   aiConfig(): Promise<AiConfig>;
   setAiConfig(change: AiChange): Promise<AiConfig>;
+  /** Service keys (Vision, GIPHY, Telegram): which are set, and saving new ones ({ id: value }, "" removes). */
+  keys(): Promise<KeyInfo[]>;
+  setKeys(change: Record<string, string>): Promise<KeyInfo[]>;
   /** The models the saved provider offers. */
   aiModels(): Promise<string[]>;
   /** Makes a group on that app with the people of these one-to-one chats; returns the new chat's id. */
