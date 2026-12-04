@@ -37,8 +37,33 @@ struct Budget {
 /// A small model on a plain processor reads about 24 tokens a second (Hebrew takes more tokens than English),
 /// so the context stays near 1,500 tokens: about a minute before the answer starts.
 const LOCAL: Budget = Budget { context: 3_500, body: 160, per_chat: 15, hits: 15, overview: 12, overview_text: 80, unread_chats: 3, unread_msgs: 4 };
-/// A cloud model reads fast and holds far more, so it sees much more of the chats (about 10,000 tokens).
-const CLOUD: Budget = Budget { context: 40_000, body: 600, per_chat: 60, hits: 60, overview: 30, overview_text: 120, unread_chats: 8, unread_msgs: 12 };
+/// A cloud model reads fast and holds far more. The owner picks how much (Settings > AI): small is about
+/// 10,000 tokens, medium about 30,000, large about 100,000.
+const SMALL: Budget = Budget { context: 40_000, body: 600, per_chat: 60, hits: 60, overview: 30, overview_text: 120, unread_chats: 8, unread_msgs: 12 };
+const MEDIUM: Budget = Budget { context: 120_000, body: 600, per_chat: 150, hits: 150, overview: 80, overview_text: 120, unread_chats: 15, unread_msgs: 20 };
+const LARGE: Budget = Budget { context: 400_000, body: 800, per_chat: 400, hits: 400, overview: 200, overview_text: 150, unread_chats: 30, unread_msgs: 40 };
+/// The fill query fetches about one message per this many characters of budget left.
+const FILL_CHARS_PER_ROW: usize = 40;
+const DAY_MS: i64 = 86_400_000;
+
+/// The budget for the saved choice: Ollama on this computer always gets the small local one.
+fn budget(conf: &Conf) -> &'static Budget {
+    if conf.is_local() { return &LOCAL }
+    match conf.size.as_str() { "small" => &SMALL, "large" => &LARGE, _ => &MEDIUM }
+}
+
+/// The oldest message time Ask AI may read (0 = everything).
+fn since(days: u32, now_ms: i64) -> i64 { if days == 0 { 0 } else { now_ms - days as i64 * DAY_MS } }
+
+/// One sentence for the model about how far back it can read.
+fn range_sentence(days: u32) -> String {
+    match days {
+        0 => "You can read messages from all time.".into(),
+        1 => "You can read messages from the last 24 hours.".into(),
+        365 => "You can read messages from the last year.".into(),
+        d => format!("You can read messages from the last {d} days."),
+    }
+}
 /// Keeps the model loaded between questions (loading it again takes several seconds).
 const KEEP_LOADED: &str = "30m";
 /// A slow computer may need a while for a long answer.
@@ -61,11 +86,11 @@ struct Started { id: String }
 struct Line { room: String, chat: String, pf: String, group: bool, ts: i64, who: String, text: String }
 
 impl Store {
-    fn ai_lines(&self, sql_where: &str, args: &[String], limit: i64) -> R<Vec<Line>> {
+    fn ai_lines(&self, sql_where: &str, args: &[String], since: i64, limit: i64) -> R<Vec<Line>> {
         let sql = format!(
             "SELECT m.room, r.name, r.pf, r.grp, m.ts, m.me, m.sender, m.body, coalesce(mb.name, '')
              FROM messages m JOIN rooms r ON r.id=m.room LEFT JOIN members mb ON mb.room=m.room AND mb.user=m.sender
-             WHERE r.hidden=0 AND m.deleted=0 AND m.sched=0 AND m.body<>'' AND ({sql_where})
+             WHERE r.hidden=0 AND m.deleted=0 AND m.sched=0 AND m.body<>'' AND m.ts>={since} AND ({sql_where})
              ORDER BY m.ts DESC LIMIT {limit}");
         self.0.prepare(&sql)?.query_map(params_from_iter(args.iter()), |r| {
             let me: bool = r.get(5)?;
@@ -78,11 +103,11 @@ impl Store {
     }
 
     /// The newest chats with their last message, and which of them have unread messages from others.
-    fn ai_overview(&self, skip: &HashSet<String>, b: &Budget) -> R<(String, Vec<String>)> {
+    fn ai_overview(&self, skip: &HashSet<String>, b: &Budget, since: i64) -> R<(String, Vec<String>)> {
         let sql = format!("SELECT r.id, r.name, r.pf, r.grp, r.unread, r.muted, m.ts, m.me, m.sender, m.body, coalesce(mb.name, '')
             FROM rooms r JOIN messages m ON m.id = (SELECT id FROM messages WHERE room=r.id AND deleted=0 AND sched=0 AND body<>'' ORDER BY ts DESC LIMIT 1)
             LEFT JOIN members mb ON mb.room=r.id AND mb.user=m.sender
-            WHERE r.hidden=0 AND r.archived=0 ORDER BY m.ts DESC LIMIT {}", b.overview + skip.len());
+            WHERE r.hidden=0 AND r.archived=0 AND m.ts>={since} ORDER BY m.ts DESC LIMIT {}", b.overview + skip.len());
         type Row = (String, String, String, bool, i64, bool, i64, bool, String, String, String);
         let rows: Vec<Row> = self.0.prepare(&sql)?.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?,
             r.get(5)?, r.get(6)?, r.get(7)?, r.get(8)?, r.get(9)?, r.get(10)?)))?.collect::<R<_>>()?;
@@ -121,48 +146,83 @@ fn words(question: &str) -> Vec<String> {
 }
 
 /// An overview of the newest chats, then the messages that fit the question (chats named in it, messages
-/// with its words, the latest of unread chats), grouped by chat, oldest first, within the budget's characters.
-fn context(store: &Store, question: &str, skip: &HashSet<String>, b: &Budget) -> R<String> {
-    let (mut out, unread) = store.ai_overview(skip, b)?;
+/// with its words, the latest of unread chats), then the newest messages in the range to fill what is left,
+/// grouped by chat, oldest first, within the budget's characters. Only messages since `since` are read.
+fn context(store: &Store, question: &str, skip: &HashSet<String>, b: &Budget, since: i64) -> R<String> {
+    let (mut out, unread) = store.ai_overview(skip, b, since)?;
     let mut lines = Vec::new();
     for room in store.ai_rooms_named_in(question)? {
-        if !skip.contains(&room) { lines.extend(store.ai_lines("m.room=?1", &[room], b.per_chat)?) }
+        if !skip.contains(&room) { lines.extend(store.ai_lines("m.room=?1", &[room], since, b.per_chat)?) }
     }
     let ws = words(question);
     if !ws.is_empty() {
         let cond = (1..=ws.len()).map(|i| format!("lower(m.body) LIKE ?{i}")).collect::<Vec<_>>().join(" OR ");
         let args: Vec<String> = ws.iter().map(|w| format!("%{w}%")).collect();
-        lines.extend(store.ai_lines(&cond, &args, b.hits)?);
+        lines.extend(store.ai_lines(&cond, &args, since, b.hits)?);
     }
-    for room in unread.into_iter().take(b.unread_chats) { lines.extend(store.ai_lines("m.room=?1", &[room], b.unread_msgs)?) }
-
-    let mut seen = HashSet::new();
-    lines.retain(|l| !skip.contains(&l.room) && seen.insert((l.room.clone(), l.ts, l.text.clone())));
-    lines.sort_by(|a, b| a.room.cmp(&b.room).then(a.ts.cmp(&b.ts)));
+    for room in unread.into_iter().take(b.unread_chats) { lines.extend(store.ai_lines("m.room=?1", &[room], since, b.unread_msgs)?) }
+    // Fill: the newest messages in the range from every chat the AI may read (ai_lines leaves hidden chats out).
+    let rows = (b.context.saturating_sub(out.len()) / FILL_CHARS_PER_ROW) as i64;
+    if rows > 0 {
+        let skipped: Vec<String> = skip.iter().cloned().collect();
+        let cond = if skipped.is_empty() { "1=1".to_string() }
+            else { format!("m.room NOT IN ({})", (1..=skipped.len()).map(|i| format!("?{i}")).collect::<Vec<_>>().join(",")) };
+        lines.extend(store.ai_lines(&cond, &skipped, since, rows)?);
+    }
     out.push_str("\nMessages:\n");
-    let mut last_room = String::new();
-    for l in &lines {
-        let mut part = String::new();
-        if l.room != last_room {
-            part.push_str(&format!("\n## {} ({}{})\n", l.chat, app_name(&l.pf), if l.group { ", group" } else { "" }));
-        }
-        let text: String = l.text.replace('\n', " ").chars().take(b.body).collect();
-        part.push_str(&format!("[{}] {}: {text}\n", when(l.ts), l.who));
-        if out.len() + part.len() > b.context { break }
-        out.push_str(&part);
-        last_room = l.room.clone();
-    }
+    let room = b.context.saturating_sub(out.len());
+    out.push_str(&render(pick(lines, skip, b, room), b));
     Ok(out)
 }
 
-fn system_prompt(messages: &str) -> String {
+fn header(l: &Line) -> String { format!("\n## {} ({}{})\n", l.chat, app_name(&l.pf), if l.group { ", group" } else { "" }) }
+
+fn row(l: &Line, b: &Budget) -> String {
+    let text: String = l.text.replace('\n', " ").chars().take(b.body).collect();
+    format!("[{}] {}: {text}\n", when(l.ts), l.who)
+}
+
+/// Keeps lines in priority order (targeted first, then the fill) while they fit in `room` characters,
+/// leaving out duplicates and chats with AI off.
+fn pick(lines: Vec<Line>, skip: &HashSet<String>, b: &Budget, room: usize) -> Vec<Line> {
+    let mut seen = HashSet::new();
+    let mut chats = HashSet::new();
+    let mut used = 0;
+    let mut kept = Vec::new();
+    for l in lines {
+        let k = (l.room.clone(), l.ts, l.text.clone());
+        if skip.contains(&l.room) || seen.contains(&k) { continue }
+        let cost = row(&l, b).len() + if chats.contains(&l.room) { 0 } else { header(&l).len() };
+        if used + cost > room { continue }
+        used += cost;
+        seen.insert(k);
+        chats.insert(l.room.clone());
+        kept.push(l);
+    }
+    kept
+}
+
+/// The kept lines grouped by chat, oldest first within a chat.
+fn render(mut lines: Vec<Line>, b: &Budget) -> String {
+    lines.sort_by(|x, y| x.room.cmp(&y.room).then(x.ts.cmp(&y.ts)));
+    let mut out = String::new();
+    let mut last_room = "";
+    for l in &lines {
+        if l.room != last_room { out.push_str(&header(l)) }
+        out.push_str(&row(l, b));
+        last_room = &l.room;
+    }
+    out
+}
+
+fn system_prompt(messages: &str, days: u32) -> String {
     let today = Local::now().format("%A %d %B %Y, %H:%M");
     let msgs = if messages.is_empty() { "(none)" } else { messages };
     format!("You are the assistant inside Quipu, the owner's messaging app. Answer the owner's questions about their \
         messages using only what is below. A chat whose last message is not from \"You\" and has unread messages is \
         waiting for the owner. Be short and plain. Name the chat and the person when it helps. If the \
         answer is not in these messages, say you cannot see it in the messages you were given. Answer in the language \
-        of the question. Now is {today}.\n\n{msgs}")
+        of the question. {} Now is {today}.\n\n{msgs}", range_sentence(days))
 }
 
 /// POST /v1/ai/ask with `{ question, history?, skip? }`: answers `{ id }` at once; the answer then streams as
@@ -172,9 +232,9 @@ async fn ask(State(app): State<Arc<App>>, Json(b): Json<Ask>) -> Res<Json<Starte
     if question.is_empty() || question.chars().count() > MAX_QUESTION { return Err(bad("Ask in up to 500 characters")) }
     let skip: HashSet<String> = b.skip.into_iter().collect();
     let conf = crate::ai_model::load(&app);
-    let budget = if conf.is_local() { &LOCAL } else { &CLOUD };
-    let msgs = context(&app.store(), &question, &skip, budget).map_err(crate::api::internal)?;
-    let mut convo = vec![json!({ "role": "system", "content": system_prompt(&msgs) })];
+    let from = since(conf.days, crate::when::now_ms());
+    let msgs = context(&app.store(), &question, &skip, budget(&conf), from).map_err(crate::api::internal)?;
+    let mut convo = vec![json!({ "role": "system", "content": system_prompt(&msgs, conf.days) })];
     let turns = b.history.iter().filter(|t| t.role == "user" || t.role == "assistant").collect::<Vec<_>>();
     for t in turns.iter().skip(turns.len().saturating_sub(MAX_TURNS)) {
         convo.push(json!({ "role": t.role, "content": t.content.chars().take(2_000).collect::<String>() }));
@@ -282,6 +342,41 @@ mod tests {
     fn question_words_skip_filler() {
         assert_eq!(words("What did Anna say about the trip to Eilat?"), vec!["anna", "trip", "eilat"]);
         assert!(words("what did you say").is_empty());
+    }
+
+    #[test]
+    fn size_and_range_set_what_is_read() {
+        let conf = |provider: &str, size: &str| Conf { provider: provider.into(), url: String::new(), model: "m".into(),
+            key: String::new(), days: 7, size: size.into() };
+        assert_eq!(budget(&conf("groq", "small")).context, 40_000);
+        assert_eq!(budget(&conf("groq", "medium")).context, 120_000);
+        assert_eq!(budget(&conf("groq", "large")).context, 400_000);
+        assert_eq!(budget(&conf("ollama", "large")).context, LOCAL.context, "Ollama stays small");
+        assert_eq!(since(0, 10 * DAY_MS), 0, "everything");
+        assert_eq!(since(7, 10 * DAY_MS), 3 * DAY_MS);
+        assert!(system_prompt("", 7).contains("from the last 7 days"));
+        assert!(system_prompt("", 0).contains("from all time"));
+    }
+
+    #[test]
+    fn reads_the_range_and_never_the_skipped_chats() {
+        let now = 100 * DAY_MS;
+        let s = Store::open(":memory:").unwrap();
+        s.0.execute_batch(&format!("INSERT INTO rooms(id,name,pf,grp) VALUES('!a','Anna','wa',0),('!b','Ben','wa',0),('!off','Off','wa',0);
+            INSERT INTO rooms(id,name,pf,grp,hidden) VALUES('!h','Hid','wa',0,1);
+            INSERT INTO messages(id,room,ts,sender,me,body) VALUES
+              ('1','!a',{old},'@x:h',0,'old news'),('2','!a',{w1},'@x:h',0,'monday plan'),('3','!b',{w2},'@y:h',0,'tuesday lunch'),
+              ('4','!off',{w2},'@z:h',0,'private thing'),('5','!h',{w2},'@z:h',0,'hidden thing');",
+            old = now - 40 * DAY_MS, w1 = now - 3 * DAY_MS, w2 = now - DAY_MS)).unwrap();
+        let skip: HashSet<String> = ["!off".to_string()].into();
+        let week = context(&s, "what happened this week", &skip, &MEDIUM, since(7, now)).unwrap();
+        assert!(week.contains("monday plan") && week.contains("tuesday lunch"), "the fill reads the whole week:\n{week}");
+        assert!(!week.contains("old news"), "older than the range");
+        assert!(!week.contains("private") && !week.contains("hidden thing"), "AI-off and hidden chats are never read");
+        let all = context(&s, "what happened", &skip, &MEDIUM, since(0, now)).unwrap();
+        assert!(all.contains("old news") && !all.contains("private"));
+        let tiny = Budget { context: all.find("Messages:").unwrap() + 60, ..MEDIUM };
+        assert!(context(&s, "news", &skip, &tiny, 0).unwrap().len() <= tiny.context, "stays within the budget");
     }
 
     #[test]

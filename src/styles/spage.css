@@ -1,0 +1,52 @@
+/* Settings pages (SettingsPage): header with Back and title, then the page body. Keys page cards, priority stars. */
+.spage{height:100%;display:flex;flex-direction:column;background:var(--bg)}
+.sph{height:64px;flex:none;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 10px;position:relative}
+.sph h2{margin:0;font:600 19px/1 var(--font);position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap;max-width:calc(100% - 120px);overflow:hidden;text-overflow:ellipsis}
+.sph .sp{width:44px}
+.sback{width:44px;height:44px;border-radius:22px;display:grid;place-items:center;background:var(--surf)}
+.spage-body{flex:1;overflow-y:auto;padding:4px 0 110px;scrollbar-width:none;max-width:680px;width:100%;margin:0 auto}
+.mid .spage-body{padding-bottom:40px}
+.spage-body>h3:first-child{display:none}
+.spage-body .li{border-radius:0}
+.spage-body .srch{margin:8px 20px 6px}
+
+/* Settings list: chevron, and the open page marked on wide screens */
+.srow .chev{flex:none;color:var(--text-2);opacity:.7}
+.srow.on{background:rgba(255,255,255,.07)}
+button.srow:disabled{cursor:default}
+
+/* Keys */
+.kgrp{margin-bottom:6px}
+.kcard{margin:6px 16px;border-radius:18px;background:var(--surf);overflow:hidden}
+.kcard.edit{box-shadow:0 0 0 1px rgba(255,255,255,.14) inset}
+.krow{display:flex;align-items:center;gap:12px;padding:12px 14px;min-height:64px}
+.krow .sq{overflow:hidden}
+.kt{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.kt b{font-weight:500;font-size:15.5px}
+.kst{display:inline-flex;align-items:center;gap:4px;font-size:13px;color:var(--text-2)}
+.kst.on{color:#6fdc8c}
+.kst svg{width:14px;height:14px}
+.kact{display:flex;gap:8px;flex:none}
+.kact.end{justify-content:flex-end;padding:4px 14px 14px}
+.kbtn{height:36px;padding:0 14px;border-radius:18px;background:rgba(255,255,255,.08);font-size:14px;font-weight:500;transition:background .2s,transform .3s var(--spring)}
+.kbtn:hover{background:rgba(255,255,255,.13)}
+.kbtn:active{transform:scale(.94)}
+.kbtn.solid{background:#fff;color:#000}
+.kbtn.danger{color:var(--red-t)}
+.kbtn.danger.solid{background:var(--red-t);color:#fff}
+.kbtn:disabled{opacity:.45}
+.kedit{padding:0 0 2px}
+.kin{display:flex;align-items:center;gap:6px;margin:0 14px;border-radius:14px;background:rgba(0,0,0,.25);border:1px solid rgba(255,255,255,.1);padding:0 4px 0 14px}
+.kin:focus-within{border-color:var(--text-2)}
+.kin input{flex:1;min-width:0;height:46px;background:none;border:0;outline:none;color:inherit;font-size:16px;font-family:ui-monospace,monospace}
+.keye{width:40px;height:40px;border-radius:20px;display:grid;place-items:center;color:var(--text-2)}
+.khelp{margin:8px 16px 4px;font-size:13px;color:var(--text-2)}
+.kconf{display:flex;align-items:center;gap:12px;padding:0 14px 14px;font-size:14px;color:var(--text-2);flex-wrap:wrap}
+.kconf>span:first-child{flex:1;min-width:160px}
+.knote{margin:4px 20px 12px;font-size:13px;color:var(--text-2)}
+
+/* Priorities */
+.pstars{display:flex;gap:0;flex:none}
+.pstars button{width:36px;height:40px;display:grid;place-items:center;color:rgba(255,255,255,.22)}
+.pstars button.on{color:#ffcc4d}
+.pstars svg{fill:currentColor;stroke:none}

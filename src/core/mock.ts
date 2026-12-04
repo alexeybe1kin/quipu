@@ -157,7 +157,7 @@ export function mockBackend(): Backend {
     { id: "tg_hash", name: "Telegram api_hash", help: "my.telegram.org > API development tools", set: false, fromFile: false },
   ];
   let ai: AiConfig = {
-    provider: "ollama", name: "This computer (Ollama)", url: "http://127.0.0.1:11434", model: "qwen2.5:3b", hasKey: false, local: true,
+    provider: "ollama", name: "This computer (Ollama)", url: "http://127.0.0.1:11434", model: "qwen2.5:3b", hasKey: false, local: true, days: 30, size: "medium",
     providers: [
       { id: "ollama", name: "This computer (Ollama)", url: "http://127.0.0.1:11434", model: "qwen2.5:3b", key: false },
       { id: "openai", name: "OpenAI", url: "https://api.openai.com/v1", model: "", key: true },
@@ -247,7 +247,8 @@ export function mockBackend(): Backend {
       const p = ai.providers.find(x => x.id === c.provider);
       if (!p) throw new Error("Unknown provider");
       const same = ai.provider === c.provider;
-      ai = { ...ai, provider: p.id, name: p.name, url: c.url || p.url, model: c.model, local: p.id === "ollama", hasKey: !!c.key || (same && ai.hasKey) };
+      ai = { ...ai, provider: p.id, name: p.name, url: c.url || p.url, model: c.model, local: p.id === "ollama", hasKey: !!c.key || (same && ai.hasKey),
+        days: c.days ?? ai.days, size: c.size ?? ai.size };
       return { ...ai };
     },
     aiModels: async () => (ai.local ? ["qwen2.5:3b", "llama3.2:3b"] : ["sample-model-small", "sample-model-large"]),

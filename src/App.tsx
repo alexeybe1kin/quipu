@@ -11,6 +11,8 @@ import { PaneSwitch } from "./ui/PaneSwitch";
 import { Logo } from "./ui/Logo";
 import { Profile } from "./ui/Profile";
 import { Settings } from "./ui/Settings";
+import { SettingsPage } from "./ui/SettingsPage";
+import { LockScreen } from "./ui/LockScreen";
 import { Sheets } from "./ui/Sheets";
 import { TabBar } from "./ui/TabBar";
 import { Toast } from "./ui/Toast";
@@ -29,15 +31,16 @@ export default function App() {
   const c = chatById(s, s.open);
   if (!s.ready) return <div className="boot" role="status" aria-label="Opening Quipu"><Logo size={72} /></div>;
   const screen = tab === "chats" ? <ChatList /> : tab === "home" ? <Home inPane={false} /> : tab === "ai" ? <AiScreen inPane={false} />
-    : tab === "settings" ? <Settings /> : <Profile />;
+    : tab === "settings" ? (s.page && !wide ? <SettingsPage wide={false} /> : <Settings />) : <Profile />;
   const pane = <><PaneSwitch pane={s.pane} />{s.pane === "ai" ? <AiScreen inPane /> : <Home inPane />}</>;
   return (
     <>
       <div className={cx("app", c && "open")} id="app">
         <aside className="left">{screen}<TabBar tab={tab} wide={wide} /></aside>
-        <main className="mid">{c ? <Chat key={c.id} c={c} /> : wide ? pane : null}</main>
+        <main className="mid">{c ? <Chat key={c.id} c={c} /> : wide && tab === "settings" && s.page ? <SettingsPage wide /> : wide ? pane : null}</main>
       </div>
       <div id="layer"><Sheets wide={wide} /><Toast /></div>
+      <LockScreen />
     </>
   );
 }

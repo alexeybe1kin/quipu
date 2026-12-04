@@ -80,9 +80,13 @@ fn tray(app: &tauri::App) -> tauri::Result<()> {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
-        .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_notification::init());
+    // Fingerprint / face unlock for the app lock (src/state/lock.ts); the plugin exists only on phones.
+    #[cfg(mobile)]
+    let builder = builder.plugin(tauri_plugin_biometric::init());
+    builder
         .setup(|app| {
             let dir = app.path().app_data_dir()?;
             app.manage(Cache::open(&dir)?);

@@ -11,6 +11,7 @@ import "./styles/list.css";
 import "./styles/chrome.css";
 import "./styles/chat.css";
 import "./styles/sheets.css";
+import "./styles/spage.css";
 
 /* The SVG displacement filter (#lg in index.html) only works as a backdrop-filter in Chromium. */
 if (/Chrome\//.test(navigator.userAgent)) document.documentElement.classList.add("lg-on");

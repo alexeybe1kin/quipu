@@ -2,7 +2,7 @@
    wrote first, with their catfish check). One status line says who can reach you and whether every app is connected. */
 import { useState } from "react";
 import type { ReactNode } from "react";
-import { openChat, openSheet } from "../state/actions";
+import { openChat, openPage, openSheet } from "../state/actions";
 import { useNewPeople } from "../state/checkActions";
 import { REACH, chatById, cx, isEm, last, linkedBridges } from "../state/selectors";
 import { useStore } from "../state/store";
@@ -59,7 +59,7 @@ export function Home({ inPane }: { inPane: boolean }) {
     <div className="home"><div className="home-pad">
       {inPane ? <h1 className="htitle">Home</h1> : <header className="lt"><h1>Home</h1><ModePill /></header>}
       <p className="hstat"><button onClick={() => openSheet("modes")}>{reach}</button>{" · "}
-        <button className={cx(down > 0 && "warn")} onClick={() => openSheet("apps")}>{apps}</button></p>
+        <button className={cx(down > 0 && "warn")} onClick={() => openPage("apps")}>{apps}</button></p>
       {calm ? <p className="hcalm">You're all caught up.</p> : null}
       {needs ? (
         <Section title="Needs you" n={needs}>

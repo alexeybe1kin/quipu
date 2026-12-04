@@ -19,7 +19,10 @@ export type Pane = "home" | "ai";
 /** The middle filter row (All / Unread / Groups), plus the Archived list. */
 export type Folder = "all" | "unread" | "groups" | "archived";
 export type SortKey = "importance" | "recent" | "unread";
-export type SheetKind = "modes" | "person" | "contact" | "row" | "chatmenu" | "sched" | "block" | "sort" | "attn" | "apps" | "prios" | "new" | "info" | "list" | "addlist" | "editme" | "memenu" | "group" | "gif" | "ai" | "fwd" | "check" | "keys";
+export type SheetKind = "modes" | "person" | "contact" | "row" | "chatmenu" | "sched" | "block" | "sort" | "attn" | "apps" | "prios" | "new" | "info" | "list" | "addlist" | "editme" | "memenu" | "group" | "gif" | "ai" | "fwd" | "check";
+/** A Settings page: full screen on phones, the right pane on wide screens. `back` is the page Back returns to. */
+export type PageKind = "apps" | "modes" | "ai" | "keys" | "lock" | "prios" | "folders" | "list" | "privacy" | "emergency";
+export interface PageState { k: PageKind; id?: string; back?: PageKind }
 export interface SheetState { k: SheetKind; id?: string; msg?: string }
 export interface ToastState { id: number; text: string; undo: boolean }
 /** The message menu (Reply, reactions, Copy), opened by right-click, long-press or the bubble's action button. */
@@ -34,6 +37,7 @@ export interface AppState {
   pfOff: Platform[];    // apps switched off in the filter row (none = every app)
   list: string | null;  // the owner's list chosen in the third filter row
   sheet: SheetState | null;
+  page: PageState | null;  // the open Settings page
   modes: Modes;
   bridges: Bridge[];
   handled: boolean;     // the emergency was marked handled
@@ -57,7 +61,7 @@ export interface AppState {
 }
 
 let state: AppState = {
-  ready: false, tab: "chats", pane: "home", open: null, folder: "all", pfOff: [], list: null, sheet: null,
+  ready: false, tab: "chats", pane: "home", open: null, folder: "all", pfOff: [], list: null, sheet: null, page: null,
   modes: { reach: "all", until: "Until I turn it off", offline: false, softLanding: true },
   bridges: [], handled: false, draft: "", peek: null, sort: "importance", summary: false, emOpen: false,
   newPf: "wa", pfMenu: false, chats: [], lists: [], me: { name: "You" }, order: [], toast: null,

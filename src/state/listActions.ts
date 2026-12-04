@@ -32,7 +32,7 @@ export async function saveList(id: string | undefined, name: string, chats: stri
     const lists = id ? await b.updateList(id, { name: n, chats }) : await b.createList(n, chats);
     setLists(lists);
     const made = id ? undefined : lists.find(l => l.name.toLowerCase() === n.toLowerCase());
-    setState(s => ({ sheet: null, list: made ? made.id : s.list }));
+    setState(s => ({ sheet: null, list: made ? made.id : s.list, page: s.page?.k === "list" ? { k: "folders" } : s.page }));
     toast(id ? `${n} saved` : `${n} created`);
     return true;
   } catch (e) {
@@ -47,7 +47,7 @@ export async function removeList(id: string): Promise<void> {
   if (!old) return;
   try {
     setLists(await (await getBackend()).deleteList(id));
-    setState({ sheet: null });
+    setState(s => ({ sheet: null, page: s.page?.k === "list" ? { k: "folders" } : s.page }));
     toast(`${old.name} deleted. The chats are still in your inbox`, () => { void saveList(undefined, old.name, old.chats); });
   } catch (e) {
     toast(why(e));

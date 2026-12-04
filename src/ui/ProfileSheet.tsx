@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { getBackend } from "../core/backend";
 import type { AppMe, Platform } from "../core/types";
-import { openSheet, toast } from "../state/actions";
+import { openPage, openSheet, toast } from "../state/actions";
 import { copyMeFrom, removePhoto, saveMe, setPhotoFrom } from "../state/profileActions";
 import { useStore } from "../state/store";
 import { MyPhoto } from "./Avatar";
@@ -85,7 +85,7 @@ export function MeMenuSheet() {
       <h3>{me.name}</h3>
       <SRow icon="pencil" t="Edit profile" d="Name, About and photo" onClick={() => openSheet("editme")} />
       <SRow icon="chats" t="New group" d="On WhatsApp or Instagram" onClick={() => openSheet("group")} />
-      <SRow icon="link" t="Connected apps" d="Link or check WhatsApp, Instagram and more" onClick={() => openSheet("apps")} />
+      <SRow icon="link" t="Connected apps" d="Link or check WhatsApp, Instagram and more" onClick={() => openPage("apps")} />
     </>
   );
 }

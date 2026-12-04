@@ -5,11 +5,15 @@ import { loadAiConfig, saveAiConfig } from "../state/aiActions";
 import { closeSheet, toast } from "../state/actions";
 import { reason } from "../state/groupActions";
 import { useStore } from "../state/store";
+import type { AiConfig } from "../core/types";
 import { Radio, SRow } from "./SRow";
 
 const MAX_KEY = 400;
 const MAX_MODEL = 120;
 const MAX_URL = 300;
+/* How far back AI reads (days, 0 = everything) and how much it reads per question. */
+const RANGES: [number, string][] = [[1, "Today"], [7, "Last 7 days"], [30, "Last 30 days"], [90, "Last 90 days"], [365, "Last year"], [0, "Everything"]];
+const SIZES: [AiConfig["size"], string][] = [["small", "Small"], ["medium", "Medium"], ["large", "Large"]];
 
 export function AiSheet() {
   const { aiConf } = useStore();
@@ -17,6 +21,8 @@ export function AiSheet() {
   const [url, setUrl] = useState("");
   const [model, setModel] = useState("");
   const [key, setKey] = useState("");
+  const [days, setDays] = useState(30);
+  const [size, setSize] = useState<AiConfig["size"]>("medium");
   const [models, setModels] = useState<string[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -25,6 +31,7 @@ export function AiSheet() {
   useEffect(() => {
     if (!aiConf) return;
     setProv(aiConf.provider); setUrl(aiConf.url); setModel(aiConf.model); setKey(""); setModels(null);
+    setDays(aiConf.days ?? 30); setSize(aiConf.size ?? "medium");
   }, [aiConf]);
   if (!aiConf) return <><h3>AI</h3><p className="emnote">Loading…</p></>;
 
@@ -37,11 +44,11 @@ export function AiSheet() {
     setProv(id); setUrl(back ? aiConf.url : n.url); setModel(back ? aiConf.model : n.model); setKey(""); setModels(null); setErr("");
   };
   const keyNeeded = p.key && !(saved && aiConf.hasKey) && !key.trim();
-  const changed = !saved || model.trim() !== aiConf.model || !!key.trim();
+  const changed = !saved || model.trim() !== aiConf.model || !!key.trim() || days !== aiConf.days || size !== aiConf.size;
 
   const save = async () => {
     setBusy(true); setErr("");
-    const e = await saveAiConfig({ provider: prov, url: url.trim() || undefined, model: model.trim(), key: key.trim() || undefined });
+    const e = await saveAiConfig({ provider: prov, url: url.trim() || undefined, model: model.trim(), key: key.trim() || undefined, days, size });
     setBusy(false);
     if (e) setErr(e); else { toast(`Ask AI now uses ${p.id === "custom" ? "your address" : p.name}`); closeSheet(); }
   };
@@ -74,6 +81,15 @@ export function AiSheet() {
       {models ? (models.length
         ? <>{models.map(m => <SRow key={m} icon="wand" t={m} onClick={() => setModel(m)} right={<Radio on={m === model} />} />)}</>
         : <p className="emnote">{aiConf.name} lists no models.</p>) : null}
+      <div className="sec">How far back AI reads</div>
+      {RANGES.map(([d, t]) => (
+        <SRow key={d} icon="clock" t={t} onClick={() => setDays(d)} right={<Radio on={d === days} />} />
+      ))}
+      <div className="sec">How much it reads per question</div>
+      {SIZES.map(([z, t]) => (
+        <SRow key={z} icon="chats" t={t} onClick={() => setSize(z)} right={<Radio on={z === size} />} />
+      ))}
+      <p className="emnote">Larger reads more messages but is slower and costs more on paid providers. With Ollama on this computer it stays small.</p>
       {err ? <p className="emnote ask-err" role="alert">{err}</p> : null}
       <button className="done lssave" onClick={() => void save()} disabled={busy || !changed || !model.trim() || keyNeeded}>Save</button>
       <p className="emnote">{prov === "ollama"

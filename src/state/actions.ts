@@ -9,7 +9,7 @@ import { upsertMessage } from "./msgActions";
 import { setLists } from "./listActions";
 import { aiPiece } from "./aiActions";
 import { getState, setState, updateChat } from "./store";
-import type { ChatView, SheetKind, SortKey, Folder, Tab, Pane } from "./store";
+import type { ChatView, PageKind, SheetKind, SortKey, Folder, Tab, Pane } from "./store";
 import type { Platform } from "../core/types";
 
 const TOAST_MS = 3500;
@@ -137,7 +137,11 @@ export const togglePf = (pf: Platform) => setState(s => {
 /** Chooses one of the owner's lists, or none (tapping the chosen one again). */
 export const setList = (id: string) => setState(s => ({ list: s.list === id ? null : id }));
 export const openSheet = (k: SheetKind, id?: string) => setState({ sheet: { k, id } });
-export const closeSheet = () => setState({ sheet: null });
+/** Closes the sheet; with no sheet open, a Settings page that has a parent (or any page on a phone) goes back. */
+export const closeSheet = () => setState(s => (s.sheet ? { sheet: null } : s.page && (s.page.back || !isWide()) ? { page: s.page.back ? { k: s.page.back } : null } : {}));
+/** Opens a Settings page (and the Settings tab). */
+export const openPage = (k: PageKind, id?: string, back?: PageKind) => setState({ tab: "settings", page: { k, id, back }, open: null, sheet: null });
+export const closePage = () => setState(s => ({ page: s.page?.back ? { k: s.page.back } : null }));
 export const toggleEm = () => setState(s => ({ emOpen: !s.emOpen }));
 export const toggleSummary = () => setState(s => ({ summary: !s.summary }));
 export const setSort = (v: SortKey) => setState({ sort: v, sheet: null });
@@ -152,6 +156,7 @@ export function escape(): void {
   else if (s.msgMenu) setState({ msgMenu: null });
   else if (s.pfMenu) setState({ pfMenu: false });
   else if (s.sheet) setState({ sheet: null });
+  else if (s.page && s.tab === "settings") closePage();
   else if (s.replyTo) setState({ replyTo: null });
   else setState({ open: null, peek: null });
 }

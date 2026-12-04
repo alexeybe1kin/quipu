@@ -148,8 +148,8 @@ export interface Me { name: string; photo?: string; about?: string }
 /** A model provider Settings > AI offers; `key`: it needs an API key. */
 export interface AiProvider { id: string; name: string; url: string; model: string; key: boolean }
 /** Which model answers Ask AI. The key itself never leaves the server, only whether one is saved. */
-export interface AiConfig { provider: string; name: string; url: string; model: string; hasKey: boolean; local: boolean; providers: AiProvider[] }
-export interface AiChange { provider: string; url?: string; model: string; key?: string }
+export interface AiConfig { provider: string; name: string; url: string; model: string; hasKey: boolean; local: boolean; days: number; size: "small" | "medium" | "large"; providers: AiProvider[] }
+export interface AiChange { provider: string; url?: string; model: string; key?: string; days?: number; size?: "small" | "medium" | "large" }
 export interface AiTurn { role: "user" | "assistant"; content: string; id?: string; busy?: boolean; error?: string }
 /** How you appear on one linked app (read only: the bridges cannot change it). */
 export interface AppMe { pf: Platform; name: string; photo?: string; handle?: string }

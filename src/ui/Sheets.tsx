@@ -19,7 +19,6 @@ import { EditMeSheet, MeMenuSheet } from "./ProfileSheet";
 import { GroupSheet } from "./GroupSheet";
 import { GifSheet } from "./GifSheet";
 import { AiSheet } from "./AiSheet";
-import { KeysSheet } from "./KeysSheet";
 import { ForwardSheet } from "./ForwardSheet";
 import { CheckSheet } from "./CheckSheet";
 
@@ -31,7 +30,7 @@ function inLists(s: AppState, chat: string): string {
   return names.length ? `In ${names.join(", ")}` : "Like Family or Friends, above your chats";
 }
 
-function ModesSheet() {
+export function ModesSheet() {
   const { modes } = useStore();
   return (
     <>
@@ -45,7 +44,6 @@ function ModesSheet() {
       <SRow icon="cloud" t="Offline" d="Nobody sees you online, typing or reading" onClick={() => setOffline(true)} right={<Radio on={modes.offline} />} />
       <div className="sec">When a mode ends</div>
       <SRow icon="moon" t="Soft landing" d="Nobody sees you come back until you answer. AI lines up what you missed on Home" onClick={toggleSoft} right={<Toggle on={modes.softLanding} />} />
-      <SRow icon="siren" t="Emergency log" d="1 emergency got through today" onClick={() => toast("Irina, 08:29, WhatsApp. Rated emergency by AI")} />
       {modes.reach !== "all" || modes.offline
         ? <button className="done" onClick={endModes}>End all modes</button>
         : <button className="done" onClick={closeSheet}>Done</button>}
@@ -130,7 +128,6 @@ function Body({ sh }: { sh: SheetState }) {
     case "memenu": return <MeMenuSheet />;
     case "group": return <GroupSheet />;
     case "ai": return <AiSheet />;
-    case "keys": return <KeysSheet />;
     case "contact": return sh.id ? <ContactSheet user={sh.id} /> : null;
     case "list": return <ListSheet id={sh.id} chat={sh.msg} />;
     case "fwd": return sh.id && sh.msg ? <ForwardSheet from={sh.id} msgId={sh.msg} /> : null;

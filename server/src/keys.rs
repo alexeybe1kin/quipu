@@ -19,10 +19,10 @@ pub struct Spec { pub id: &'static str, pub env: &'static str, pub name: &'stati
 
 pub const SPECS: &[Spec] = &[
     Spec { id: "vision", env: "QUIPU_VISION_KEY", name: "Google Vision API key", min: 20,
-        help: "Catfish check: searches the web for a new person's photo. console.cloud.google.com > Cloud Vision API > Credentials" },
-    Spec { id: "giphy", env: "GIPHY_KEY", name: "GIPHY API key", min: 10, help: "GIF and sticker search. developers.giphy.com > Create an app" },
-    Spec { id: "tg_id", env: "TG_API_ID", name: "Telegram api_id", min: 3, help: "my.telegram.org > API development tools (a number)" },
-    Spec { id: "tg_hash", env: "TG_API_HASH", name: "Telegram api_hash", min: 16, help: "my.telegram.org > API development tools" },
+        help: "Get it at console.cloud.google.com > APIs > Cloud Vision API > Credentials" },
+    Spec { id: "giphy", env: "GIPHY_KEY", name: "GIPHY API key", min: 10, help: "Get it at developers.giphy.com > Create an app" },
+    Spec { id: "tg_id", env: "TG_API_ID", name: "Telegram api_id", min: 3, help: "A number, from my.telegram.org > API development tools" },
+    Spec { id: "tg_hash", env: "TG_API_HASH", name: "Telegram api_hash", min: 16, help: "From my.telegram.org > API development tools" },
 ];
 
 fn spec(id: &str) -> Option<&'static Spec> { SPECS.iter().find(|s| s.id == id) }

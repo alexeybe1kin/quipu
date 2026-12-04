@@ -18,6 +18,11 @@ const MAX_KEY: usize = 400;
 const MAX_MODEL: usize = 120;
 const MAX_URL: usize = 300;
 const LIST_LIMIT: Duration = Duration::from_secs(20);
+/// How far back Ask AI reads, in days (0 = everything), and how much it reads per question.
+pub const DAYS: &[u32] = &[1, 7, 30, 90, 365, 0];
+pub const SIZES: &[&str] = &["small", "medium", "large"];
+fn default_days() -> u32 { 30 }
+fn default_size() -> String { "medium".into() }
 
 /// A provider the app offers: id, name, OpenAI-style base address, a model to start with, whether it needs a key.
 pub struct Provider { pub id: &'static str, pub name: &'static str, pub url: &'static str, pub model: &'static str, pub key: bool }
@@ -35,9 +40,13 @@ pub const PROVIDERS: &[Provider] = &[
 
 fn provider(id: &str) -> Option<&'static Provider> { PROVIDERS.iter().find(|p| p.id == id) }
 
-/// The saved choice. `key` stays on the server.
-#[derive(Serialize, Deserialize, Clone, Default)]
-pub struct Conf { pub provider: String, pub url: String, pub model: String, #[serde(default)] pub key: String }
+/// The saved choice. `key` stays on the server. `days` and `size` came later, so older saved JSON gets defaults.
+#[derive(Serialize, Deserialize, Clone)]
+pub struct Conf {
+    pub provider: String, pub url: String, pub model: String, #[serde(default)] pub key: String,
+    #[serde(default = "default_days")] pub days: u32,
+    #[serde(default = "default_size")] pub size: String,
+}
 
 impl Conf {
     /// Ollama on this computer; QUIPU_AI_URL / QUIPU_AI_MODEL still set its address and model.
@@ -48,6 +57,8 @@ impl Conf {
             url: std::env::var("QUIPU_AI_URL").unwrap_or_else(|_| p.url.into()),
             model: std::env::var("QUIPU_AI_MODEL").unwrap_or_else(|_| p.model.into()),
             key: String::new(),
+            days: default_days(),
+            size: default_size(),
         }
     }
     pub fn is_local(&self) -> bool { self.provider == "ollama" }
@@ -64,17 +75,19 @@ pub fn load(app: &App) -> Conf {
 
 /// What the app sees: never the key itself.
 #[derive(Serialize)]
-struct View { provider: String, name: String, url: String, model: String, #[serde(rename = "hasKey")] has_key: bool, local: bool, providers: Vec<ProviderView> }
+struct View { provider: String, name: String, url: String, model: String, #[serde(rename = "hasKey")] has_key: bool, local: bool,
+    days: u32, size: String, providers: Vec<ProviderView> }
 #[derive(Serialize)]
 struct ProviderView { id: &'static str, name: &'static str, url: &'static str, model: &'static str, key: bool }
 
 fn view(c: &Conf) -> View {
     View { provider: c.provider.clone(), name: c.name(), url: c.url.clone(), model: c.model.clone(), has_key: !c.key.is_empty(),
-        local: c.is_local(), providers: PROVIDERS.iter().map(|p| ProviderView { id: p.id, name: p.name, url: p.url, model: p.model, key: p.key }).collect() }
+        local: c.is_local(), days: c.days, size: c.size.clone(), providers: PROVIDERS.iter().map(|p| ProviderView { id: p.id, name: p.name, url: p.url, model: p.model, key: p.key }).collect() }
 }
 
 #[derive(Deserialize)]
-struct Patch { provider: String, #[serde(default)] url: Option<String>, model: String, #[serde(default)] key: Option<String> }
+struct Patch { provider: String, #[serde(default)] url: Option<String>, model: String, #[serde(default)] key: Option<String>,
+    #[serde(default)] days: Option<u32>, #[serde(default)] size: Option<String> }
 
 /// Checks a change and merges it into the saved choice (pure, so it can be tested).
 fn apply(old: &Conf, p: Patch) -> Result<Conf, &'static str> {
@@ -96,7 +109,12 @@ fn apply(old: &Conf, p: Patch) -> Result<Conf, &'static str> {
         None => String::new(),
     };
     if prov.key && key.is_empty() { return Err("Paste the API key from your provider") }
-    Ok(Conf { provider: prov.id.into(), url, model, key })
+    // Missing = keep what was saved.
+    let days = p.days.unwrap_or(old.days);
+    if !DAYS.contains(&days) { return Err("Pick how far back AI reads: 1, 7, 30, 90 or 365 days, or everything") }
+    let size = p.size.map(|s| s.trim().to_lowercase()).unwrap_or_else(|| old.size.clone());
+    if !SIZES.contains(&size.as_str()) { return Err("Pick how much AI reads: small, medium or large") }
+    Ok(Conf { provider: prov.id.into(), url, model, key, days, size })
 }
 
 async fn get_conf(State(app): State<Arc<App>>) -> Json<View> { Json(view(&load(&app))) }
@@ -149,7 +167,23 @@ pub fn routes() -> Router<Arc<App>> {
 mod tests {
     use super::*;
     fn patch(provider: &str, model: &str, key: Option<&str>, url: Option<&str>) -> Patch {
-        Patch { provider: provider.into(), model: model.into(), key: key.map(str::to_string), url: url.map(str::to_string) }
+        Patch { provider: provider.into(), model: model.into(), key: key.map(str::to_string), url: url.map(str::to_string), days: None, size: None }
+    }
+
+    #[test]
+    fn range_and_size_are_kept_checked_and_loaded_from_old_json() {
+        let old: Conf = serde_json::from_str(r#"{"provider":"groq","url":"https://api.groq.com/openai/v1","model":"m","key":"k"}"#).unwrap();
+        assert_eq!((old.days, old.size.as_str()), (30, "medium"), "older saved JSON gets the defaults");
+        let set = apply(&old, Patch { days: Some(7), size: Some("Large".into()), ..patch("groq", "m", None, None) }).unwrap();
+        assert_eq!((set.days, set.size.as_str(), set.key.as_str()), (7, "large", "k"));
+        let kept = apply(&set, patch("groq", "other", None, None)).unwrap();
+        assert_eq!((kept.days, kept.size.as_str()), (7, "large"), "missing = keep");
+        assert_eq!(apply(&set, Patch { days: Some(0), ..patch("groq", "m", None, None) }).unwrap().days, 0, "0 = everything");
+        assert!(apply(&set, Patch { days: Some(3), ..patch("groq", "m", None, None) }).is_err());
+        assert!(apply(&set, Patch { size: Some("huge".into()), ..patch("groq", "m", None, None) }).is_err());
+        let v = serde_json::to_value(view(&set)).unwrap();
+        assert_eq!((v["days"].as_u64(), v["size"].as_str()), (Some(7), Some("large")));
+        assert!(v.get("key").is_none() && !v.to_string().contains("\"k\""), "the key never leaves the server");
     }
 
     #[test]
