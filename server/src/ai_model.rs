@@ -87,7 +87,9 @@ fn view(c: &Conf) -> View {
 
 #[derive(Deserialize)]
 struct Patch { provider: String, #[serde(default)] url: Option<String>, model: String, #[serde(default)] key: Option<String>,
-    #[serde(default)] days: Option<u32>, #[serde(default)] size: Option<String> }
+    #[serde(default)] days: Option<u32>, #[serde(default)] size: Option<String>,
+    /// Forget the saved key (Settings > Keys > Remove). Ask AI then answers only after a new key is saved.
+    #[serde(default, rename = "removeKey")] remove_key: bool }
 
 /// Checks a change and merges it into the saved choice (pure, so it can be tested).
 fn apply(old: &Conf, p: Patch) -> Result<Conf, &'static str> {
@@ -101,14 +103,14 @@ fn apply(old: &Conf, p: Patch) -> Result<Conf, &'static str> {
     if model.is_empty() || model.len() > MAX_MODEL { return Err("Pick a model") }
     // A key only ever goes to the host it was saved for: a new provider or address starts without one.
     let same_place = old.provider == prov.id && old.url == url;
-    let key = match p.key.map(|k| k.trim().to_string()) {
+    let key = if p.remove_key { String::new() } else { match p.key.map(|k| k.trim().to_string()) {
         Some(k) if k.len() > MAX_KEY => return Err("That key is too long"),
         Some(k) if k.is_empty() && same_place => old.key.clone(), // an empty field keeps the saved key
         Some(k) => k,
         None if same_place => old.key.clone(),
         None => String::new(),
-    };
-    if prov.key && key.is_empty() { return Err("Paste the API key from your provider") }
+    } };
+    if prov.key && key.is_empty() && !p.remove_key { return Err("Paste the API key from your provider") }
     // Missing = keep what was saved.
     let days = p.days.unwrap_or(old.days);
     if !DAYS.contains(&days) { return Err("Pick how far back AI reads: 1, 7, 30, 90 or 365 days, or everything") }
@@ -167,7 +169,7 @@ pub fn routes() -> Router<Arc<App>> {
 mod tests {
     use super::*;
     fn patch(provider: &str, model: &str, key: Option<&str>, url: Option<&str>) -> Patch {
-        Patch { provider: provider.into(), model: model.into(), key: key.map(str::to_string), url: url.map(str::to_string), days: None, size: None }
+        Patch { provider: provider.into(), model: model.into(), key: key.map(str::to_string), url: url.map(str::to_string), days: None, size: None, remove_key: false }
     }
 
     #[test]
@@ -181,6 +183,8 @@ mod tests {
         assert_eq!(apply(&set, Patch { days: Some(0), ..patch("groq", "m", None, None) }).unwrap().days, 0, "0 = everything");
         assert!(apply(&set, Patch { days: Some(3), ..patch("groq", "m", None, None) }).is_err());
         assert!(apply(&set, Patch { size: Some("huge".into()), ..patch("groq", "m", None, None) }).is_err());
+        let gone = apply(&set, Patch { remove_key: true, ..patch("groq", "m", Some("new"), None) }).unwrap();
+        assert!(gone.key.is_empty() && gone.provider == "groq" && gone.days == set.days, "Remove forgets the key, keeps the rest");
         let v = serde_json::to_value(view(&set)).unwrap();
         assert_eq!((v["days"].as_u64(), v["size"].as_str()), (Some(7), Some("large")));
         assert!(v.get("key").is_none() && !v.to_string().contains("\"k\""), "the key never leaves the server");

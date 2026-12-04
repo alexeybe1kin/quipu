@@ -50,3 +50,6 @@ button.srow:disabled{cursor:default}
 .pstars button{width:36px;height:40px;display:grid;place-items:center;color:rgba(255,255,255,.22)}
 .pstars button.on{color:#ffcc4d}
 .pstars svg{fill:currentColor;stroke:none}
+.kprov{display:flex;align-items:center;gap:10px;margin:6px 16px 2px;padding:10px 12px 10px 14px;border-radius:16px;background:rgba(255,255,255,.04);font-size:14px;color:var(--text-2)}
+.kprov>span{flex:1;min-width:0}
+.kprov b{color:var(--text);font-weight:500}

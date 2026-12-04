@@ -61,7 +61,7 @@ export function Settings() {
       </div>
       <div className="grp">
         <Row k="ai" sq="ai" t="AI" d={s.aiConf ? s.aiConf.name : "Which model answers Ask AI"} />
-        <Row k="keys" sq="key" t="Keys" d="Vision, GIPHY, Telegram" />
+        <Row k="keys" sq="key" t="Keys" d="AI, Vision, GIPHY, Telegram" />
       </div>
       <div className="grp">
         <Row k="lock" sq="shield" t="App lock" d={!lock.enabled ? "Off" : lock.bio ? "PIN and fingerprint" : "PIN"} />

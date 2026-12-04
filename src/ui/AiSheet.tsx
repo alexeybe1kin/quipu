@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { getBackend } from "../core/backend";
 import { loadAiConfig, saveAiConfig } from "../state/aiActions";
-import { closeSheet, toast } from "../state/actions";
+import { closeSheet, openPage, toast } from "../state/actions";
 import { reason } from "../state/groupActions";
 import { useStore } from "../state/store";
 import type { AiConfig } from "../core/types";
@@ -70,11 +70,14 @@ export function AiSheet() {
         <label className="lsname"><span>Address</span>
           <input value={url} maxLength={MAX_URL} onChange={e => setUrl(e.target.value)} placeholder="https://…/v1" aria-label="Address" spellCheck={false} /></label>
       ) : null}
-      {prov !== "ollama" ? (
+      {prov === "ollama" ? null : saved ? (
+        <SRow icon="key" t="API key" d={aiConf.hasKey ? "Saved. Replace or remove it in Keys" : "Not set. Add it in Keys"} onClick={() => openPage("keys")} />
+      ) : (
+        /* A new provider needs its key now: the server never sends a key to a host it wasn't saved for. */
         <label className="lsname"><span>API key</span>
           <input type="password" value={key} maxLength={MAX_KEY} onChange={e => setKey(e.target.value)} autoComplete="off" spellCheck={false}
-            placeholder={saved && aiConf.hasKey ? "Saved. Paste a new one to replace it" : p.key ? "Paste your key" : "Optional"} aria-label="API key" /></label>
-      ) : null}
+            placeholder={p.key ? "Paste your key" : "Optional"} aria-label="API key" /></label>
+      )}
       <label className="lsname"><span>Model</span>
         <input value={model} maxLength={MAX_MODEL} onChange={e => setModel(e.target.value)} placeholder="Model name" aria-label="Model" spellCheck={false} /></label>
       {saved ? <button className="myph-rm" onClick={() => void loadModels()}>Show available models</button> : null}

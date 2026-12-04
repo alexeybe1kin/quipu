@@ -247,7 +247,7 @@ export function mockBackend(): Backend {
       const p = ai.providers.find(x => x.id === c.provider);
       if (!p) throw new Error("Unknown provider");
       const same = ai.provider === c.provider;
-      ai = { ...ai, provider: p.id, name: p.name, url: c.url || p.url, model: c.model, local: p.id === "ollama", hasKey: !!c.key || (same && ai.hasKey),
+      ai = { ...ai, provider: p.id, name: p.name, url: c.url || p.url, model: c.model, local: p.id === "ollama", hasKey: c.removeKey ? false : !!c.key || (same && ai.hasKey),
         days: c.days ?? ai.days, size: c.size ?? ai.size };
       return { ...ai };
     },
