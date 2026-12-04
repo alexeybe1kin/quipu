@@ -14,6 +14,8 @@ export interface ChatView extends Omit<Chat, "msgs"> {
 }
 
 export type Tab = "chats" | "home" | "ai" | "settings" | "profile";
+/** What the right pane shows on wide screens when no chat is open. */
+export type Pane = "home" | "ai";
 /** The middle filter row (All / Unread / Groups), plus the Archived list. */
 export type Folder = "all" | "unread" | "groups" | "archived";
 export type SortKey = "importance" | "recent" | "unread";
@@ -26,6 +28,7 @@ export interface MsgMenuState { chatId: string; msgId: string; x: number; y: num
 export interface AppState {
   ready: boolean;
   tab: Tab;
+  pane: Pane;
   open: string | null;
   folder: Folder;
   pfOff: Platform[];    // apps switched off in the filter row (none = every app)
@@ -54,7 +57,7 @@ export interface AppState {
 }
 
 let state: AppState = {
-  ready: false, tab: "chats", open: null, folder: "all", pfOff: [], list: null, sheet: null,
+  ready: false, tab: "chats", pane: "home", open: null, folder: "all", pfOff: [], list: null, sheet: null,
   modes: { reach: "all", until: "Until I turn it off", offline: false, softLanding: true },
   bridges: [], handled: false, draft: "", peek: null, sort: "importance", summary: false, emOpen: false,
   newPf: "wa", pfMenu: false, chats: [], lists: [], me: { name: "You" }, order: [], toast: null,

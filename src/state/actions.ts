@@ -9,7 +9,7 @@ import { upsertMessage } from "./msgActions";
 import { setLists } from "./listActions";
 import { aiPiece } from "./aiActions";
 import { getState, setState, updateChat } from "./store";
-import type { ChatView, SheetKind, SortKey, Folder, Tab } from "./store";
+import type { ChatView, SheetKind, SortKey, Folder, Tab, Pane } from "./store";
 import type { Platform } from "../core/types";
 
 const TOAST_MS = 3500;
@@ -123,11 +123,11 @@ export function sendSeen(): void {
   toast(`${c.name} now sees that you read it`);
 }
 export const back = () => setState({ open: null, peek: null, replyTo: null, msgMenu: null });
-/** On wide screens Home and AI show in the right pane, so choosing them closes the open chat; other tabs keep it. */
-export const goTab = (t: Tab) => setState(s => {
-  const keep = isWide() && t !== "home" && t !== "ai";
-  return { tab: t, open: keep ? s.open : null, peek: keep ? s.peek : null };
-});
+export const goTab = (t: Tab) => setState(s => ({ tab: t, open: isWide() ? s.open : null }));
+/** Wide screens: shows Home or AI in the right pane (closing the open chat). */
+export const goPane = (p: Pane) => setState({ pane: p, open: null, peek: null, replyTo: null, msgMenu: null });
+/** Opens AI: the right pane on wide screens, the AI tab on phones. */
+export const showAi = () => (isWide() ? goPane("ai") : goTab("ai"));
 export const setFolder = (f: Folder) => setState({ folder: f });
 /** Switches one app on or off in the filter row; switching off the last one turns every app back on. */
 export const togglePf = (pf: Platform) => setState(s => {

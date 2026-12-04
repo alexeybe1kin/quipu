@@ -2,11 +2,12 @@
 import { useEffect } from "react";
 import { init } from "./state/actions";
 import { chatById, cx } from "./state/selectors";
-import { useStore } from "./state/store";
+import { setState, useStore } from "./state/store";
 import { Chat } from "./ui/Chat";
 import { ChatList } from "./ui/ChatList";
 import { AiScreen } from "./ui/AiScreen";
 import { Home } from "./ui/Home";
+import { PaneSwitch } from "./ui/PaneSwitch";
 import { Logo } from "./ui/Logo";
 import { Profile } from "./ui/Profile";
 import { Settings } from "./ui/Settings";
@@ -21,18 +22,19 @@ export default function App() {
   useGlassLight();
   useEscape();
   useEffect(() => { void init(); }, []);
-  const tab = s.tab;
+  /* Wide: Home and AI live in the right pane, not in the tab bar (e.g. after the window grows from phone width). */
+  useEffect(() => { if (wide && (s.tab === "home" || s.tab === "ai")) setState({ pane: s.tab, tab: "chats" }); }, [wide, s.tab]);
+
+  const tab = wide && (s.tab === "home" || s.tab === "ai") ? "chats" : s.tab;
   const c = chatById(s, s.open);
   if (!s.ready) return <div className="boot" role="status" aria-label="Opening Quipu"><Logo size={72} /></div>;
-  /* Wide: Home and AI fill the right pane, so the left pane keeps the chat list. */
-  const paneTab = wide && (tab === "home" || tab === "ai");
-  const screen = tab === "chats" || paneTab ? <ChatList /> : tab === "home" ? <Home inPane={false} /> : tab === "ai" ? <AiScreen inPane={false} />
+  const screen = tab === "chats" ? <ChatList /> : tab === "home" ? <Home inPane={false} /> : tab === "ai" ? <AiScreen inPane={false} />
     : tab === "settings" ? <Settings /> : <Profile />;
-  const pane = tab === "ai" ? <AiScreen inPane /> : <Home inPane />;
+  const pane = <><PaneSwitch pane={s.pane} />{s.pane === "ai" ? <AiScreen inPane /> : <Home inPane />}</>;
   return (
     <>
       <div className={cx("app", c && "open")} id="app">
-        <aside className="left">{screen}<TabBar tab={tab} /></aside>
+        <aside className="left">{screen}<TabBar tab={tab} wide={wide} /></aside>
         <main className="mid">{c ? <Chat key={c.id} c={c} /> : wide ? pane : null}</main>
       </div>
       <div id="layer"><Sheets wide={wide} /><Toast /></div>

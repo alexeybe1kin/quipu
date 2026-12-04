@@ -1,7 +1,7 @@
 /* Home: what needs you now (emergency, people waiting, new people with their catfish check). Ask AI is its own screen (AiScreen). */
 import { useState } from "react";
 import type { ReactNode } from "react";
-import { goTab, openChat, openSheet, toast } from "../state/actions";
+import { openChat, openSheet, showAi, toast } from "../state/actions";
 import { askAi } from "../state/aiActions";
 import { useNewPeople } from "../state/checkActions";
 import { sayHi } from "../state/chatActions";
@@ -56,7 +56,7 @@ export function Home({ inPane }: { inPane: boolean }) {
   const apps = linked.length ? `${linked.filter(x => x.up).length} of ${linked.length} apps` : "No apps connected";
   const has = (...ids: string[]) => ids.some(id => chatById(s, id));
   const modes = () => openSheet("modes");
-  const ask = (q: string) => { goTab("ai"); void askAi(q); };
+  const ask = (q: string) => { showAi(); void askAi(q); };
   return (
     <div className="home scroll-y"><div className="home-pad">
       {inPane ? <h1 className="htitle">{title}</h1> : <><header className="lt"><h1>Home</h1><ModePill /></header><p className="htitle sm">{title}</p></>}
@@ -66,7 +66,7 @@ export function Home({ inPane }: { inPane: boolean }) {
       {em ? <LiveCapsule open={emOpen} onToggle={() => setEmOpen(!emOpen)} />
         : s.handled ? <p className="hnote">Irina's emergency marked handled</p> : null}
       <div className="aichips">
-        <button className="glass press" onClick={() => ask("Catch me up on today")}><Icon n="wand" c="s16" />Catch me up</button>
+        <button className="glass press" onClick={() => ask("Catch me up on today")}><Icon n="ai" c="s16" />Catch me up</button>
         <button className="glass press" onClick={() => toast("Drafts are in Maya's and Priya's chats. Nothing is sent until you press Send")}>
           <Icon n="send" c="s16" />Draft replies</button>
         <button className="glass press" onClick={() => openSheet("attn")}><Icon n="quiet" c="s16" />Going quiet</button>

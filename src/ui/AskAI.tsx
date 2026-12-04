@@ -25,7 +25,7 @@ export function AskAI() {
     <section className="ask" aria-label="Ask AI about your chats">
       {ai.length ? (
         <div className="ask-log" aria-live="polite">
-          <div className="ask-bar"><span><Icon n="wand" c="s16" />Ask AI</span>
+          <div className="ask-bar"><span><Icon n="ai" c="s16" />Ask AI</span>
             <button className="ask-new" onClick={clearAi} disabled={busy}><Icon n="plus" c="s16" />New chat</button></div>
           {ai.map((t, i) => (
             <div key={i} className={t.role === "user" ? "ask-q" : "ask-a"} dir="auto">
@@ -45,7 +45,7 @@ export function AskAI() {
         </div>
       )}
       <form className="ask-in glass" onSubmit={e => { e.preventDefault(); send(); }}>
-        <Icon n="wand" c="s20" />
+        <Icon n="ai" c="s20" />
         <input value={q} onChange={e => setQ(e.target.value)} maxLength={MAX_QUESTION} placeholder="Ask about your messages…" aria-label="Ask about your messages" />
         <button type="submit" className="ask-go" disabled={busy || !q.trim()} aria-label="Ask"><Icon n="send" c="s20" /></button>
       </form>

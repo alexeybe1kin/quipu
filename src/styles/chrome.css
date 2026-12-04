@@ -112,7 +112,11 @@ button.srow:hover{background:rgba(255,255,255,.035)}
 .hr-t .b.risk.lv-high{color:var(--red-t)}
 .aiscr{height:100%;display:flex;flex-direction:column;min-height:0}
 .aiscr-top{flex:none;padding:16px 20px 0}
-.mid .aiscr .ask{padding-top:18px}
+.pswitch{position:absolute;top:14px;left:50%;transform:translateX(-50%);z-index:3;width:auto;padding:4px}
+.pswitch button{flex:none;height:36px;padding:0 16px;font-size:14px}
+.pswitch button.on{background:rgba(255,255,255,.15);color:#fff}
+.mid .home{padding-top:70px}
+.mid .aiscr{padding-top:62px}
 .ask{flex:1;min-height:0;display:flex;flex-direction:column;width:100%;max-width:720px;margin:0 auto;padding:0 20px 18px}
 .left .ask{padding-bottom:96px} /* phone: room for the floating tab bar */
 .ask-empty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:6px;padding:12px 0}
