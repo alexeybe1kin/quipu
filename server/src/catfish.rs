@@ -152,10 +152,12 @@ struct View { new: bool, check: Option<Check>, #[serde(rename = "canSearch")] ca
 
 /// `GET /v1/chats/{id}/check`: whether this is a new person, and the last check.
 async fn get_check(State(app): State<Arc<App>>, Path(id): Path<String>) -> Res<Json<View>> {
+    // Read the key before taking the store: lookup locks the store itself, and the lock is not re-entrant.
+    let can_search = vision_key(&app).is_some();
     let store = app.store();
     if !store.has_room(&id).map_err(internal)? { return Err((StatusCode::NOT_FOUND, "No such chat".into())) }
     let new = store.is_new(&id, crate::when::now_ms()).map_err(internal)?;
-    Ok(Json(View { new, check: store.saved_check(&id).map_err(internal)?, can_search: vision_key(&app).is_some() }))
+    Ok(Json(View { new, check: store.saved_check(&id).map_err(internal)?, can_search }))
 }
 
 /// `POST /v1/chats/{id}/check`: runs it now.
