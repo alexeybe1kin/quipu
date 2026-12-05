@@ -123,6 +123,13 @@ impl Store {
         Ok((out, unread_rooms))
     }
 
+    /// Visible chats with a message since `since`: (id, name), newest first (the daily recap's chat names).
+    pub(crate) fn recap_rooms(&self, since: i64) -> R<Vec<(String, String)>> {
+        self.0.prepare("SELECT r.id, r.name FROM rooms r WHERE r.hidden=0 AND EXISTS (SELECT 1 FROM messages m \
+            WHERE m.room=r.id AND m.ts>=?1 AND m.deleted=0) ORDER BY r.last_ts DESC")?
+            .query_map([since], |r| Ok((r.get(0)?, r.get(1)?)))?.collect()
+    }
+
     fn ai_rooms_named_in(&self, question: &str) -> R<Vec<String>> {
         let q = question.to_lowercase();
         let rooms: Vec<(String, String)> = self.0.prepare("SELECT id, name FROM rooms WHERE hidden=0")?
@@ -173,6 +180,13 @@ fn context(store: &Store, question: &str, skip: &HashSet<String>, b: &Budget, si
     let room = b.context.saturating_sub(out.len());
     out.push_str(&render(pick(lines, skip, b, room), b));
     Ok(out)
+}
+
+/// The owner's messages since `since` (newest chats overview, unread chats, then the newest messages), within the
+/// chosen model's budget, leaving out chats with AI off. Used by the daily recap (recap.rs).
+pub(crate) fn recent(store: &Store, conf: &Conf, since: i64) -> R<String> {
+    let skip: HashSet<String> = store.ai_off_rooms()?.into_iter().collect();
+    context(store, "", &skip, budget(conf), since)
 }
 
 fn header(l: &Line) -> String { format!("\n## {} ({}{})\n", l.chat, app_name(&l.pf), if l.group { ", group" } else { "" }) }

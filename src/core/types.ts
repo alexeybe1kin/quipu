@@ -187,6 +187,12 @@ export interface NewPerson { chat: string; check: ScamCheck | null }
 /** One side of a "Same person?" question: an account's chat, its name and photo there, and its app. */
 export interface MatchSide { chat: string; name: string; pf: Platform; photo: string | null }
 /** Two accounts on different apps the server thinks may be one person; `reason` is short English ("Same name"). */
+/** Home's daily recap: what happened in the last 24 hours, one line per chat (reply: they wait for you). */
+export interface RecapItem { chat: string; name: string; line: string; reply?: boolean }
+export interface Recap { at: number; summary: string; items: RecapItem[] }
+/** The recap, whether a new one is being made, "noai" or the last error, and the Home cards the owner closed
+ *  ("recap" or "wait:<chat>" mapped to the time they were closed up to). */
+export interface RecapState { recap: Recap | null; working: boolean; error?: string; closed: Record<string, number> }
 export interface MatchAsk { id: number; a: MatchSide; b: MatchSide; reason: string }
 export interface ContactCandidate { user: string; pf: Platform; name: string; photo?: string; chat: string }
 

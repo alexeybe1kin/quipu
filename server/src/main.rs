@@ -31,6 +31,7 @@ mod msgview;
 mod people;
 mod poll;
 mod push;
+mod recap;
 mod receipts;
 mod store;
 mod store_msgs;

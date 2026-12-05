@@ -1,4 +1,4 @@
-import type { ScamCheck, GuardResult, CheckState, NewPerson, MatchAsk, BlockScope, Bridge, Chat, ChatListDef, Clip, Contact, MessageInfo, ContactCandidate, LoginStep, Message, Modes, Platform, ServerEvent, Me, AppMe, AiChange, AiConfig, AiTurn, Gif, KeyInfo, ChatFlags, EmergencyEntry, StreakState, StreakConf, StreakChatChange } from "./types";
+import type { ScamCheck, GuardResult, CheckState, NewPerson, MatchAsk, RecapState, BlockScope, Bridge, Chat, ChatListDef, Clip, Contact, MessageInfo, ContactCandidate, LoginStep, Message, Modes, Platform, ServerEvent, Me, AppMe, AiChange, AiConfig, AiTurn, Gif, KeyInfo, ChatFlags, EmergencyEntry, StreakState, StreakConf, StreakChatChange } from "./types";
 
 /**
  * Everything the UI asks of the outside world goes through this interface.
@@ -92,6 +92,11 @@ export interface Backend {
   matches(): Promise<MatchAsk[]>;
   /** same=true links the two accounts on one contact card (their chats stay separate); false never asks again. */
   answerMatch(id: number, same: boolean): Promise<void>;
+  /** Home's daily recap (a new one starts when the last is over 3 h old); refreshRecap makes one now. */
+  recap(): Promise<RecapState>;
+  refreshRecap(): Promise<RecapState>;
+  /** Hide a Home card ("recap" or "wait:<chat>") until something newer than `until` (ms); 0 shows it again. */
+  closeHome(key: string, until: number): Promise<Record<string, number>>;
   /** Auto streak for TikTok: the settings and every TikTok one-to-one chat; each change returns the whole state. */
   streak(): Promise<StreakState>;
   setStreak(patch: Partial<StreakConf>): Promise<StreakState>;

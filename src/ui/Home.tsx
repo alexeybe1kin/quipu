@@ -1,4 +1,4 @@
-/* Home: Needs you (an emergency, people waiting for your answer), New people (strangers who wrote first, with their
+/* Home: the daily recap, Waiting on you (an emergency, then people whose last message is unanswered), New people (strangers who wrote first, with their
    scam check, Trust / Be careful and a close button) and Same person? (accounts on different apps that may be one person; chats always stay separate). One status line says who can reach you and whether every app is connected. */
 import { useState } from "react";
 import type { ReactNode } from "react";
@@ -13,6 +13,8 @@ import { Avatar } from "./Avatar";
 import { ModePill } from "./Banners";
 import { Icon, PF, Pfb } from "./Icons";
 import { LiveCapsule } from "./LiveCapsule";
+import { RecapCard, WaitingList, waitingOnYou } from "./HomeRecap";
+import { useRecap } from "../state/recapActions";
 import { previewLine } from "./format";
 
 const RISK = { low: "Low scam risk", mid: "Some scam signs", high: "Likely a scam" } as const;
@@ -23,19 +25,6 @@ function Section({ title, n, children }: { title: string; n: number; children: R
       <h4 className="hh">{title}{n ? <span className="hn">{n}</span> : null}</h4>
       {children}
     </section>
-  );
-}
-
-function Row({ id, b, bCls, btn, act }: { id: string; b: ReactNode; bCls?: string; btn: string; act: () => void }) {
-  const c = chatById(useStore(), id);
-  if (!c) return null;
-  return (
-    <div className="hr"><Avatar c={c} cls="xs" />
-      <button className="hr-t" onClick={() => openChat(id)}>
-        <span className="a"><b>{c.name}</b> {previewLine(last(c))}</span><span className={cx("b", bCls)}>{b}</span>
-      </button>
-      <button className="mini" onClick={act}>{btn}</button>
-    </div>
   );
 }
 
@@ -95,7 +84,8 @@ export function Home({ inPane }: { inPane: boolean }) {
   const fresh = (useNewPeople() ?? []).filter(p => { const c = chatById(s, p.chat); return !!c && c.trust !== "trusted" && !c.scamHidden; });
   const asks = useMatches() ?? [];
   const em = s.chats.find(c => isEm(c, s));
-  const waiting = s.chats.filter(c => c.suggest && !c.sugOff && c.id !== em?.id);
+  const recap = useRecap();
+  const waiting = waitingOnYou(s, recap, new Set([...(em ? [em.id] : []), ...fresh.map(p => p.chat)]));
   const needs = (em ? 1 : 0) + waiting.length;
   const linked = linkedBridges(s);
   const down = linked.filter(x => !x.up).length;
@@ -107,11 +97,12 @@ export function Home({ inPane }: { inPane: boolean }) {
       {inPane ? <h1 className="htitle">Home</h1> : <header className="lt"><h1>Home</h1><ModePill /></header>}
       <p className="hstat"><button onClick={() => openSheet("modes")}>{reach}</button>{" · "}
         <button className={cx(down > 0 && "warn")} onClick={() => openPage("apps")}>{apps}</button></p>
+      <RecapCard st={recap} />
       {calm ? <p className="hcalm">You're all caught up.</p> : null}
       {needs ? (
-        <Section title="Needs you" n={needs}>
+        <Section title="Waiting on you" n={needs}>
           {em ? <LiveCapsule open={emOpen} onToggle={() => setEmOpen(!emOpen)} /> : null}
-          {waiting.map(c => <Row key={c.id} id={c.id} b={c.wait ?? "Waiting for your answer"} btn="Reply" act={() => openChat(c.id)} />)}
+          <WaitingList list={waiting} />
         </Section>
       ) : null}
       {fresh.length ? (
