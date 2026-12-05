@@ -100,7 +100,7 @@ function AiKey() {
 }
 
 const GROUPS: { title: string; note: string; ids: string[] }[] = [
-  { title: "Catfish check", note: "Searches the web for a new person's photo. Without it, only their messages are checked.", ids: ["vision"] },
+  { title: "Scam check", note: "Searches the web for a new person's photo as part of the scam check.", ids: ["vision"] },
   { title: "GIFs", note: "GIF and sticker search in the message field.", ids: ["giphy"] },
   { title: "Telegram", note: "Telegram connects after both values are saved.", ids: ["tg_id", "tg_hash"] },
 ];

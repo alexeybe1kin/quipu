@@ -2,7 +2,7 @@
 
 use crate::bridges::{BridgeConf, BridgeStatus, LoginStep};
 use crate::model::{Chat, Event, Message, Modes, ModesPatch};
-use crate::store::Setting;
+use crate::store::{Setting, Trust};
 use crate::{App, config, when};
 use axum::extract::{Path, Request, State};
 use axum::http::{HeaderValue, Method, StatusCode, header};
@@ -55,7 +55,7 @@ pub fn router(app: Arc<App>, origins: &[String]) -> Router {
         .merge(crate::profile::routes())
         .merge(crate::groups::routes())
         .merge(crate::gifs::routes())
-        .merge(crate::forward::routes()).merge(crate::catfish::routes())
+        .merge(crate::forward::routes()).merge(crate::scam::routes()).merge(crate::guard::routes())
         .merge(crate::ai::routes())
         .merge(crate::ai_model::routes())
         .merge(crate::keys::routes())
@@ -228,15 +228,23 @@ async fn read(State(app): State<Arc<App>>, Path(id): Path<String>, Json(b): Json
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct ChatPatch { muted: Option<bool>, prio: Option<i64>, archived: Option<bool>,
-    ai_off: Option<bool>, dnd_pass: Option<bool>, no_receipts: Option<bool> }
+    ai_off: Option<bool>, dnd_pass: Option<bool>, no_receipts: Option<bool>,
+    /// "none" (clears it), "trusted" or "careful".
+    trust: Option<String>, scam_hidden: Option<bool> }
 
 async fn patch_chat(State(app): State<Arc<App>>, Path(id): Path<String>, Json(b): Json<ChatPatch>) -> Res<StatusCode> {
     known(&app, &id)?;
     if b.prio.is_some_and(|p| !(0..=5).contains(&p)) { return Err(bad("Priority is 0 to 5")) }
+    let trust = match b.trust.as_deref() {
+        None => None,
+        Some(t) => Some(Trust::parse(t).ok_or_else(|| bad("Trust is none, trusted or careful"))?),
+    };
     for room in rooms_of(&app, &id)? {
+        if let Some(t) = trust { app.store().set_trust(&room, t).map_err(internal)?; }
         if let Some(p) = b.prio { app.store().set_flag(&room, Setting::Prio, p).map_err(internal)?; }
         if let Some(m) = b.muted { app.store().set_flag(&room, Setting::Muted, m as i64).map_err(internal)?; }
-        for (v, s) in [(b.ai_off, Setting::AiOff), (b.dnd_pass, Setting::DndPass), (b.no_receipts, Setting::NoReceipts)] {
+        for (v, s) in [(b.ai_off, Setting::AiOff), (b.dnd_pass, Setting::DndPass), (b.no_receipts, Setting::NoReceipts),
+            (b.scam_hidden, Setting::ScamHidden)] {
             if let Some(v) = v { app.store().set_flag(&room, s, v as i64).map_err(internal)?; }
         }
         if let Some(a) = b.archived { crate::archive::set(&app, &room, a).await.map_err(upstream)?; }

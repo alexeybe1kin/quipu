@@ -5,6 +5,7 @@ import { getBackend } from "../core/backend";
 import type { Backend } from "../core/backend";
 import type { Contact, ContactAccount, ContactCandidate } from "../core/types";
 import { openChat, toast } from "../state/actions";
+import { openPhoto } from "../state/contactActions";
 import { cx } from "../state/selectors";
 import { Icon, PF, Pfb } from "./Icons";
 import { SRow } from "./SRow";
@@ -44,7 +45,9 @@ export function ContactSheet({ user }: { user: string }) {
 
   return (
     <>
-      <div className="phead"><Face photo={c.photo} name={c.name} cls="lg" /><b dir="auto"><Emo t={c.name} /></b>
+      <div className="phead">{c.photo
+        ? <button className="ph-photo" onClick={() => openPhoto(c.photoFull, c.photo)} aria-label={`See ${c.name}'s photo`}><Face photo={c.photo} name={c.name} cls="lg" /></button>
+        : <Face photo={c.photo} name={c.name} cls="lg" />}<b dir="auto"><Emo t={c.name} /></b>
         <span>{c.accounts.length === 1 ? "1 account" : `${c.accounts.length} linked accounts`}</span></div>
       <div className="ptiles">
         <button disabled={!dm} onClick={() => dm && openChat(dm)}><Icon n="chats" c="s20" />Message</button>

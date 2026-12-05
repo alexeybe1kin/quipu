@@ -1,4 +1,4 @@
-//! Service keys the owner enters in Settings > Keys: Google Vision (catfish photo search), GIPHY (GIF search) and
+//! Service keys the owner enters in Settings > Keys: Google Vision (scam check photo search), GIPHY (GIF search) and
 //! Telegram's api_id / api_hash (for the Telegram bridge). Saved in the server's database; the app only ever learns
 //! whether each one is set, never the value. A value in the database wins over the same name in server/.env.
 

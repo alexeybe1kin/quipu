@@ -4,7 +4,9 @@ import type { KeyboardEvent } from "react";
 import { getBackend } from "../core/backend";
 import { closePfMenu, openChat, openSheet, toast, togglePfMenu } from "../state/actions";
 import { getState } from "../state/store";
-import { applySuggestion, cycleSuggestion, pickPf, send, setDraft } from "../state/chatActions";
+import { applySuggestion, cycleSuggestion, pickPf, setDraft } from "../state/chatActions";
+import { dismissGuard, guardedSend, sendAnyway, takeSafer, talkItOver, useGuard } from "../state/guardActions";
+import type { GuardView } from "../state/guardActions";
 import { cx, pfsOf } from "../state/selectors";
 import { useStore } from "../state/store";
 import type { ChatView } from "../state/store";
@@ -78,6 +80,25 @@ function ReplyBar({ c }: { c: ChatView }) {
   );
 }
 
+/** The send check's answer for a "Be careful" chat: held back (with a safer version and Talk it over) or not checked. */
+function GuardBar({ g }: { g: GuardView }) {
+  if (g.checking) return null;
+  return (
+    <div className="rbar gbar glass" role="status">
+      <Icon n="shield" c="s20" />
+      <div className="gb-body">
+        <div className="rb-t"><b>{g.hold ? "Held back" : g.error}</b>{g.hold ? <span className="gb-why">{g.hold.why}</span> : null}</div>
+        <div className="gb-acts">
+          {g.hold?.safer ? <button className="mini" onClick={takeSafer}>Use safer version</button> : null}
+          {g.hold ? <button className="mini" onClick={talkItOver}>Talk it over</button> : null}
+          <button className="mini" onClick={sendAnyway}>Send anyway</button>
+        </div>
+      </div>
+      <button className="ib" onClick={dismissGuard} aria-label={g.hold ? "Dismiss" : "Cancel"}><Icon n="close" c="s20" /></button>
+    </div>
+  );
+}
+
 export function Composer({ c }: { c: ChatView }) {
   const s = useStore();
   const cur = c.cur || c.pf;
@@ -85,9 +106,11 @@ export function Composer({ c }: { c: ChatView }) {
   const sug = !!sugs && !s.draft;
   const sIx = sugs ? sugs.indexOf(s.draft) : -1;
   const nextSug = sugs && sug ? sugs[0] : sugs && sIx >= 0 && sugs.length > 1 ? sugs[(sIx + 1) % sugs.length] : null;
+  const guard = useGuard(c.id, s.draft);
+  const checking = !!guard?.checking;
 
   function onKeyDown(e: KeyboardEvent<HTMLInputElement>) {
-    if (e.key === "Enter") { send(); return; }
+    if (e.key === "Enter") { void guardedSend(); return; }
     if (e.key === "Tab" && cycleSuggestion()) {
       e.preventDefault();
       const el = e.currentTarget;
@@ -100,7 +123,7 @@ export function Composer({ c }: { c: ChatView }) {
     <>
       {s.pfMenu ? <PlatformColumn c={c} cur={cur} /> : null}
       <div className="cbot">
-        {s.replyTo ? <ReplyBar c={c} /> : null}
+        {guard ? <GuardBar g={guard} /> : s.replyTo ? <ReplyBar c={c} /> : null}
         <div className={cx("field glass", sug && "ghost")}>
           <button className="pfchip" onClick={togglePfMenu} aria-expanded={s.pfMenu} aria-label={`Replying on ${PF[cur].name}. Change app`}><Pfb pf={cur} size={30} /></button>
           <input id="msg" placeholder={sug && sugs ? sugs[0] : `Message on ${PF[cur].name}`} value={s.draft} autoComplete="off" aria-label={label}
@@ -112,7 +135,8 @@ export function Composer({ c }: { c: ChatView }) {
           ) : null}
           <button className="ib" onClick={() => openSheet("gif", c.id)} aria-label="GIFs and stickers"><Icon n="gif" /></button>
           <button className="ib" onClick={() => openSheet("sched", c.id)} aria-label="Send later"><Icon n="clock" /></button>
-          <button className={cx("mic", s.draft && "has")} onClick={send} aria-label={s.draft ? "Send" : "Record voice"}>
+          <button className={cx("mic", s.draft && "has", checking && "checking")} onClick={() => void guardedSend()} disabled={checking}
+            aria-busy={checking} aria-label={checking ? "Checking your message" : s.draft ? "Send" : "Record voice"}>
             <Icon n="mic" c="ic-mic" /><Icon n="send" c="ic-send" /></button>
         </div>
       </div>

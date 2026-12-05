@@ -101,6 +101,19 @@ a.mf:hover .mf-n{text-decoration:underline}
 .rb-t b{display:block;font-weight:500;color:#fff}
 .rb-t span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#d1d1d6}
 .thread.replying{padding-bottom:142px}
+/* Send check bar (Be careful chats): held back, or could not check */
+.gbar{align-items:flex-start;padding:10px 4px 10px 14px;border-radius:20px}
+.gbar>.i{flex:none;margin-top:1px;color:var(--warm-1)}
+.gb-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}
+.gbar .rb-t{box-shadow:inset 3px 0 0 var(--warm-1)}
+.gbar .rb-t .gb-why{white-space:normal}
+.gb-acts{display:flex;flex-wrap:wrap;gap:6px}
+.gb-acts .mini{height:32px;padding:0 12px;font-size:13.5px}
+.thread.guarding{padding-bottom:210px}
+.st-care .s14{width:13px;height:13px;vertical-align:-2px;margin-right:2px}
+.mic.checking .ic-send{animation:gpulse 1s ease-in-out infinite}
+@keyframes gpulse{50%{opacity:.35}}
+@media (prefers-reduced-motion:reduce){.mic.checking .ic-send{animation:none;opacity:.5}}
 
 /* Message menu */
 .mscrim{position:fixed;inset:0;z-index:30}

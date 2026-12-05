@@ -47,4 +47,23 @@ export async function saveAiConfig(change: AiChange): Promise<string | null> {
   } catch (e) { return reason(e, "Couldn't save. Try again"); }
 }
 
+/* A question handed to Ask AI from elsewhere (the send check's "Talk it over"): the field shows it, the owner sends it. */
+let prefill: string | null = null;
+const prefillSubs = new Set<(q: string) => void>();
+export function prefillAi(question: string): void {
+  prefill = question;
+  prefillSubs.forEach(f => f(question));
+}
+/** The waiting question, once (for a field that mounts after prefillAi). */
+export function takeAiPrefill(): string | null {
+  const q = prefill;
+  prefill = null;
+  return q;
+}
+/** Live prefills for a field that is already on screen. */
+export function onAiPrefill(f: (q: string) => void): () => void {
+  prefillSubs.add(f);
+  return () => { prefillSubs.delete(f); };
+}
+
 export const clearAi = (): void => { if (!aiBusy()) setState({ ai: [] }); };

@@ -16,6 +16,7 @@ import { LockScreen } from "./ui/LockScreen";
 import { Sheets } from "./ui/Sheets";
 import { TabBar } from "./ui/TabBar";
 import { Toast } from "./ui/Toast";
+import { Viewer } from "./ui/Viewer";
 import { useEscape, useGlassLight, useWide } from "./ui/hooks";
 
 export default function App() {
@@ -40,6 +41,7 @@ export default function App() {
         <main className="mid">{c ? <Chat key={c.id} c={c} /> : wide && tab === "settings" && s.page ? <SettingsPage wide /> : wide ? pane : null}</main>
       </div>
       <div id="layer"><Sheets wide={wide} /><Toast /></div>
+      <Viewer />
       <LockScreen />
     </>
   );

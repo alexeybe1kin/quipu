@@ -1,5 +1,7 @@
 /* Sheet container (scrim, drag down to close on phones) and the modes, person, row and chat-menu sheets. */
-import { openContact } from "../state/contactActions";
+import { openContact, openPhoto, useFullPhoto } from "../state/contactActions";
+import { TRUST_NOTE, trustOf } from "../state/trustActions";
+import { TrustPicker } from "./TrustPicker";
 import { ContactSheet } from "./ContactSheet";
 import { useRef } from "react";
 import type { PointerEvent as RPointerEvent } from "react";
@@ -61,9 +63,12 @@ function StreakRow({ c }: { c: ChatView }) {
 }
 
 function PersonSheet({ c }: { c: ChatView }) {
+  const full = useFullPhoto(c.group ? undefined : c.peer);
   return (
     <>
-      <div className="phead"><Avatar c={c} cls="lg" /><b>{c.name}</b><span>{c.label || "No label"}</span>
+      <div className="phead">{c.photo
+        ? <button className="ph-photo" onClick={() => openPhoto(full, c.photo)} aria-label={`See ${c.name}'s photo`}><Avatar c={c} cls="lg" /></button>
+        : <Avatar c={c} cls="lg" />}<b>{c.name}</b><span>{c.label || "No label"}</span>
         <div className="apps" style={{ marginTop: 6 }}>{pfsOf(c).map(p => <Pfb key={p} pf={p} size={28} />)}</div></div>
       <div className="ptiles">
         <button onClick={() => openChat(c.id)}><Icon n="chats" c="s20" />Message</button>
@@ -79,8 +84,9 @@ function PersonSheet({ c }: { c: ChatView }) {
       <SRow icon="checks" t="Send read receipts" d="Off: they never see that you read" onClick={() => toggleReceipts(c.id)} right={<Toggle on={!noReceipts(c)} />} />
       <SRow icon="moon" t="Can reach you in Do not disturb" d="Their messages come through when a mode is on" onClick={() => toggleDndPass(c.id)} right={<Toggle on={!!c.dndPass} />} />
       <SRow icon="wand" t="AI can read this chat" d="For suggestions, summaries and emergency checks" onClick={() => toggleAi(c.id)} right={<Toggle on={!c.aiOff} />} />
+      {c.group ? null : <><SRow icon="shield" t="Trust" d={TRUST_NOTE[trustOf(c)]} /><TrustPicker c={c} note={false} /></>}
       {c.pf === "tt" && !c.group ? <StreakRow c={c} /> : null}
-      {c.group ? null : <SRow icon="shield" t="Catfish check" d="Where their photo appears online, and scam signs in their messages" onClick={() => openSheet("check", c.id)} />}
+      {c.group ? null : <SRow icon="shield" t="Scam check" d="Scam signs in their messages and profile, and where their photo appears online" onClick={() => openSheet("check", c.id)} />}
       <SRow icon="hide" t="Hide from Inbox" d="Messages still arrive, quietly" onClick={() => hidePerson(c.id)} />
       <SRow icon="ban" t={`Block ${c.name}`} d="Hide forever, or block on one app or all" onClick={() => openSheet("block", c.id)} cls="danger" />
     </>
@@ -111,7 +117,7 @@ function ChatMenuSheet({ c }: { c: ChatView }) {
     <>
       <h3>{c.name}</h3>
       <SRow icon="user" t="Person page" d="Priority, label, read receipts, AI" onClick={() => openSheet("person", c.id)} />
-      {c.group ? null : <SRow icon="shield" t="Catfish check" d="Search the web for their photo, read their first messages for scam signs" onClick={() => openSheet("check", c.id)} />}
+      {c.group ? null : <SRow icon="shield" t="Scam check" d="Reads their messages and profile for scam signs, searches the web for their photo" onClick={() => openSheet("check", c.id)} />}
       <SRow icon="clock" t="Send later" d="Schedule a message" onClick={() => openSheet("sched", c.id)} />
       <SRow icon="eyeoff" t={peeking ? "Send seen now" : "Peek next time"} d="Read without read receipts" onClick={peeking ? sendSeen : peekNext} />
       {c.suggest ? <SRow icon="wand" t="AI suggestions" d="A suggested reply in grey inside the message field" onClick={() => toggleSug(c.id)} right={<Toggle on={!c.sugOff} />} /> : null}

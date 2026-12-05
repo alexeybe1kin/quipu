@@ -1,6 +1,6 @@
 /* Ask AI: a chat with the AI about your own messages, answered by the model chosen in Settings > AI. */
 import { useEffect, useRef, useState } from "react";
-import { askAi, clearAi, loadAiConfig } from "../state/aiActions";
+import { askAi, clearAi, loadAiConfig, onAiPrefill, takeAiPrefill } from "../state/aiActions";
 import { useStore } from "../state/store";
 import { Icon } from "./Icons";
 import { Logo } from "./Logo";
@@ -18,6 +18,12 @@ export function AskAI() {
   const local = aiConf?.local ?? true;
   useEffect(() => { void loadAiConfig(); }, []);
   const [q, setQ] = useState("");
+  /* A question handed over from a chat ("Talk it over"): shown in the field, sent only when the owner sends it. */
+  useEffect(() => {
+    const waiting = takeAiPrefill();
+    if (waiting) setQ(waiting);
+    return onAiPrefill(t => { takeAiPrefill(); setQ(t); field.current?.focus(); });
+  }, []);
   const end = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
   /* The field grows with what you type, up to MAX_FIELD_PX. */

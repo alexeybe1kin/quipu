@@ -107,6 +107,8 @@ export interface Chat {
   noReceipts?: boolean; // read receipts off for this chat (saved on the server)
   emReason?: string;    // why the AI rated it an emergency (with flag "em")
   aiOff?: boolean;
+  trust?: "trusted" | "careful"; // how much the owner trusts this person; absent = not set
+  scamHidden?: boolean;          // the owner closed this person's scam check on Home
   suggest?: string[];  // AI reply suggestions, shown as grey text in the field
   msgs: Message[];
 }
@@ -161,25 +163,27 @@ export interface ChatListDef { id: string; name: string; chats: string[] }
 
 /* ---------- Contacts: one person, several linked accounts ---------- */
 export interface ContactAccount {
-  user: string; pf: Platform; name: string; photo?: string;
+  user: string; pf: Platform; name: string; photo?: string; photoFull?: string;
   muted: boolean | null; // the account's own mute; null follows the person
   on: boolean;           // the mute that applies now
   chat?: string;         // your one-to-one chat with this account
 }
-export interface Contact { id: number; name: string; photo?: string; muted: boolean; accounts: ContactAccount[] }
-/** Catfish check of a one-to-one chat: a 0-100 risk score, the signs behind it and where the photo was found. */
-export interface CatfishSign { t: string; d: string; w: number }
+export interface Contact { id: number; name: string; photo?: string; photoFull?: string; muted: boolean; accounts: ContactAccount[] }
+/** Scam check of a one-to-one chat: a 0-100 risk score, the signs behind it and where the photo was found. */
+export interface ScamSign { t: string; d: string; w: number }
 export interface PhotoSource { url: string; title: string; site: string; full: boolean }
-export interface CatfishCheck {
-  score: number; level: "low" | "mid" | "high"; signs: CatfishSign[]; sources: PhotoSource[];
+export interface ScamCheck {
+  score: number; level: "low" | "mid" | "high"; signs: ScamSign[]; sources: PhotoSource[];
   guess?: string | null; entities: string[];
   /** searched; none = no profile photo; nokey = no Google Vision key on the server; failed = the search failed */
   photo: "searched" | "none" | "nokey" | "failed"; at: number;
+  /** the AI read their messages too */
+  ai?: boolean;
 }
 /** `new`: a person who wrote first, recently, and you never answered. `canSearch`: the server can search photos. */
-export interface CheckState { new: boolean; check: CatfishCheck | null; canSearch: boolean }
-/** A new person on Home: their chat and last catfish check (null until the server has run one). */
-export interface NewPerson { chat: string; check: CatfishCheck | null }
+export interface CheckState { new: boolean; check: ScamCheck | null; canSearch: boolean }
+/** A new person on Home: their chat and last scam check (null until the server has run one). */
+export interface NewPerson { chat: string; check: ScamCheck | null }
 /** One side of a "Same person?" question: an account's chat, its name and photo there, and its app. */
 export interface MatchSide { chat: string; name: string; pf: Platform; photo: string | null }
 /** Two accounts on different apps the server thinks may be one person; `reason` is short English ("Same name"). */
@@ -204,4 +208,8 @@ export interface StreakChat { chat: string; name: string; photo: string | null; 
 export interface StreakState { conf: StreakConf; chats: StreakChat[] }
 export interface StreakChatChange { mode: "auto" | "on" | "off"; text: string | null; at: string | null }
 /** Per-chat switches the server keeps. */
-export interface ChatFlags { aiOff?: boolean; dndPass?: boolean; noReceipts?: boolean }
+export interface ChatFlags { aiOff?: boolean; dndPass?: boolean; noReceipts?: boolean; trust?: Trust; scamHidden?: boolean }
+/** How much the owner trusts a person: not set, trusted (no scam check, no send check), or careful (every message checked before it goes). */
+export type Trust = "none" | "trusted" | "careful";
+/** The send check for a careful chat: hold = do not send yet; why = one short reason; safer = a kinder or safer wording, if any. */
+export interface GuardResult { hold: boolean; why: string; kinds: string[]; safer: string | null }

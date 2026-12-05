@@ -1,7 +1,9 @@
 /* Settings tab: your card, then one row per page. Each row says the current value, so you rarely need to open it.
    Pages open full screen on phones and in the right pane on wide screens (SettingsPage). */
+import { useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { goTab, openPage } from "../state/actions";
+import { devMode, setDevMode, setShowTestChats, showTestChats } from "../core/devMode";
+import { goTab, openPage, toast } from "../state/actions";
 import { REACH, cx, isDown, linkedBridges, noReceipts } from "../state/selectors";
 import { notifyState, toggleNotify } from "../state/notify";
 import type { NotifyState } from "../state/notify";
@@ -33,7 +35,48 @@ function Row({ k, sq, t, d, extra }: { k: PageKind; sq: IconName; t: string; d: 
   );
 }
 
+const DEV_TAPS = 7;
+const TAP_GAP_MS = 1500;
+
+/** The Quipu logo at the bottom; 7 quick taps turn developer mode on or off. */
+function About({ onDev }: { onDev: (on: boolean) => void }) {
+  const taps = useRef({ n: 0, at: 0 });
+  function tap() {
+    const now = Date.now(), t = taps.current;
+    t.n = now - t.at < TAP_GAP_MS ? t.n + 1 : 1;
+    t.at = now;
+    if (t.n < DEV_TAPS) return;
+    t.n = 0;
+    const on = !devMode();
+    setDevMode(on);
+    onDev(on);
+    toast(on ? "Developer mode on" : "Developer mode off");
+    if (!on && showTestChats()) window.location.reload(); // test chats were showing: hide them again
+  }
+  return <div className="about" onClick={tap}><Logo size={40} /><b>Quipu</b><span>All your chats in one place</span></div>;
+}
+
+/** Developer switches; only after 7 taps on the logo. Changing one reloads so the chat list follows it. */
+function Developer() {
+  const on = showTestChats();
+  function flip() {
+    setShowTestChats(!on);
+    window.location.reload();
+  }
+  return (
+    <div className="grp">
+      <h4>Developer</h4>
+      <button className="srow" onClick={flip}>
+        <span className="sq"><Icon n="eye" /></span>
+        <span><div className="t">Show test chats</div><div className="d">Plain Matrix chats from the test server</div></span>
+        <Toggle on={on} />
+      </button>
+    </div>
+  );
+}
+
 export function Settings() {
+  const [dev, setDev] = useState(devMode);
   const s = useStore();
   const lock = useLock();
   const r = REACH[s.modes.reach];
@@ -75,7 +118,8 @@ export function Settings() {
         <Row k="prios" sq="star" t="Priorities" d={starred ? `${starred} chat${starred === 1 ? "" : "s"} with 4 or 5 stars` : "Who matters most"} />
         <Row k="streak" sq="flame" t="Streaks" d={streakOn && streak ? `On for ${streakOn} TikTok chat${streakOn === 1 ? "" : "s"} · ${streak.conf.at}` : "Keep TikTok streaks alive"} />
       </div>
-      <div className="about"><Logo size={40} /><b>Quipu</b><span>All your chats in one place</span></div>
+      {dev ? <Developer /> : null}
+      <About onDev={setDev} />
     </div>
   );
 }

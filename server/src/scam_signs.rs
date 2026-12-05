@@ -1,6 +1,7 @@
-//! The catfish check's judgement (pure, so it is tested): what Google found about the photo and what the
-//! person wrote, turned into warning signs with weights and a 0-100 risk score. No sign proves anything:
-//! a public figure's or a business's photo is online too. The app says so.
+//! The scam check's judgement (pure, so it is tested): what Google found about the photo and what the
+//! person wrote, turned into warning signs with weights and a 0-100 risk score, then merged with the AI's
+//! judgement when it ran (scam_ai.rs). No sign proves anything: a public figure's or a business's photo is
+//! online too. The app says so.
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -52,6 +53,9 @@ pub struct Check {
     pub entities: Vec<String>,
     pub photo: PhotoState,
     pub at: i64,
+    /// True when the AI read the chat too and its judgement is merged in (older saved checks: false).
+    #[serde(default)]
+    pub ai: bool,
 }
 
 /// Google Vision's web detection, cut down to what the check uses.
@@ -103,8 +107,22 @@ pub fn judge(texts: &[String], photo: PhotoState, found: Option<Found>, at: i64)
         if words.iter().any(|k| has_word(&text, k)) { signs.push(sign(t, d, *w)) }
     }
     let score = signs.iter().map(|s| s.w).sum::<u32>().min(100);
-    let level = if score >= 60 { "high" } else if score >= 25 { "mid" } else { "low" };
-    Check { score, level: level.into(), signs, sources: found.pages.into_iter().take(12).collect(), guess: found.guess, entities: found.entities, photo, at }
+    Check { score, level: level_of(score).into(), signs, sources: found.pages.into_iter().take(12).collect(), guess: found.guess,
+        entities: found.entities, photo, at, ai: false }
+}
+
+pub fn level_of(score: u32) -> &'static str { if score >= 60 { "high" } else if score >= 25 { "mid" } else { "low" } }
+
+/// Adds the AI's judgement to the rule check: the higher score wins (at most 100), and the AI's signs follow the
+/// rule signs, except one whose title a rule sign already has.
+pub fn merge_ai(mut c: Check, score: u32, signs: Vec<Sign>) -> Check {
+    c.score = c.score.max(score).min(100);
+    c.level = level_of(c.score).into();
+    for s in signs {
+        if !c.signs.iter().any(|o| o.t.eq_ignore_ascii_case(&s.t)) { c.signs.push(s) }
+    }
+    c.ai = true;
+    c
 }
 
 fn photo_signs(f: &Found, signs: &mut Vec<Sign>) {
@@ -125,7 +143,7 @@ fn photo_signs(f: &Found, signs: &mut Vec<Sign>) {
 }
 
 /// `k` in `text`, not inside a longer word ("btc" yes, "subtc" no). Phrases and URLs match as they are.
-fn has_word(text: &str, k: &str) -> bool {
+pub(crate) fn has_word(text: &str, k: &str) -> bool {
     let word = |c: char| c.is_alphanumeric();
     text.match_indices(k).any(|(i, _)| {
         let before = text[..i].chars().next_back();
@@ -178,6 +196,20 @@ mod tests {
     fn no_photo_counts_and_no_key_does_not() {
         assert_eq!(judge(&[], PhotoState::None, None, 1).score, 15);
         assert_eq!(judge(&[], PhotoState::NoKey, None, 1).score, 0);
+    }
+
+    #[test]
+    fn the_ai_judgement_merges_into_the_rule_check() {
+        let rule = judge(&texts(&["hello dear"]), PhotoState::None, None, 1); // 25: no photo + sweet talk
+        assert_eq!((rule.score, rule.level.as_str(), rule.ai), (25, "mid", false));
+        let ai = vec![sign("Sweet talk from a stranger", "dup", 10), sign("Asks to invest", "Crypto pitch", 40)];
+        let c = merge_ai(rule.clone(), 70, ai);
+        assert_eq!((c.score, c.level.as_str(), c.ai), (70, "high", true));
+        assert_eq!(c.signs.len(), 3, "a title the rules already have is not repeated");
+        assert_eq!(c.signs[2].t, "Asks to invest");
+        let low = merge_ai(rule, 5, vec![]);
+        assert_eq!((low.score, low.level.as_str()), (25, "mid"), "the higher score wins");
+        assert_eq!(merge_ai(judge(&[], PhotoState::None, None, 1), 100, vec![sign("x", "y", 40)]).score, 100);
     }
 
     #[test]

@@ -119,7 +119,7 @@ ol.lnote{padding-left:22px}
 .gif-by{margin:10px 20px 2px;text-align:center;color:var(--text-2);font-size:12px}
 :is(.sheet,.spage-body) .fwd-what{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
-/* Catfish check */
+/* Scam check */
 :is(.sheet,.spage-body) .ck-score{display:flex;align-items:baseline;gap:4px;margin:4px 20px 6px}
 :is(.sheet,.spage-body) .ck-score b{font-size:44px;font-weight:600;line-height:1}
 :is(.sheet,.spage-body) .ck-score span{color:var(--text-2);font-size:16px}
@@ -135,3 +135,6 @@ ol.lnote{padding-left:22px}
 :is(.sheet,.spage-body) .ck-sign span{white-space:normal}
 :is(.sheet,.spage-body) .ck-sign i,.sheet .ck-src i{flex:none;font-style:normal;color:var(--text-2);font-size:13px}
 :is(.sheet,.spage-body) .done svg{vertical-align:-3px;margin-right:6px}
+:is(.sheet,.spage-body) .ck-ai .s16{vertical-align:-3px;margin-right:6px}
+:is(.sheet,.spage-body) .trust-note{margin-top:0}
+:is(.sheet,.spage-body) .ph-photo{border-radius:50%;cursor:zoom-in}

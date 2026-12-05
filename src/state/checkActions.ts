@@ -1,4 +1,4 @@
-/* Catfish checks per chat: loaded when a one-to-one chat opens, run automatically for a new person who has none,
+/* Scam checks per chat: loaded when a one-to-one chat opens, run automatically for a new person who has none,
    and again on request. Kept here (not in the app store) because only the chat card and the check sheet read them. */
 import { useEffect, useSyncExternalStore } from "react";
 import { getBackend } from "../core/backend";
@@ -18,7 +18,7 @@ export async function runCheck(chatId: string): Promise<void> {
   if (cur.running) return;
   put(chatId, { ...cur, running: true, error: undefined });
   try {
-    const check = await (await getBackend()).runCatfishCheck(chatId);
+    const check = await (await getBackend()).runScamCheck(chatId);
     put(chatId, { ...views[chatId], check, running: false });
   } catch (e) {
     put(chatId, { ...views[chatId], running: false, error: reason(e, "Couldn't check. Try again") });
@@ -27,7 +27,7 @@ export async function runCheck(chatId: string): Promise<void> {
 
 async function load(chatId: string): Promise<void> {
   try {
-    const v = await (await getBackend()).catfishCheck(chatId);
+    const v = await (await getBackend()).scamCheck(chatId);
     put(chatId, { ...v, running: views[chatId]?.running ?? false });
     if (v.new && !v.check) void runCheck(chatId); // a new person the server has not checked yet
   } catch { /* an older server without the check: show nothing */ }

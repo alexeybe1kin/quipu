@@ -1,4 +1,4 @@
-/* Open chat: thread (Thread.tsx) and system cards, message menu, photo viewer, glass top bar, pinned bar (emergency, peek, streak), composer. */
+/* Open chat: thread (Thread.tsx) and system cards, message menu, glass top bar, pinned bar (emergency, peek, streak), composer. */
 import { useLayoutEffect, useRef } from "react";
 import { back, handleEmergency, openSheet, sendSeen, toast } from "../state/actions";
 import { ghost, pushy, sayHi, applySuggestion, streakNow } from "../state/chatActions";
@@ -10,9 +10,9 @@ import { Composer } from "./Composer";
 import { Icon, PF } from "./Icons";
 import { MsgMenu } from "./MsgMenu";
 import { Thread } from "./Thread";
-import { Viewer } from "./Viewer";
 import { Emo } from "./Emoji";
 import { CheckCard } from "./CheckSheet";
+import { useGuard } from "../state/guardActions";
 
 function Cards({ c }: { c: ChatView }) {
   if (c.flag === "new") return (
@@ -59,19 +59,22 @@ export function Chat({ c }: { c: ChatView }) {
   const cur = c.cur || c.pf;
   const status = c.typing ? "typing…" : c.group ? `${PF[c.pf].name} group` : multi ? `on ${pfsOf(c).map(p => PF[p].name).join(" and ")}`
     : `${PF[c.pf].name} · ${held(c, s) ? "read receipts held" : "last seen recently"}`;
+  const careful = !c.group && c.trust === "careful" && !c.typing;
+  const guard = useGuard(c.id, s.draft);
+  const guarding = !!guard && !guard.checking;
   useLayoutEffect(() => {
     const t = thread.current;
     if (t) t.scrollTop = t.scrollHeight;
-  }, [c.msgs.length, c.typing, pin, c.flag, s.replyTo]);
+  }, [c.msgs.length, c.typing, pin, c.flag, s.replyTo, guarding]);
   return (
     <>
-      <div ref={thread} className={cx("thread", pin && "pinned", sug && "sug", s.replyTo && "replying")} id="thread">
+      <div ref={thread} className={cx("thread", pin && "pinned", sug && "sug", s.replyTo && "replying", guarding && "guarding")} id="thread">
         <div className="msgs"><Thread c={c} /><CheckCard c={c} /><Cards c={c} /></div>
       </div>
       <div className="ctop">
         <button className="gc glass back press" onClick={back} aria-label="Back"><Icon n="back" /></button>
         <button className="who glass" onClick={() => openSheet("person", c.id)}><Avatar c={c} cls="sm" pf={cur} />
-          <div><div className="nm"><Emo t={c.name} /></div><div className="st">{status}</div></div></button>
+          <div><div className="nm"><Emo t={c.name} /></div><div className="st">{status}{careful ? <span className="st-care"> · <Icon n="shield" c="s14" />careful</span> : null}</div></div></button>
         <div className="gp glass">
           <button onClick={() => openSheet("chatmenu", c.id)} aria-label="More"><Icon n="more" /></button>
         </div>
@@ -79,7 +82,6 @@ export function Chat({ c }: { c: ChatView }) {
       {pin ? <PinBar c={c} kind={pin} /> : null}
       <Composer c={c} />
       <MsgMenu />
-      <Viewer />
     </>
   );
 }

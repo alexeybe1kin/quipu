@@ -1,10 +1,10 @@
 /* Mock backend: the Smart Social mock's sample people, chats and messages, kept in memory, with live events. */
 import type { Backend } from "./backend";
 import { withVote } from "./poll";
-import type { BlockScope, Bridge, Chat, ChatListDef, Contact, Message, Modes, Platform, Reaction, Gif, ReplyRef, ServerEvent, Me, AiConfig, CatfishCheck, KeyInfo, MatchAsk, StreakChat, StreakConf, StreakState } from "./types";
+import type { BlockScope, Bridge, Chat, ChatListDef, Contact, Message, Modes, Platform, Reaction, Gif, ReplyRef, ServerEvent, Me, AiConfig, ScamCheck, GuardResult, KeyInfo, MatchAsk, StreakChat, StreakConf, StreakState } from "./types";
 
-const SAMPLE_CHECK: CatfishCheck = {
-  score: 70, level: "high", photo: "searched", at: Date.now(), guess: "male model", entities: ["Model", "Portrait photography"],
+const SAMPLE_CHECK: ScamCheck = {
+  score: 70, level: "high", photo: "searched", ai: true, at: Date.now(), guess: "male model", entities: ["Model", "Portrait photography"],
   signs: [
     { t: "Their photo is on 4 websites", d: "Real people's photos are rarely this widely posted. Could also be a public figure", w: 35 },
     { t: "Photo found on Pinterest", d: "Photos from photo sites are a classic fake profile", w: 25 },
@@ -139,9 +139,24 @@ function toggleReaction(list: Reaction[] | undefined, k: string): Reaction[] {
 
 const withIds =(s: Seed): Chat => ({ ...s, msgs: s.msgs.map((m, i) => ({ ...m, id: `${s.id}-${i + 1}` })) });
 
-function soloContact(user: string): Contact {
+function soloContact(user: string, photo?: string): Contact {
   const name = user.replace(/^@/, "").split(":")[0];
-  return { id: 1, name, muted: false, accounts: [{ user, pf: "wa", name, muted: null, on: false }] };
+  return { id: 1, name, photo, photoFull: photo, muted: false, accounts: [{ user, pf: "wa", name, photo, photoFull: photo, muted: null, on: false }] };
+}
+
+/* Send check sample: holds personal data, money, and insults; offers a safer wording where it can. */
+const GUARD_RULES: { kind: string; re: RegExp; why: string; safer: (t: string) => string | null }[] = [
+  { kind: "personal", re: /\b(\d[ -]?){9,}\b|password|passport|social security|\bpin\b|address is|i live (at|on)/i,
+    why: "it shares personal details with someone you marked to be careful with", safer: () => "I'd rather not share that here." },
+  { kind: "money", re: /\b(send|wire|transfer|pay|lend)\b.*(money|\$|€|usd|eur|bitcoin|crypto|gift ?card)/i,
+    why: "it agrees to send money", safer: () => "I don't send money to people I haven't met." },
+  { kind: "insult", re: /\b(idiot|stupid|moron|loser|shut up)\b/i,
+    why: "it may come across as an insult", safer: t => t.replace(/\b(idiot|stupid|moron|loser)\b/gi, "").replace(/\bshut up\b/gi, "please stop").replace(/\s+/g, " ").trim() || null },
+];
+function sampleGuard(text: string): GuardResult {
+  const hits = GUARD_RULES.filter(r => r.re.test(text));
+  if (!hits.length) return { hold: false, why: "", kinds: [], safer: null };
+  return { hold: true, why: hits[0].why, kinds: hits.map(h => h.kind), safer: hits[0].safer(text) };
 }
 
 export function mockBackend(): Backend {
@@ -158,7 +173,7 @@ export function mockBackend(): Backend {
   let lists: ChatListDef[] = [];
   let me: Me = { name: "You" };
   let keys: KeyInfo[] = [
-    { id: "vision", name: "Google Vision API key", help: "Catfish check: searches the web for a new person's photo", set: false, fromFile: false },
+    { id: "vision", name: "Google Vision API key", help: "Scam check: searches the web for a new person's photo", set: false, fromFile: false },
     { id: "giphy", name: "GIPHY API key", help: "GIF and sticker search", set: true, fromFile: true },
     { id: "tg_id", name: "Telegram api_id", help: "my.telegram.org > API development tools (a number)", set: false, fromFile: false },
     { id: "tg_hash", name: "Telegram api_hash", help: "my.telegram.org > API development tools", set: false, fromFile: false },
@@ -223,7 +238,7 @@ export function mockBackend(): Backend {
     },
     /* Contacts: the sample data has no linked accounts; each account is its own person. */
     dmWith: async user => chats.find(c => !c.group && c.peer === user)?.id ?? null,
-    contact: async user => soloContact(user),
+    contact: async user => soloContact(user, chats.find(c => !c.group && c.peer === user)?.photo),
     setContact: async (user, patch) => ({ ...soloContact(user), ...patch }),
     setAccountMute: async user => soloContact(user),
     linkCandidates: async () => [],
@@ -240,7 +255,9 @@ export function mockBackend(): Backend {
     setMuted: async (chatId, muted) => { patch(chatId, { muted }); },
     setArchived: async (chatId, archived) => { patch(chatId, { archived }); },
     setPriority: async (chatId, prio) => { patch(chatId, { prio }); },
-    setChatFlags: async (chatId, flags) => { patch(chatId, flags); },
+    setChatFlags: async (chatId, { trust, ...flags }) => {
+      patch(chatId, { ...flags, ...(trust ? { trust: trust === "none" ? undefined : trust } : {}) });
+    },
     emergencies: async () => [{ id: 1, chat: "irina", name: "Irina", pf: "wa", ts: Date.now() - 3_600_000, reason: "Her mother fell and is going to hospital", quote: "mom fell, we are going to the hospital, call me", handled: false }],
     handleEmergency: async chatId => { patch(chatId, { flag: undefined }); },
     lists: async () => allLists(),
@@ -292,12 +309,14 @@ export function mockBackend(): Backend {
     bridges: async () => bridgeList.map(b => ({ ...b })),
     connectStart: async () => { throw new Error("Connecting an app needs your own server"); },
     connectWait: async () => { throw new Error("Connecting an app needs your own server"); },
-    /* Catfish check: Alex is the sample new person, with a photo found on Pinterest. */
-    catfishCheck: async chatId => ({ new: chatId === "alex", check: chatId === "alex" ? SAMPLE_CHECK : null, canSearch: true }),
-    newPeople: async () => [{ chat: "alex", check: SAMPLE_CHECK }],
+    /* Scam check: Alex is the sample new person, with a photo found on Pinterest. Trusted or hidden people leave Home. */
+    scamCheck: async chatId => ({ new: chatId === "alex", check: chatId === "alex" ? SAMPLE_CHECK : null, canSearch: true }),
+    newPeople: async () => [{ chat: "alex", check: SAMPLE_CHECK }]
+      .filter(p => { const c = chats.find(x => x.id === p.chat); return !!c && c.trust !== "trusted" && !c.scamHidden; }),
+    guard: async (_chatId, text) => { await new Promise(r => setTimeout(r, 500)); return sampleGuard(text); },
     matches: async () => matchList.map(m => ({ ...m, a: { ...m.a }, b: { ...m.b } })),
     answerMatch: async matchId => { matchList = matchList.filter(m => m.id !== matchId); },
-    runCatfishCheck: async chatId => {
+    runScamCheck: async chatId => {
       await new Promise(r => setTimeout(r, 900));
       if (find(chatId).group) throw new Error("Only one-to-one chats can be checked");
       return chatId === "alex" ? { ...SAMPLE_CHECK, at: Date.now() }

@@ -1,5 +1,6 @@
 import type { Backend } from "./backend";
-import type { BlockScope, Bridge, Chat, ChatListDef, Clip, Contact, MessageInfo, ContactCandidate, LoginStep, AppMe, AiChange, AiConfig, Gif, Me, Message, Modes, Platform, ServerEvent, CatfishCheck, NewPerson, MatchAsk, MatchSide, CheckState, KeyInfo, EmergencyEntry, StreakState } from "./types";
+import { showTestChats } from "./devMode";
+import type { BlockScope, Bridge, Chat, ChatListDef, Clip, Contact, MessageInfo, ContactCandidate, LoginStep, AppMe, AiChange, AiConfig, Gif, Me, Message, Modes, Platform, ServerEvent, ScamCheck, GuardResult, NewPerson, MatchAsk, MatchSide, CheckState, KeyInfo, EmergencyEntry, StreakState } from "./types";
 
 /**
  * Backend that talks to social-core, the Quipu server on the home machine (Raspberry Pi).
@@ -24,7 +25,19 @@ export function serverBackend(base: string, token?: string): Backend {
 
   /* The server sends media and avatars as paths ("/v1/media/..."); they live on the server, not on the app's origin. */
   const abs = (u?: string) => (u && u.startsWith("/") ? root + u : u);
-  const fixContact = (c: Contact): Contact => ({ ...c, photo: abs(c.photo), accounts: c.accounts.map(a => ({ ...a, photo: abs(a.photo) })) });
+  const fixContact = (c: Contact): Contact => ({ ...c, photo: abs(c.photo), photoFull: abs(c.photoFull),
+    accounts: c.accounts.map(a => ({ ...a, photo: abs(a.photo), photoFull: abs(a.photoFull) })) });
+  /* Plain Matrix rooms ("mx") hold only test people; they stay out of the app unless Settings > Developer shows them. */
+  const hidden = new Set<string>();
+  const keep = (c: Chat): boolean => {
+    if (c.pf === "mx" && !showTestChats()) { hidden.add(c.id); return false; }
+    hidden.delete(c.id);
+    return true;
+  };
+  const visible = (cs: Chat[]) => cs.filter(keep).map(fixChat);
+  /** Live events about hidden test chats are dropped. */
+  const shown = (e: ServerEvent): boolean =>
+    e.type === "chat" ? keep(e.chat) : e.type === "message" || e.type === "typing" || e.type === "read" ? !hidden.has(e.chatId) : true;
   const fixMsg = (m: Message): Message => ({
     ...m,
     ...(m.face ? { face: abs(m.face) } : {}),
@@ -48,7 +61,7 @@ export function serverBackend(base: string, token?: string): Backend {
   }
 
   return {
-    listChats: () => call<Chat[]>("GET", "/chats").then(cs => cs.map(fixChat)),
+    listChats: () => call<Chat[]>("GET", "/chats").then(visible),
     getChat: chatId => call<Chat>("GET", `/chats/${id(chatId)}`).then(fixChat),
     send: (chatId, text, pf: Platform, replyTo?: string) =>
       call<Message>("POST", `/chats/${id(chatId)}/messages`, { text, pf, ...(replyTo ? { replyTo } : {}) }).then(fixMsg),
@@ -103,10 +116,12 @@ export function serverBackend(base: string, token?: string): Backend {
     connectWait: (pf, loginId, step) => call<LoginStep>("POST", `/bridges/${pf}/login/${id(loginId)}/wait`, step ? { step } : {}),
     messageInfo: (chatId, messageId) => call<MessageInfo>("GET", `/chats/${id(chatId)}/messages/${id(messageId)}/info`)
       .then(i => ({ ...i, people: i.people?.map(p => ({ ...p, photo: abs(p.photo) })) })),
-    catfishCheck: chatId => call<CheckState>("GET", `/chats/${id(chatId)}/check`),
-    runCatfishCheck: chatId => call<CatfishCheck>("POST", `/chats/${id(chatId)}/check`),
-    newPeople: () => call<NewPerson[]>("GET", "/checks/new"),
-    matches: () => call<MatchAsk[]>("GET", "/matches").then(l => l.map(m => ({ ...m, a: fixSide(m.a), b: fixSide(m.b) }))),
+    scamCheck: chatId => call<CheckState>("GET", `/chats/${id(chatId)}/check`),
+    runScamCheck: chatId => call<ScamCheck>("POST", `/chats/${id(chatId)}/check`),
+    guard: (chatId, text) => call<GuardResult>("POST", `/chats/${id(chatId)}/guard`, { text }),
+    newPeople: () => call<NewPerson[]>("GET", "/checks/new").then(l => l.filter(p => !hidden.has(p.chat))),
+    matches: () => call<MatchAsk[]>("GET", "/matches")
+      .then(l => l.filter(m => !hidden.has(m.a.chat) && !hidden.has(m.b.chat)).map(m => ({ ...m, a: fixSide(m.a), b: fixSide(m.b) }))),
     answerMatch: (matchId, same) => call<void>("POST", `/matches/${matchId}`, { same }),
     streak: () => call<StreakState>("GET", "/streak").then(fixStreak),
     setStreak: patch => call<StreakState>("PUT", "/streak", patch).then(fixStreak),
@@ -124,7 +139,7 @@ export function serverBackend(base: string, token?: string): Backend {
       let delay = 1000;
       let connected = false;
       /* Events sent while the socket was down are lost, so after a reconnect reload every chat. */
-      const catchUp = () => call<Chat[]>("GET", "/chats").then(cs => cs.map(fixChat))
+      const catchUp = () => call<Chat[]>("GET", "/chats").then(visible)
         .then(chats => { if (!stopped) chats.forEach(chat => onEvent({ type: "chat", chat })); })
         .catch(() => { /* the next reconnect tries again */ });
       const open = () => {
@@ -135,7 +150,11 @@ export function serverBackend(base: string, token?: string): Backend {
           if (connected) void catchUp();
           connected = true;
         };
-        ws.onmessage = m => { try { onEvent(fixEvent(JSON.parse(String(m.data)) as ServerEvent)); } catch { /* ignore malformed frame */ } };
+        ws.onmessage = m => {
+          let e: ServerEvent;
+          try { e = JSON.parse(String(m.data)) as ServerEvent; } catch { return; /* ignore malformed frame */ }
+          if (shown(e)) onEvent(fixEvent(e));
+        };
         ws.onclose = () => { if (!stopped) setTimeout(open, (delay = Math.min(delay * 2, 30000))); };
       };
       open();

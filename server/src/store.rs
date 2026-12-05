@@ -38,7 +38,20 @@ CREATE TABLE IF NOT EXISTS members(room TEXT NOT NULL, user TEXT NOT NULL, name 
 pub(crate) type R<T> = rusqlite::Result<T>;
 
 #[derive(Clone, Copy)]
-pub enum Setting { Muted, Prio, Hidden, AiOff, DndPass, NoReceipts }
+pub enum Setting { Muted, Prio, Hidden, AiOff, DndPass, NoReceipts, ScamHidden }
+
+/// How far the owner trusts the person in a one-to-one chat (scam.rs, guard.rs).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Trust { None, Trusted, Careful }
+
+impl Trust {
+    pub fn parse(s: &str) -> Option<Self> {
+        match s { "none" => Some(Self::None), "trusted" => Some(Self::Trusted), "careful" => Some(Self::Careful), _ => None }
+    }
+    fn stored(self) -> Option<&'static str> {
+        match self { Self::None => None, Self::Trusted => Some("trusted"), Self::Careful => Some("careful") }
+    }
+}
 
 /// What a room looks like in Matrix right now (from its state).
 pub struct RoomInfo<'a> { pub name: &'a str, pub pf: &'a str, pub photo: Option<&'a str>, pub group: bool,
@@ -53,7 +66,7 @@ impl Store {
         c.execute_batch(crate::receipts::SCHEMA)?;
         c.execute_batch(crate::push::SCHEMA)?;
         c.execute_batch(crate::lists::SCHEMA)?;
-        c.execute_batch(crate::catfish::SCHEMA)?;
+        c.execute_batch(crate::scam::SCHEMA)?;
         c.execute_batch(crate::emergency::SCHEMA)?;
         c.execute_batch(crate::matches::SCHEMA)?;
         c.execute_batch(crate::streak::SCHEMA)?;
@@ -76,9 +89,12 @@ impl Store {
         let _ = c.execute("ALTER TABLE rooms ADD COLUMN archived INTEGER NOT NULL DEFAULT 0", []); // see archive.rs
         // The owner's per-chat switches (AI off, let through Do not disturb, no read receipts) and the newest
         // message time the emergency check has rated (emergency.rs). "Already there" errors are fine.
-        for col in ["ai_off", "dnd_pass", "no_receipts", "em_rated"] {
+        // scam_hidden: the owner hid this chat's scam check from Home.
+        for col in ["ai_off", "dnd_pass", "no_receipts", "em_rated", "scam_hidden"] {
             let _ = c.execute(&format!("ALTER TABLE rooms ADD COLUMN {col} INTEGER NOT NULL DEFAULT 0"), []);
         }
+        // How far the owner trusts this person: NULL (not set), 'trusted' or 'careful'.
+        let _ = c.execute("ALTER TABLE rooms ADD COLUMN trust TEXT", []);
         c.execute_batch(&format!("PRAGMA user_version={VERSION}"))?;
         Ok(Self(c))
     }
@@ -137,8 +153,14 @@ impl Store {
             Setting::AiOff => "UPDATE rooms SET ai_off=?2 WHERE id=?1",
             Setting::DndPass => "UPDATE rooms SET dnd_pass=?2 WHERE id=?1",
             Setting::NoReceipts => "UPDATE rooms SET no_receipts=?2 WHERE id=?1",
+            Setting::ScamHidden => "UPDATE rooms SET scam_hidden=?2 WHERE id=?1",
         };
         Ok(self.0.execute(sql, params![room, value])? > 0)
+    }
+
+    /// Sets how far the owner trusts the person (`Trust::None` clears it); `false` when the room is unknown.
+    pub fn set_trust(&self, room: &str, trust: Trust) -> R<bool> {
+        Ok(self.0.execute("UPDATE rooms SET trust=?2 WHERE id=?1", params![room, trust.stored()])? > 0)
     }
 
     /// Rooms the owner switched AI off for: Ask AI and the emergency check never read them.
@@ -148,19 +170,21 @@ impl Store {
 
     /// One room as a chat (merge.rs puts a linked person's rooms together).
     pub(crate) fn room_chat(&self, room: &str, signer: &Signer) -> R<Option<Chat>> {
-        type Row = (String, String, i64, bool, i64, i64, Option<String>, bool, Option<String>, bool, [bool; 3]);
+        type Row = (String, String, i64, bool, i64, i64, Option<String>, bool, Option<String>, bool, [bool; 4], Option<String>);
         let row: Option<Row> = self.0.query_row(
-            "SELECT name,pf,prio,muted,unread,last_ts,photo,grp,peer,archived,ai_off,dnd_pass,no_receipts FROM rooms WHERE id=?1 AND hidden=0",
+            "SELECT name,pf,prio,muted,unread,last_ts,photo,grp,peer,archived,ai_off,dnd_pass,no_receipts,scam_hidden,trust FROM rooms WHERE id=?1 AND hidden=0",
             [room],
             |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?, r.get(7)?, r.get(8)?, r.get(9)?,
-                [r.get(10)?, r.get(11)?, r.get(12)?])),
+                [r.get(10)?, r.get(11)?, r.get(12)?, r.get(13)?], r.get(14)?)),
         ).optional()?;
-        let Some((name, pf, prio, muted, unread, last, photo, group, peer, archived, [ai_off, dnd_pass, no_receipts])) = row else { return Ok(None) };
+        let Some((name, pf, prio, muted, unread, last, photo, group, peer, archived, [ai_off, dnd_pass, no_receipts, scam_hidden], trust)) = row
+        else { return Ok(None) };
+        let trust = trust.filter(|t| !t.is_empty());
         let msgs = self.messages(room, &pf, group, signer)?;
         let time = if last > 0 { when::label(last, chrono::Local::now()) } else { String::new() };
         let photo = photo.and_then(|p| signer.path(&p, Some((96, 96))));
         let em_reason = self.open_emergency(room, when::now_ms())?;
         Ok(Some(Chat { id: room.to_string(), name, pf, photo, group, peer, prio, time, unread, muted, archived, msgs, pfs: vec![], rooms: vec![],
-            ai_off, dnd_pass, no_receipts, flag: em_reason.as_ref().map(|_| "em".to_string()), em_reason }))
+            ai_off, dnd_pass, no_receipts, trust, scam_hidden, flag: em_reason.as_ref().map(|_| "em".to_string()), em_reason }))
     }
 }

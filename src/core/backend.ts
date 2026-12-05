@@ -1,4 +1,4 @@
-import type { CatfishCheck, CheckState, NewPerson, MatchAsk, BlockScope, Bridge, Chat, ChatListDef, Clip, Contact, MessageInfo, ContactCandidate, LoginStep, Message, Modes, Platform, ServerEvent, Me, AppMe, AiChange, AiConfig, AiTurn, Gif, KeyInfo, ChatFlags, EmergencyEntry, StreakState, StreakConf, StreakChatChange } from "./types";
+import type { ScamCheck, GuardResult, CheckState, NewPerson, MatchAsk, BlockScope, Bridge, Chat, ChatListDef, Clip, Contact, MessageInfo, ContactCandidate, LoginStep, Message, Modes, Platform, ServerEvent, Me, AppMe, AiChange, AiConfig, AiTurn, Gif, KeyInfo, ChatFlags, EmergencyEntry, StreakState, StreakConf, StreakChatChange } from "./types";
 
 /**
  * Everything the UI asks of the outside world goes through this interface.
@@ -33,7 +33,7 @@ export interface Backend {
   setMuted(chatId: string, muted: boolean): Promise<void>;
   setArchived(chatId: string, archived: boolean): Promise<void>;
   setPriority(chatId: string, prio: number): Promise<void>;
-  /** AI may read it, may reach you in modes, read receipts off. */
+  /** AI may read it, may reach you in modes, read receipts off, trust, scam check hidden on Home. */
   setChatFlags(chatId: string, flags: ChatFlags): Promise<void>;
   /** The emergency log (newest first), and marking a chat's emergencies handled. */
   emergencies(): Promise<EmergencyEntry[]>;
@@ -81,9 +81,11 @@ export interface Backend {
   /** Connect an app account: start shows a QR; wait returns when it is scanned or the QR changes. */
   connectStart(pf: Platform, flow?: string): Promise<LoginStep>;
   connectWait(pf: Platform, loginId: string, step?: string): Promise<LoginStep>;
-  /** Catfish check of a one-to-one chat: the saved result, and running it again. */
-  catfishCheck(chatId: string): Promise<CheckState>;
-  runCatfishCheck(chatId: string): Promise<CatfishCheck>;
+  /** Scam check of a one-to-one chat: the saved result, and running it again. */
+  scamCheck(chatId: string): Promise<CheckState>;
+  runScamCheck(chatId: string): Promise<ScamCheck>;
+  /** Send check for a careful chat: reads what the owner is about to send and says whether to hold it back. */
+  guard(chatId: string, text: string): Promise<GuardResult>;
   /** Everyone new (wrote first, you never answered, last two weeks), with their last check. For Home. */
   newPeople(): Promise<NewPerson[]>;
   /** Accounts on different apps that may be one person (same name, photo, or the AI's guess). For Home. */

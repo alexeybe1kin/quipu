@@ -163,6 +163,13 @@ pub struct Chat {
     pub dnd_pass: bool,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub no_receipts: bool,
+    /// How far the owner trusts this person: "trusted" (no scam check, no send guard) or "careful" (the app asks
+    /// the send guard before each message); absent when not set.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub trust: Option<String>,
+    /// The owner hid this chat's scam check from Home.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub scam_hidden: bool,
     /// "em" while the chat has an emergency from the last 24 hours the owner has not handled (emergency.rs).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub flag: Option<String>,

@@ -21,11 +21,20 @@ CREATE TABLE IF NOT EXISTS accounts(user TEXT PRIMARY KEY, person INTEGER NOT NU
 ";
 
 #[derive(Serialize, Debug)]
-pub struct Person { pub id: i64, pub name: String, pub photo: Option<String>, pub muted: bool, pub accounts: Vec<Account> }
+pub struct Person {
+    pub id: i64, pub name: String, pub photo: Option<String>,
+    /// The same photo at full size (for opening it big).
+    #[serde(rename = "photoFull")]
+    pub photo_full: Option<String>,
+    pub muted: bool, pub accounts: Vec<Account>,
+}
 
 #[derive(Serialize, Debug)]
 pub struct Account {
     pub user: String, pub pf: &'static str, pub name: String, pub photo: Option<String>,
+    /// The photo at full size.
+    #[serde(rename = "photoFull")]
+    pub photo_full: Option<String>,
     /// The account's own mute, or None to follow the person.
     pub muted: Option<bool>,
     /// What applies now (the account's own setting, else the person's).
@@ -66,11 +75,13 @@ impl Store {
         let mut accounts = Vec::new();
         for (u, own) in users {
             let (n, p) = self.seen(&u)?;
-            let photo = p.and_then(|p| signer.path(&p, Some((96, 96))));
-            accounts.push(Account { pf: platform_of(std::slice::from_ref(&u)), name: n, photo, muted: own, on: own.unwrap_or(muted), chat: self.dm_with(&u)?, user: u });
+            let photo = p.as_deref().and_then(|p| signer.path(p, Some((96, 96))));
+            let photo_full = p.as_deref().and_then(|p| signer.path(p, None));
+            accounts.push(Account { pf: platform_of(std::slice::from_ref(&u)), name: n, photo, photo_full, muted: own, on: own.unwrap_or(muted), chat: self.dm_with(&u)?, user: u });
         }
-        let photo = accounts.iter().find_map(|a| a.photo.clone());
-        Ok(Person { id, name, photo, muted, accounts })
+        let first = accounts.iter().find(|a| a.photo.is_some());
+        let (photo, photo_full) = (first.and_then(|a| a.photo.clone()), first.and_then(|a| a.photo_full.clone()));
+        Ok(Person { id, name, photo, photo_full, muted, accounts })
     }
 
     /// Puts `other`'s accounts into `user`'s person (the other person goes away).

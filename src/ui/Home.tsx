@@ -1,11 +1,12 @@
 /* Home: Needs you (an emergency, people waiting for your answer), New people (strangers who wrote first, with their
-   catfish check) and Same person? (accounts on different apps that may be one person; chats always stay separate). One status line says who can reach you and whether every app is connected. */
+   scam check, Trust / Be careful and a close button) and Same person? (accounts on different apps that may be one person; chats always stay separate). One status line says who can reach you and whether every app is connected. */
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { openChat, openPage, openSheet } from "../state/actions";
 import { useNewPeople } from "../state/checkActions";
 import { answerMatch, useMatches } from "../state/matchActions";
 import { REACH, chatById, cx, isEm, last, linkedBridges } from "../state/selectors";
+import { hideFromHome, trustFromHome } from "../state/trustActions";
 import { useStore } from "../state/store";
 import type { MatchAsk, MatchSide, NewPerson } from "../core/types";
 import { Avatar } from "./Avatar";
@@ -14,7 +15,7 @@ import { Icon, PF, Pfb } from "./Icons";
 import { LiveCapsule } from "./LiveCapsule";
 import { previewLine } from "./format";
 
-const RISK = { low: "Looks real", mid: "Be careful", high: "Likely fake" } as const;
+const RISK = { low: "Low scam risk", mid: "Some scam signs", high: "Likely a scam" } as const;
 
 function Section({ title, n, children }: { title: string; n: number; children: ReactNode }) {
   return (
@@ -38,10 +39,27 @@ function Row({ id, b, bCls, btn, act }: { id: string; b: ReactNode; bCls?: strin
   );
 }
 
+/** A new person: their scam risk, See why, Trust / Be careful, and × to hide them from Home. */
 function NewRow({ p }: { p: NewPerson }) {
+  const c = chatById(useStore(), p.chat);
+  if (!c) return null;
   const k = p.check;
-  return <Row id={p.chat} b={k ? `${RISK[k.level]} · ${k.score}/100` : "Checking their photo and messages…"}
-    bCls={cx("risk", k && `lv-${k.level}`)} btn={k ? "See why" : "Check"} act={() => openSheet("check", p.chat)} />;
+  const careful = c.trust === "careful";
+  return (
+    <div className="hr nr"><Avatar c={c} cls="xs" />
+      <button className="hr-t" onClick={() => openChat(c.id)}>
+        <span className="a"><b>{c.name}</b> {previewLine(last(c))}</span>
+        <span className={cx("b risk", k && `lv-${k.level}`)}>{careful ? <em className="nr-tag">Careful</em> : null}
+          {k ? `${RISK[k.level]} · ${k.score}/100` : "Checking their messages and photo…"}</span>
+      </button>
+      <div className="nr-btns">
+        <button className="mini" onClick={() => openSheet("check", c.id)}>{k ? "See why" : "Check"}</button>
+        <button className="mini" onClick={() => trustFromHome(c.id, "trusted")}>Trust</button>
+        {careful ? null : <button className="mini" onClick={() => trustFromHome(c.id, "careful")}>Be careful</button>}
+      </div>
+      <button className="ib nr-x" onClick={() => hideFromHome(c.id)} aria-label="Hide from Home"><Icon n="close" c="s18" /></button>
+    </div>
+  );
 }
 
 /** A side's photo (or initial) with its app badge; the side's own photo, since the two accounts are different chats. */
@@ -74,7 +92,7 @@ function MatchRow({ m }: { m: MatchAsk }) {
 export function Home({ inPane }: { inPane: boolean }) {
   const s = useStore();
   const [emOpen, setEmOpen] = useState(true);
-  const fresh = (useNewPeople() ?? []).filter(p => chatById(s, p.chat));
+  const fresh = (useNewPeople() ?? []).filter(p => { const c = chatById(s, p.chat); return !!c && c.trust !== "trusted" && !c.scamHidden; });
   const asks = useMatches() ?? [];
   const em = s.chats.find(c => isEm(c, s));
   const waiting = s.chats.filter(c => c.suggest && !c.sugOff && c.id !== em?.id);
@@ -106,7 +124,7 @@ export function Home({ inPane }: { inPane: boolean }) {
           {asks.map(m => <MatchRow key={m.id} m={m} />)}
         </Section>
       ) : null}
-      {!fresh.length && !calm ? <p className="hnote"><Icon n="shield" c="s16" />When someone new writes, Quipu checks them for catfish signs here.</p> : null}
+      {!fresh.length && !calm ? <p className="hnote"><Icon n="shield" c="s16" />When someone new writes, Quipu checks them for scam signs here.</p> : null}
     </div></div>
   );
 }
