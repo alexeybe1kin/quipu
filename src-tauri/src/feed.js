@@ -1,5 +1,5 @@
-// Runs inside TikTok's and Instagram's own pages in Quipu's Feed tab (see feed.rs). It only hides clutter and adds
-// a "Save for…" button; it reads nothing but the link of the video on screen, and only when the owner taps Save.
+// Runs inside TikTok's and Instagram's own pages in Quipu's Feed tab (see feed.rs). It hides clutter, skips ads, and
+// when the owner taps Quipu's "Save for…" (or presses S) reads the link of the video on screen; nothing else.
 (() => {
   if (window.__quipuFeed) return;
   window.__quipuFeed = true;
@@ -14,7 +14,14 @@
     div[role="banner"], a[href="/direct/inbox/"] { display: none !important; }
   `;
 
-  /** The link of the video in the middle of the screen, or null. */
+  /** The video in the middle of the screen and the feed item around it. */
+  function activeItem() {
+    const mid = innerHeight / 2;
+    const v = [...document.querySelectorAll("video")].find(x => { const r = x.getBoundingClientRect(); return r.top < mid && r.bottom > mid; });
+    return v ? { v, box: v.closest("article") || v.closest('[data-e2e="recommend-list-item-container"]') || v.parentElement } : null;
+  }
+
+  /** The link of the video on screen, or null. */
   function currentLink() {
     if (!TT) {
       const m = location.pathname.match(/\/reels?\/([A-Za-z0-9_-]+)/);
@@ -22,59 +29,74 @@
     }
     const own = location.pathname.match(/\/video\/(\d+)/);
     if (own) return `https://www.tiktok.com/@/video/${own[1]}`;
-    const mid = innerHeight / 2;
-    const v = [...document.querySelectorAll("video")].find(x => { const r = x.getBoundingClientRect(); return r.top < mid && r.bottom > mid; });
-    const box = v && (v.closest("article") || v.closest("[data-e2e]") || v.parentElement);
-    const w = box && (box.querySelector('[id^="xgwrapper-"]') || v.closest('[id^="xgwrapper-"]'));
+    const it = activeItem();
+    const w = it && (it.box.querySelector('[id^="xgwrapper-"]') || it.v.closest('[id^="xgwrapper-"]'));
     const id = w && w.id.split("-").pop();
     return id && /^\d+$/.test(id) ? `https://www.tiktok.com/@/video/${id}` : null;
   }
 
-  function flash(btn, text) {
-    const was = btn.textContent;
-    btn.textContent = text;
-    setTimeout(() => { btn.textContent = was; }, 1500);
+  /** Save the video on screen: Quipu catches this address (it never loads) and opens "Save for…". */
+  function save() {
+    const link = currentLink();
+    if (!link) { note("No video here"); return; }
+    location.href = "https://save.quipu.invalid/?url=" + encodeURIComponent(link);
+  }
+  window.__quipuSave = save;
+
+  /* Ads: a video marked Sponsored / Ad (English, Hebrew or Russian), or with an ad's call-to-action button, is
+     skipped as soon as it reaches the middle of the screen. */
+  const AD_LABEL = /^(sponsored|ad|promoted|ממומן|פרסומת|реклама|спонсировано)$/i;
+  const AD_BUTTON = /^(learn more|shop now|install now|book now|order now|apply now|get offer|למידע נוסף|לקנייה עכשיו|подробнее|купить)$/i;
+  function isAd(box) {
+    if (box.querySelector('[data-e2e*="ad-tag" i], [data-e2e*="sponsor" i], [data-e2e*="ad-label" i]')) return true;
+    for (const el of box.querySelectorAll("span, div, p, a, button")) {
+      if (el.children.length || !el.getClientRects().length) continue; // only what is on screen (menus stay hidden)
+      const t = (el.textContent || "").trim();
+      if (t.length < 25 && (AD_LABEL.test(t) || (el.closest("a, button") && AD_BUTTON.test(t)))) return true;
+    }
+    return false;
+  }
+  let skipped = null, skips = 0;
+  function skipAds() {
+    if (!TT) return;
+    const it = activeItem();
+    if (!it || !it.box || it.box === skipped || !isAd(it.box)) return;
+    skipped = it.box;
+    it.v.pause();
+    const next = document.querySelector('[data-e2e="feed-navigation-next"]');
+    if (next) next.click(); else dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+    note(++skips === 1 ? "Skipped an ad" : `Skipped ${skips} ads`);
   }
 
-  function save(btn) {
-    const link = currentLink();
-    if (!link) { flash(btn, "No video here"); return; }
-    location.href = "https://save.quipu.invalid/?url=" + encodeURIComponent(link);
+  let noteTimer = 0;
+  function note(text) {
+    if (!document.body) return;
+    let n = document.getElementById("quipu-note");
+    if (!n) { n = document.createElement("div"); n.id = "quipu-note"; document.body.appendChild(n); }
+    n.textContent = text;
+    n.style.opacity = "1";
+    clearTimeout(noteTimer);
+    noteTimer = setTimeout(() => { n.style.opacity = "0"; }, 1600);
   }
 
   function mount() {
-    if (!document.documentElement) return;
-    if (!document.getElementById("quipu-css")) {
-      const st = document.createElement("style");
-      st.id = "quipu-css";
-      st.textContent = CSS + `
-        #quipu-save { position: fixed; z-index: 2147483647; top: 14px; left: 50%; transform: translateX(-50%);
-          height: 40px; padding: 0 18px; border-radius: 20px; border: 1px solid rgba(255,255,255,.18);
-          background: rgba(28,28,30,.86); color: #fff; font: 600 15px/40px system-ui, sans-serif; cursor: pointer;
-          backdrop-filter: blur(12px); box-shadow: 0 4px 18px rgba(0,0,0,.35); }
-        #quipu-save:hover { background: rgba(44,44,46,.92); }`;
-      document.documentElement.appendChild(st);
-    }
-    if (!document.getElementById("quipu-save") && document.body) {
-      const b = document.createElement("button");
-      b.id = "quipu-save";
-      b.type = "button";
-      b.textContent = "Save for…";
-      b.title = "Save this video for someone (S)";
-      b.addEventListener("click", e => { e.preventDefault(); e.stopPropagation(); save(b); });
-      document.body.appendChild(b);
-    }
+    if (!document.documentElement || document.getElementById("quipu-css")) return;
+    const st = document.createElement("style");
+    st.id = "quipu-css";
+    st.textContent = CSS + `
+      #quipu-note { position: fixed; z-index: 2147483647; top: 14px; left: 50%; transform: translateX(-50%); padding: 8px 14px;
+        border-radius: 16px; background: rgba(28,28,30,.86); color: #fff; font: 500 14px system-ui, sans-serif;
+        pointer-events: none; opacity: 0; transition: opacity .3s; }`;
+    document.documentElement.appendChild(st);
   }
 
   addEventListener("keydown", e => {
     const t = e.target;
     const typing = t && (t.isContentEditable || /^(INPUT|TEXTAREA)$/.test(t.tagName));
-    if (!typing && !e.ctrlKey && !e.metaKey && !e.altKey && (e.key === "s" || e.key === "S")) {
-      const b = document.getElementById("quipu-save");
-      if (b) { e.preventDefault(); save(b); }
-    }
+    if (!typing && !e.ctrlKey && !e.metaKey && !e.altKey && (e.key === "s" || e.key === "S")) { e.preventDefault(); save(); }
   }, true);
   mount();
   document.addEventListener("DOMContentLoaded", mount);
-  setInterval(mount, 1500); // the sites rebuild their pages; put the button back if it was removed
+  setInterval(mount, 1500); // the sites rebuild their pages; put the style back if it was removed
+  setInterval(skipAds, 700);
 })();

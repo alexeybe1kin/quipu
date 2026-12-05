@@ -82,7 +82,7 @@ fn tray(app: &tauri::App) -> tauri::Result<()> {
 
 #[cfg(desktop)]
 fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
-    tauri::generate_handler![cache_save, cache_load, cache_search, push_service, feed::feed_show, feed::feed_hide, feed::feed_site]
+    tauri::generate_handler![cache_save, cache_load, cache_search, push_service, feed::feed_show, feed::feed_hide, feed::feed_site, feed::feed_save]
 }
 
 #[cfg(mobile)]

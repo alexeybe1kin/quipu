@@ -192,10 +192,16 @@ button.srow:hover{background:rgba(255,255,255,.035)}
 .rc-w{align-self:flex-start;font-style:normal;font-size:12px;padding:1px 8px;border-radius:10px;background:var(--surf-2);color:var(--warm-1)}
 .rc-err{margin:4px 2px 6px;color:var(--text-2);font-size:13px}
 /* Feed tab and saved videos */
-.feed{height:100%;display:flex;flex-direction:column;padding:60px 12px 12px}
-.feed-top{display:flex;align-items:center;gap:12px;padding:6px 4px 10px}
-.feed-seg button{padding:0 14px}
-.feed-time{margin-left:auto;color:var(--text-2);font-size:13.5px}
+.feed{position:relative;height:100%;display:flex;flex-direction:column;padding:70px 12px 12px}
+/* the feed's own controls sit on the Home | AI | Feed row (.pswitch: top 14px, 44px tall) */
+.feed-seg{position:absolute;top:14px;left:16px;z-index:3;padding:4px}
+.feed-seg button{flex:none;height:36px;padding:0 14px;font-size:14px}
+.feed-seg button.on{background:rgba(255,255,255,.15);color:#fff}
+.feed-right{position:absolute;top:14px;right:16px;z-index:3;height:44px;display:flex;align-items:center;gap:10px}
+.feed-time{color:var(--text-2);font-size:13.5px;font-variant-numeric:tabular-nums}
+.feed-save{display:inline-flex;align-items:center;gap:6px;height:44px;padding:0 16px;border-radius:22px;font-size:14px;font-weight:500;color:#fff}
+.feed-save:hover{background:rgba(255,255,255,.12)}
+@media (max-width:1180px){.feed-time{display:none}}
 .feed-box{flex:1;min-height:200px;border-radius:18px;background:var(--surf);overflow:hidden;display:flex;align-items:center;justify-content:center}
 .feed-msg{max-width:420px;margin:auto;padding:24px;text-align:center;color:var(--text-2);font-size:15px;line-height:1.5;display:flex;flex-direction:column;gap:6px}
 .feed-msg b{color:var(--text);font-weight:500}

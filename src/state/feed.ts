@@ -42,3 +42,6 @@ export async function listenForSaves(): Promise<void> {
   const { listen } = await import("@tauri-apps/api/event");
   await listen<string>("feed-save", e => { if (typeof e.payload === "string") openSheet("savefor", undefined, e.payload); });
 }
+
+/** Quipu's "Save for…" button: the feed answers with the video on screen (then the person picker opens). */
+export const saveFromFeed = () => invoke<void>("feed_save");

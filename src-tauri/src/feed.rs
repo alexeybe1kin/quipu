@@ -63,6 +63,13 @@ pub async fn feed_hide(app: AppHandle) -> Result<(), String> {
     Ok(())
 }
 
+/// Quipu's "Save for…" button: asks the page for the video on screen (feed.js answers through the save address).
+#[tauri::command]
+pub async fn feed_save(app: AppHandle) -> Result<(), String> {
+    let v = app.get_webview(LABEL).ok_or("feed not open")?;
+    v.eval("window.__quipuSave && window.__quipuSave()").map_err(|e| e.to_string())
+}
+
 /// Opens TikTok (0) or Instagram (1) in the feed.
 #[tauri::command]
 pub async fn feed_site(app: AppHandle, site: u8) -> Result<(), String> {
