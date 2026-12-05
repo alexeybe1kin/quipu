@@ -3,6 +3,8 @@
 //! layer; the core keeps the on-device cache so the app opens instantly and searches offline.
 
 mod cache;
+#[cfg(desktop)]
+mod feed;
 
 use cache::{Cache, Hit};
 use serde_json::Value;
@@ -78,6 +80,16 @@ fn tray(app: &tauri::App) -> tauri::Result<()> {
     Ok(())
 }
 
+#[cfg(desktop)]
+fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
+    tauri::generate_handler![cache_save, cache_load, cache_search, push_service, feed::feed_show, feed::feed_hide, feed::feed_site]
+}
+
+#[cfg(mobile)]
+fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
+    tauri::generate_handler![cache_save, cache_load, cache_search, push_service]
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let builder = tauri::Builder::default()
@@ -101,7 +113,7 @@ pub fn run() {
                 let _ = _w.hide();
             }
         })
-        .invoke_handler(tauri::generate_handler![cache_save, cache_load, cache_search, push_service])
+        .invoke_handler(handlers())
         .run(tauri::generate_context!())
         .expect("error while running Quipu");
 }

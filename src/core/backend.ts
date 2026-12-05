@@ -1,4 +1,4 @@
-import type { ScamCheck, GuardResult, CheckState, NewPerson, MatchAsk, RecapState, BlockScope, Bridge, Chat, ChatListDef, Clip, Contact, MessageInfo, ContactCandidate, LoginStep, Message, Modes, Platform, ServerEvent, Me, AppMe, AiChange, AiConfig, AiTurn, Gif, KeyInfo, ChatFlags, EmergencyEntry, StreakState, StreakConf, StreakChatChange } from "./types";
+import type { ScamCheck, GuardResult, CheckState, NewPerson, MatchAsk, RecapState, Saved, BlockScope, Bridge, Chat, ChatListDef, Clip, Contact, MessageInfo, ContactCandidate, LoginStep, Message, Modes, Platform, ServerEvent, Me, AppMe, AiChange, AiConfig, AiTurn, Gif, KeyInfo, ChatFlags, EmergencyEntry, StreakState, StreakConf, StreakChatChange } from "./types";
 
 /**
  * Everything the UI asks of the outside world goes through this interface.
@@ -97,6 +97,10 @@ export interface Backend {
   refreshRecap(): Promise<RecapState>;
   /** Hide a Home card ("recap" or "wait:<chat>") until something newer than `until` (ms); 0 shows it again. */
   closeHome(key: string, until: number): Promise<Record<string, number>>;
+  /** Videos saved for people from the Feed; each change returns the whole list. */
+  saved(): Promise<Saved[]>;
+  saveFor(chatId: string, url: string): Promise<Saved[]>;
+  removeSaved(id: number): Promise<Saved[]>;
   /** Auto streak for TikTok: the settings and every TikTok one-to-one chat; each change returns the whole state. */
   streak(): Promise<StreakState>;
   setStreak(patch: Partial<StreakConf>): Promise<StreakState>;

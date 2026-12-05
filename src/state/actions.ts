@@ -136,7 +136,7 @@ export const togglePf = (pf: Platform) => setState(s => {
 });
 /** Chooses one of the owner's lists, or none (tapping the chosen one again). */
 export const setList = (id: string) => setState(s => ({ list: s.list === id ? null : id }));
-export const openSheet = (k: SheetKind, id?: string) => setState({ sheet: { k, id } });
+export const openSheet = (k: SheetKind, id?: string, msg?: string) => setState({ sheet: { k, id, msg } });
 /** Closes the sheet; with no sheet open, a Settings page that has a parent (or any page on a phone) goes back. */
 export const closeSheet = () => setState(s => (s.sheet ? { sheet: null } : s.page && (s.page.back || !isWide()) ? { page: s.page.back ? { k: s.page.back } : null } : {}));
 /** Opens a Settings page (and the Settings tab). */

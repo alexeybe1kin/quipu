@@ -191,3 +191,14 @@ button.srow:hover{background:rgba(255,255,255,.035)}
 .rc-t span{color:var(--text-2)}
 .rc-w{align-self:flex-start;font-style:normal;font-size:12px;padding:1px 8px;border-radius:10px;background:var(--surf-2);color:var(--warm-1)}
 .rc-err{margin:4px 2px 6px;color:var(--text-2);font-size:13px}
+/* Feed tab and saved videos */
+.feed{height:100%;display:flex;flex-direction:column;padding:60px 12px 12px}
+.feed-top{display:flex;align-items:center;gap:12px;padding:6px 4px 10px}
+.feed-seg button{padding:0 14px}
+.feed-time{margin-left:auto;color:var(--text-2);font-size:13.5px}
+.feed-box{flex:1;min-height:200px;border-radius:18px;background:var(--surf);overflow:hidden;display:flex;align-items:center;justify-content:center}
+.feed-msg{max-width:420px;margin:auto;padding:24px;text-align:center;color:var(--text-2);font-size:15px;line-height:1.5;display:flex;flex-direction:column;gap:6px}
+.feed-msg b{color:var(--text);font-weight:500}
+.savedchip{align-self:flex-start;display:inline-flex;align-items:center;gap:6px;margin:0 0 6px 4px;height:32px;padding:0 12px;border-radius:16px;font-size:13.5px}
+.svrow{display:flex;align-items:center;gap:10px;padding:8px 2px}
+.svlink{flex:1;min-width:0;color:var(--text);font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

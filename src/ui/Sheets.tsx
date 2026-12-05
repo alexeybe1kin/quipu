@@ -1,4 +1,5 @@
 /* Sheet container (scrim, drag down to close on phones) and the modes, person, row and chat-menu sheets. */
+import { SaveForSheet, SavedListSheet } from "./SavedSheets";
 import { openContact, openPhoto, useFullPhoto } from "../state/contactActions";
 import { TRUST_NOTE, trustOf } from "../state/trustActions";
 import { TrustPicker } from "./TrustPicker";
@@ -145,6 +146,7 @@ function Body({ sh }: { sh: SheetState }) {
     case "ai": return <AiSheet />;
     case "contact": return sh.id ? <ContactSheet user={sh.id} /> : null;
     case "list": return <ListSheet id={sh.id} chat={sh.msg} />;
+    case "savefor": return sh.msg ? <SaveForSheet url={sh.msg} /> : null;
     case "fwd": return sh.id && sh.msg ? <ForwardSheet from={sh.id} msgId={sh.msg} /> : null;
   }
   if (!c) return null;
@@ -158,6 +160,7 @@ function Body({ sh }: { sh: SheetState }) {
     case "addlist": return <AddToListSheet c={c} />;
     case "info": return sh.msg ? <InfoSheet c={c} msgId={sh.msg} /> : null;
     case "check": return <CheckSheet c={c} />;
+    case "saved": return <SavedListSheet c={c} />;
   }
   return null;
 }

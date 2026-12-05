@@ -1,6 +1,6 @@
 import type { Backend } from "./backend";
 import { showTestChats } from "./devMode";
-import type { BlockScope, Bridge, Chat, ChatListDef, Clip, Contact, MessageInfo, ContactCandidate, LoginStep, AppMe, AiChange, AiConfig, Gif, Me, Message, Modes, Platform, ServerEvent, ScamCheck, GuardResult, NewPerson, MatchAsk, RecapState, MatchSide, CheckState, KeyInfo, EmergencyEntry, StreakState } from "./types";
+import type { BlockScope, Bridge, Chat, ChatListDef, Clip, Contact, MessageInfo, ContactCandidate, LoginStep, AppMe, AiChange, AiConfig, Gif, Me, Message, Modes, Platform, ServerEvent, ScamCheck, GuardResult, NewPerson, MatchAsk, RecapState, Saved, MatchSide, CheckState, KeyInfo, EmergencyEntry, StreakState } from "./types";
 
 /**
  * Backend that talks to social-core, the Quipu server on the home machine (Raspberry Pi).
@@ -123,6 +123,9 @@ export function serverBackend(base: string, token?: string): Backend {
     recap: () => call<RecapState>("GET", "/recap"),
     refreshRecap: () => call<RecapState>("POST", "/recap"),
     closeHome: (key, until) => call<Record<string, number>>("PUT", "/home/closed", { key, until }),
+    saved: () => call<Saved[]>("GET", "/saved"),
+    saveFor: (chatId, url) => call<Saved[]>("POST", "/saved", { chat: chatId, url }),
+    removeSaved: id => call<Saved[]>("DELETE", `/saved/${id}`),
     matches: () => call<MatchAsk[]>("GET", "/matches")
       .then(l => l.filter(m => !hidden.has(m.a.chat) && !hidden.has(m.b.chat)).map(m => ({ ...m, a: fixSide(m.a), b: fixSide(m.b) }))),
     answerMatch: (matchId, same) => call<void>("POST", `/matches/${matchId}`, { same }),

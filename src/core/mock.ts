@@ -1,7 +1,7 @@
 /* Mock backend: the Smart Social mock's sample people, chats and messages, kept in memory, with live events. */
 import type { Backend } from "./backend";
 import { withVote } from "./poll";
-import type { BlockScope, Bridge, Chat, ChatListDef, Contact, Message, Modes, Platform, Reaction, Gif, ReplyRef, ServerEvent, Me, AiConfig, ScamCheck, GuardResult, KeyInfo, MatchAsk, Recap, StreakChat, StreakConf, StreakState } from "./types";
+import type { BlockScope, Bridge, Chat, ChatListDef, Contact, Message, Modes, Platform, Reaction, Gif, ReplyRef, ServerEvent, Me, AiConfig, ScamCheck, GuardResult, KeyInfo, MatchAsk, Recap, Saved, StreakChat, StreakConf, StreakState } from "./types";
 
 const SAMPLE_CHECK: ScamCheck = {
   score: 70, level: "high", photo: "searched", ai: true, at: Date.now(), guess: "male model", entities: ["Model", "Portrait photography"],
@@ -164,6 +164,8 @@ export function mockBackend(): Backend {
   let modes: Modes = { reach: "all", until: "Until I turn it off", offline: false, softLanding: true };
   /* "Same person?" sample: Sam on WhatsApp and Tomás on Instagram share a photo. */
   const homeClosed: Record<string, number> = {};
+  let savedList: Saved[] = [];
+  let savedSeq = 0;
   const mockRecap: Recap = { at: Date.now() - 40 * 60_000, summary: "A quiet day: two people are waiting for you and the trip plans moved forward.",
     items: chats.slice(0, 3).map((c, i) => ({ chat: c.id, name: c.name, reply: i === 0,
       line: ["Asked if you're free on Friday evening", "Sent the photos from the weekend", "Shared the new trip dates"][i] })) };
@@ -321,6 +323,9 @@ export function mockBackend(): Backend {
     recap: async () => ({ recap: mockRecap, working: false, closed: { ...homeClosed } }),
     refreshRecap: async () => ({ recap: { ...mockRecap, at: Date.now() }, working: false, closed: { ...homeClosed } }),
     closeHome: async (key, until) => { if (until > 0) homeClosed[key] = until; else delete homeClosed[key]; return { ...homeClosed }; },
+    saved: async () => [...savedList],
+    saveFor: async (chat, url) => { if (!savedList.some(x => x.chat === chat && x.url === url)) savedList = [...savedList, { id: ++savedSeq, chat, url, ts: Date.now() }]; return [...savedList]; },
+    removeSaved: async id => { savedList = savedList.filter(x => x.id !== id); return [...savedList]; },
     matches: async () => matchList.map(m => ({ ...m, a: { ...m.a }, b: { ...m.b } })),
     answerMatch: async matchId => { matchList = matchList.filter(m => m.id !== matchId); },
     runScamCheck: async chatId => {

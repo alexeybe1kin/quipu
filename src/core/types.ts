@@ -193,6 +193,8 @@ export interface Recap { at: number; summary: string; items: RecapItem[] }
 /** The recap, whether a new one is being made, "noai" or the last error, and the Home cards the owner closed
  *  ("recap" or "wait:<chat>" mapped to the time they were closed up to). */
 export interface RecapState { recap: Recap | null; working: boolean; error?: string; closed: Record<string, number> }
+/** A video put aside for one person while scrolling the Feed, to send when the conversation fits. */
+export interface Saved { id: number; chat: string; url: string; ts: number }
 export interface MatchAsk { id: number; a: MatchSide; b: MatchSide; reason: string }
 export interface ContactCandidate { user: string; pf: Platform; name: string; photo?: string; chat: string }
 

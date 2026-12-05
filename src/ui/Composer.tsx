@@ -14,6 +14,7 @@ import type { Platform } from "../core/types";
 import { Icon, PF, PF_KEYS, Pfb } from "./Icons";
 import { cancelReply, replyTarget } from "../state/msgActions";
 import { KIND_LABEL } from "./format";
+import { savedFor, useSaved } from "../state/savedActions";
 
 /** The person's chats on their other linked apps (their contact card), by app. Each app's chat stays its own chat. */
 function useLinkedChats(c: ChatView): Partial<Record<Platform, string>> {
@@ -107,6 +108,7 @@ export function Composer({ c }: { c: ChatView }) {
   const sIx = sugs ? sugs.indexOf(s.draft) : -1;
   const nextSug = sugs && sug ? sugs[0] : sugs && sIx >= 0 && sugs.length > 1 ? sugs[(sIx + 1) % sugs.length] : null;
   const guard = useGuard(c.id, s.draft);
+  const saved = savedFor(useSaved(), c.id).length;
   const checking = !!guard?.checking;
 
   function onKeyDown(e: KeyboardEvent<HTMLInputElement>) {
@@ -124,6 +126,7 @@ export function Composer({ c }: { c: ChatView }) {
       {s.pfMenu ? <PlatformColumn c={c} cur={cur} /> : null}
       <div className="cbot">
         {guard ? <GuardBar g={guard} /> : s.replyTo ? <ReplyBar c={c} /> : null}
+        {saved && !guard ? <button className="savedchip glass" onClick={() => openSheet("saved", c.id)}><Icon n="play" c="s16" />Saved for {c.name} · {saved}</button> : null}
         <div className={cx("field glass", sug && "ghost")}>
           <button className="pfchip" onClick={togglePfMenu} aria-expanded={s.pfMenu} aria-label={`Replying on ${PF[cur].name}. Change app`}><Pfb pf={cur} size={30} /></button>
           <input id="msg" placeholder={sug && sugs ? sugs[0] : `Message on ${PF[cur].name}`} value={s.draft} autoComplete="off" aria-label={label}

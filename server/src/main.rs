@@ -33,6 +33,7 @@ mod poll;
 mod push;
 mod recap;
 mod receipts;
+mod saved;
 mod store;
 mod store_msgs;
 mod sync;

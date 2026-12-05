@@ -7,6 +7,8 @@ import { Chat } from "./ui/Chat";
 import { ChatList } from "./ui/ChatList";
 import { AiScreen } from "./ui/AiScreen";
 import { Home } from "./ui/Home";
+import { FeedScreen } from "./ui/FeedScreen";
+import { listenForSaves } from "./state/feed";
 import { PaneSwitch } from "./ui/PaneSwitch";
 import { Logo } from "./ui/Logo";
 import { Profile } from "./ui/Profile";
@@ -24,7 +26,7 @@ export default function App() {
   const wide = useWide();
   useGlassLight();
   useEscape();
-  useEffect(() => { void init(); }, []);
+  useEffect(() => { void init(); void listenForSaves(); }, []);
   /* Wide: Home and AI live in the right pane, not in the tab bar (e.g. after the window grows from phone width). */
   useEffect(() => { if (wide && (s.tab === "home" || s.tab === "ai")) setState({ pane: s.tab, tab: "chats" }); }, [wide, s.tab]);
 
@@ -33,7 +35,7 @@ export default function App() {
   if (!s.ready) return <div className="boot" role="status" aria-label="Opening Quipu"><Logo size={72} /></div>;
   const screen = tab === "chats" ? <ChatList /> : tab === "home" ? <Home inPane={false} /> : tab === "ai" ? <AiScreen inPane={false} />
     : tab === "settings" ? (s.page && !wide ? <SettingsPage wide={false} /> : <Settings />) : <Profile />;
-  const pane = <><PaneSwitch pane={s.pane} />{s.pane === "ai" ? <AiScreen inPane /> : <Home inPane />}</>;
+  const pane = <><PaneSwitch pane={s.pane} />{s.pane === "ai" ? <AiScreen inPane /> : s.pane === "feed" ? <FeedScreen /> : <Home inPane />}</>;
   return (
     <>
       <div className={cx("app", c && "open")} id="app">
