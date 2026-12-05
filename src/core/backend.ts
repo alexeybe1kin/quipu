@@ -1,4 +1,4 @@
-import type { CatfishCheck, CheckState, NewPerson, MatchAsk, BlockScope, Bridge, Chat, ChatListDef, Clip, Contact, MessageInfo, ContactCandidate, LoginStep, Message, Modes, Platform, ServerEvent, Me, AppMe, AiChange, AiConfig, AiTurn, Gif, KeyInfo, ChatFlags, EmergencyEntry } from "./types";
+import type { CatfishCheck, CheckState, NewPerson, MatchAsk, BlockScope, Bridge, Chat, ChatListDef, Clip, Contact, MessageInfo, ContactCandidate, LoginStep, Message, Modes, Platform, ServerEvent, Me, AppMe, AiChange, AiConfig, AiTurn, Gif, KeyInfo, ChatFlags, EmergencyEntry, StreakState, StreakConf, StreakChatChange } from "./types";
 
 /**
  * Everything the UI asks of the outside world goes through this interface.
@@ -90,6 +90,10 @@ export interface Backend {
   matches(): Promise<MatchAsk[]>;
   /** same=true links the two accounts on one contact card (their chats stay separate); false never asks again. */
   answerMatch(id: number, same: boolean): Promise<void>;
+  /** Auto streak for TikTok: the settings and every TikTok one-to-one chat; each change returns the whole state. */
+  streak(): Promise<StreakState>;
+  setStreak(patch: Partial<StreakConf>): Promise<StreakState>;
+  setChatStreak(chatId: string, change: StreakChatChange): Promise<StreakState>;
   /** When a message was sent, delivered and read. */
   messageInfo(chatId: string, messageId: string): Promise<MessageInfo>;
   /** Fetches (once) the video behind a TikTok or Instagram link, with its caption, counts and top comments. */

@@ -194,5 +194,14 @@ export interface KeyInfo { id: string; name: string; help: string; set: boolean;
 
 /** One emergency the AI found, for the emergency log. */
 export interface EmergencyEntry { id: number; chat: string; name: string; pf: Platform; ts: number; reason: string; quote: string; handled: boolean }
+/* ---------- Auto streak (TikTok): one message a day when the owner has not written by the set time ---------- */
+/** The owner's streak settings. `on`: streak on for every TikTok chat by default; `at` "HH:MM" in `tz`;
+ *  `what`: one of `texts` at random, or a short line the AI writes (falls back to `texts`); `both`: only while they write too. */
+export interface StreakConf { on: boolean; at: string; what: "text" | "ai"; texts: string[]; both: boolean; tz: string }
+/** One TikTok one-to-one chat. `mode` auto follows `conf.on`; `text`/`at` null use the global ones; `on` is the effective
+ *  state; `last` is when the last streak message went out (ms). */
+export interface StreakChat { chat: string; name: string; photo: string | null; mode: "auto" | "on" | "off"; text: string | null; at: string | null; on: boolean; last: number | null }
+export interface StreakState { conf: StreakConf; chats: StreakChat[] }
+export interface StreakChatChange { mode: "auto" | "on" | "off"; text: string | null; at: string | null }
 /** Per-chat switches the server keeps. */
 export interface ChatFlags { aiOff?: boolean; dndPass?: boolean; noReceipts?: boolean }

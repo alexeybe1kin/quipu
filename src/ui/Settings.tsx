@@ -6,6 +6,7 @@ import { REACH, cx, isDown, linkedBridges, noReceipts } from "../state/selectors
 import { notifyState, toggleNotify } from "../state/notify";
 import type { NotifyState } from "../state/notify";
 import { useLock } from "../state/lock";
+import { useStreak } from "../state/streakActions";
 import { useStore } from "../state/store";
 import type { PageKind } from "../state/store";
 import { MyPhoto } from "./Avatar";
@@ -23,7 +24,7 @@ const NOTIFY_LABEL: Record<NotifyState, string> = {
 
 function Row({ k, sq, t, d, extra }: { k: PageKind; sq: IconName; t: string; d: string; extra?: ReactNode }) {
   const { page } = useStore();
-  const on = page?.k === k || (k === "folders" && page?.k === "list");
+  const on = page?.k === k || (k === "folders" && page?.k === "list") || (k === "streak" && page?.k === "streakChat");
   return (
     <button className={cx("srow", on && "on")} onClick={() => openPage(k)} aria-current={on ? "page" : undefined}>
       <span className="sq"><Icon n={sq} /></span><span><div className="t">{t}</div><div className="d">{d}</div></span>
@@ -44,6 +45,8 @@ export function Settings() {
   const offReceipts = s.chats.filter(noReceipts).length;
   const starred = s.chats.filter(c => c.prio >= 4).length;
   const notify = notifyState();
+  const streak = useStreak();
+  const streakOn = streak?.chats.filter(c => c.on).length ?? 0;
   return (
     <div className="scroll">
       <header className="ph"><span className="sp" /><h2>Settings</h2><span className="sp" /></header>
@@ -70,6 +73,7 @@ export function Settings() {
       <div className="grp">
         <Row k="folders" sq="folder" t="Chat lists" d={s.lists.length ? s.lists.map(l => l.name).join(", ") : "Family, Friends, Work…"} />
         <Row k="prios" sq="star" t="Priorities" d={starred ? `${starred} chat${starred === 1 ? "" : "s"} with 4 or 5 stars` : "Who matters most"} />
+        <Row k="streak" sq="flame" t="Streaks" d={streakOn && streak ? `On for ${streakOn} TikTok chat${streakOn === 1 ? "" : "s"} · ${streak.conf.at}` : "Keep TikTok streaks alive"} />
       </div>
       <div className="about"><Logo size={40} /><b>Quipu</b><span>All your chats in one place</span></div>
     </div>

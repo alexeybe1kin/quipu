@@ -17,6 +17,7 @@ mod ai;
 mod ai_model;
 mod keys;
 mod matches;
+mod streak;
 mod clips;
 mod config;
 mod matrix;
@@ -139,6 +140,7 @@ async fn main() {
     tokio::spawn(catfish::run(app.clone()));
     tokio::spawn(emergency::run(app.clone()));
     tokio::spawn(matches::run(app.clone()));
+    tokio::spawn(streak::run(app.clone()));
 
     let listener = match tokio::net::TcpListener::bind(cfg.listen).await { Ok(l) => l, Err(e) => { eprintln!("listen {}: {e}", cfg.listen); std::process::exit(1) } };
     tracing::info!("social-core listening on {}", cfg.listen);

@@ -1,5 +1,5 @@
 import type { Backend } from "./backend";
-import type { BlockScope, Bridge, Chat, ChatListDef, Clip, Contact, MessageInfo, ContactCandidate, LoginStep, AppMe, AiChange, AiConfig, Gif, Me, Message, Modes, Platform, ServerEvent, CatfishCheck, NewPerson, MatchAsk, MatchSide, CheckState, KeyInfo, EmergencyEntry } from "./types";
+import type { BlockScope, Bridge, Chat, ChatListDef, Clip, Contact, MessageInfo, ContactCandidate, LoginStep, AppMe, AiChange, AiConfig, Gif, Me, Message, Modes, Platform, ServerEvent, CatfishCheck, NewPerson, MatchAsk, MatchSide, CheckState, KeyInfo, EmergencyEntry, StreakState } from "./types";
 
 /**
  * Backend that talks to social-core, the Quipu server on the home machine (Raspberry Pi).
@@ -34,6 +34,7 @@ export function serverBackend(base: string, token?: string): Backend {
   const fixChat = (c: Chat): Chat => ({ ...c, photo: abs(c.photo), msgs: c.msgs.map(fixMsg) });
   const fixMe = (m: Me): Me => ({ ...m, photo: abs(m.photo) });
   const fixSide = (x: MatchSide): MatchSide => ({ ...x, photo: abs(x.photo ?? undefined) ?? null });
+  const fixStreak = (s: StreakState): StreakState => ({ ...s, chats: s.chats.map(c => ({ ...c, photo: abs(c.photo ?? undefined) ?? null })) });
   const fixEvent = (e: ServerEvent): ServerEvent =>
     e.type === "message" ? { ...e, message: fixMsg(e.message) } : e.type === "chat" ? { ...e, chat: fixChat(e.chat) }
       : e.type === "me" ? { ...e, me: fixMe(e.me) } : e;
@@ -107,6 +108,9 @@ export function serverBackend(base: string, token?: string): Backend {
     newPeople: () => call<NewPerson[]>("GET", "/checks/new"),
     matches: () => call<MatchAsk[]>("GET", "/matches").then(l => l.map(m => ({ ...m, a: fixSide(m.a), b: fixSide(m.b) }))),
     answerMatch: (matchId, same) => call<void>("POST", `/matches/${matchId}`, { same }),
+    streak: () => call<StreakState>("GET", "/streak").then(fixStreak),
+    setStreak: patch => call<StreakState>("PUT", "/streak", patch).then(fixStreak),
+    setChatStreak: (chatId, change) => call<StreakState>("PUT", `/streak/chats/${id(chatId)}`, change).then(fixStreak),
     pushKey: () => call<{ key: string }>("GET", "/push/key").then(r => r.key),
     pushSubscribe: subscription => call<void>("POST", "/push/subscribe", { subscription }),
     pushUnsubscribe: endpoint => call<void>("POST", "/push/unsubscribe", { endpoint }),

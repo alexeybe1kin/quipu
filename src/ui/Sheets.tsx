@@ -3,9 +3,10 @@ import { openContact } from "../state/contactActions";
 import { ContactSheet } from "./ContactSheet";
 import { useRef } from "react";
 import type { PointerEvent as RPointerEvent } from "react";
-import { closeSheet, endModes, openChat, openSheet, peek, peekNext, sendSeen, setOffline, setReach, setUntil, toast, toggleSoft } from "../state/actions";
+import { closeSheet, endModes, openChat, openPage, openSheet, peek, peekNext, sendSeen, setOffline, setReach, setUntil, toggleSoft } from "../state/actions";
 import { archive, hidePerson, markRead, mute, pin, setLabel, setPrio, toggleAi, toggleDndPass, toggleReceipts, toggleSug } from "../state/chatActions";
 import { DURS, REACH, REACH_KEYS, chatById, cx, held, noReceipts, pfsOf } from "../state/selectors";
+import { streakStatus, useStreak } from "../state/streakActions";
 import { useStore } from "../state/store";
 import type { AppState, ChatView, SheetState } from "../state/store";
 import { Avatar } from "./Avatar";
@@ -51,6 +52,14 @@ export function ModesSheet() {
   );
 }
 
+/** TikTok one-to-one chats: the auto streak's state here, opening its page in Settings. */
+function StreakRow({ c }: { c: ChatView }) {
+  const st = useStreak()?.chats.find(x => x.chat === c.id);
+  const days = c.streak ? `${c.streak} days. ` : "";
+  return <SRow icon="flame" t="Auto streak" d={`${days}${st ? streakStatus(st) : "One message a day when you haven't written"}`}
+    onClick={() => openPage("streakChat", c.id)} right={st ? <Toggle on={st.on} /> : undefined} />;
+}
+
 function PersonSheet({ c }: { c: ChatView }) {
   return (
     <>
@@ -70,7 +79,7 @@ function PersonSheet({ c }: { c: ChatView }) {
       <SRow icon="checks" t="Send read receipts" d="Off: they never see that you read" onClick={() => toggleReceipts(c.id)} right={<Toggle on={!noReceipts(c)} />} />
       <SRow icon="moon" t="Can reach you in Do not disturb" d="Their messages come through when a mode is on" onClick={() => toggleDndPass(c.id)} right={<Toggle on={!!c.dndPass} />} />
       <SRow icon="wand" t="AI can read this chat" d="For suggestions, summaries and emergency checks" onClick={() => toggleAi(c.id)} right={<Toggle on={!c.aiOff} />} />
-      {c.streak ? <SRow icon="flame" t="Streak reminder" d={`${c.streak} days. Reminds you between 19:00 and 21:00`} onClick={() => toast("Streak reminder on")} right={<Toggle on />} /> : null}
+      {c.pf === "tt" && !c.group ? <StreakRow c={c} /> : null}
       {c.group ? null : <SRow icon="shield" t="Catfish check" d="Where their photo appears online, and scam signs in their messages" onClick={() => openSheet("check", c.id)} />}
       <SRow icon="hide" t="Hide from Inbox" d="Messages still arrive, quietly" onClick={() => hidePerson(c.id)} />
       <SRow icon="ban" t={`Block ${c.name}`} d="Hide forever, or block on one app or all" onClick={() => openSheet("block", c.id)} cls="danger" />

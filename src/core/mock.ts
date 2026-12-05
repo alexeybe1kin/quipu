@@ -1,7 +1,7 @@
 /* Mock backend: the Smart Social mock's sample people, chats and messages, kept in memory, with live events. */
 import type { Backend } from "./backend";
 import { withVote } from "./poll";
-import type { BlockScope, Bridge, Chat, ChatListDef, Contact, Message, Modes, Platform, Reaction, Gif, ReplyRef, ServerEvent, Me, AiConfig, CatfishCheck, KeyInfo, MatchAsk } from "./types";
+import type { BlockScope, Bridge, Chat, ChatListDef, Contact, Message, Modes, Platform, Reaction, Gif, ReplyRef, ServerEvent, Me, AiConfig, CatfishCheck, KeyInfo, MatchAsk, StreakChat, StreakConf, StreakState } from "./types";
 
 const SAMPLE_CHECK: CatfishCheck = {
   score: 70, level: "high", photo: "searched", at: Date.now(), guess: "male model", entities: ["Model", "Portrait photography"],
@@ -55,6 +55,10 @@ const SEED: Seed[] = [
     { at: "Wed", t: "hey, all good? haven't heard from you", me: true, read: true }] },
   { id: "lena", name: "Lena", photo: photo("women/26"), pf: "tt", prio: 4, label: "Friends", time: "18:35", unread: 0, streak: 23, msgs: [
     { at: "18:34", t: "that video is you", me: true, read: true }, { at: "18:35", t: "rude but accurate" }] },
+  { id: "noah", name: "Noah", photo: photo("men/61"), pf: "tt", prio: 2, label: "Friends", time: "Mon", unread: 0, streak: 112, msgs: [
+    { at: "Mon", t: "this one got me", me: true, read: true }] },
+  { id: "mila", name: "Mila", photo: photo("women/52"), pf: "tt", prio: 2, label: "", time: "Sat", unread: 0, streak: 8, msgs: [
+    { at: "Sat", t: "😂😂" }] },
   { id: "zoe", name: "Zoe", photo: photo("women/17"), pf: "tg", prio: 2, label: "", time: "Sun", unread: 1, msgs: [
     { at: "Sun", t: "see you next week", me: true, read: true }, { at: "Sun", t: "sent you the photos" }] },
 ];
@@ -168,6 +172,16 @@ export function mockBackend(): Backend {
     ],
   };
   let listSeq = 0;
+  /* Auto streak sample: on for every TikTok chat, Mila switched off; Noah got one today. */
+  let streakConf: StreakConf = { on: true, at: "21:00", what: "text", texts: ["🔥", "streak!", "hey 👋"], both: false, tz: "Europe/Berlin" };
+  let streakChats: Omit<StreakChat, "on">[] = [
+    { chat: "lena", name: "Lena", photo: photo("women/26"), mode: "auto", text: null, at: null, last: null },
+    { chat: "noah", name: "Noah", photo: photo("men/61"), mode: "on", text: "🔥🔥", at: "20:30", last: new Date().setHours(20, 30, 0, 0) },
+    { chat: "mila", name: "Mila", photo: photo("women/52"), mode: "off", text: null, at: null, last: null },
+  ];
+  const streakState = (): StreakState => ({ conf: { ...streakConf, texts: [...streakConf.texts] },
+    chats: streakChats.map(c => ({ ...c, on: c.mode === "auto" ? streakConf.on : c.mode === "on" })) });
+  const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
   const allLists = () => structuredClone(lists);
 
   const find = (id: string): Chat => {
@@ -288,6 +302,21 @@ export function mockBackend(): Backend {
       if (find(chatId).group) throw new Error("Only one-to-one chats can be checked");
       return chatId === "alex" ? { ...SAMPLE_CHECK, at: Date.now() }
         : { score: 0, level: "low", signs: [], sources: [], entities: [], photo: "searched", at: Date.now() };
+    },
+    streak: async () => streakState(),
+    setStreak: async p => {
+      if (p.at !== undefined && !HHMM.test(p.at)) throw new Error("PUT /streak failed: 400 Time must be HH:MM");
+      if (p.texts && (!p.texts.length || p.texts.length > 20 || p.texts.some(t => !t.trim() || t.length > 200)))
+        throw new Error("PUT /streak failed: 400 Keep 1 to 20 messages, each up to 200 characters");
+      streakConf = { ...streakConf, ...p };
+      return streakState();
+    },
+    setChatStreak: async (chatId, ch) => {
+      if (ch.at !== null && !HHMM.test(ch.at)) throw new Error("PUT /streak failed: 400 Time must be HH:MM");
+      if (ch.text !== null && (!ch.text.trim() || ch.text.length > 200)) throw new Error("PUT /streak failed: 400 Message must be 1 to 200 characters");
+      if (!streakChats.some(c => c.chat === chatId)) throw new Error("PUT /streak failed: 404 Not a TikTok chat");
+      streakChats = streakChats.map(c => (c.chat === chatId ? { ...c, ...ch } : c));
+      return streakState();
     },
     messageInfo: async () => { throw new Error("Message info needs your own server"); },
     pushKey: async () => { throw new Error("Push needs your own server"); },

@@ -2,6 +2,7 @@
    the Settings list; wide screens show it in the right pane next to the list. */
 import type { ReactNode } from "react";
 import { closePage } from "../state/actions";
+import { chatById } from "../state/selectors";
 import { useStore } from "../state/store";
 import type { PageKind, PageState } from "../state/store";
 import { AiSheet } from "./AiSheet";
@@ -11,11 +12,12 @@ import { ListSheet } from "./ListSheet";
 import { LockSettings } from "./LockSettings";
 import { EmergencyPage, FoldersPage, PriosPage, PrivacyPage } from "./PeoplePages";
 import { ModesSheet } from "./Sheets";
+import { StreakChatPage, StreakPage } from "./StreakPages";
 import { AppsSheet } from "./SheetsMore";
 
 export const PAGE_TITLE: Record<PageKind, string> = {
   apps: "Connected apps", modes: "Modes", ai: "AI", keys: "Keys", lock: "App lock", prios: "Priorities",
-  folders: "Chat lists", list: "List", privacy: "Privacy", emergency: "Emergencies",
+  folders: "Chat lists", list: "List", privacy: "Privacy", emergency: "Emergencies", streak: "Streaks", streakChat: "Streak",
 };
 
 function body(p: PageState): ReactNode {
@@ -30,13 +32,17 @@ function body(p: PageState): ReactNode {
     case "list": return <ListSheet key={p.id ?? "new"} id={p.id} />;
     case "privacy": return <PrivacyPage />;
     case "emergency": return <EmergencyPage />;
+    case "streak": return <StreakPage />;
+    case "streakChat": return <StreakChatPage id={p.id} />;
   }
 }
 
 export function SettingsPage({ wide }: { wide: boolean }) {
-  const { page, lists } = useStore();
+  const s = useStore();
+  const { page, lists } = s;
   if (!page) return null;
-  const title = page.k === "list" ? (page.id ? lists.find(l => l.id === page.id)?.name ?? "List" : "New list") : PAGE_TITLE[page.k];
+  const title = page.k === "list" ? (page.id ? lists.find(l => l.id === page.id)?.name ?? "List" : "New list")
+    : page.k === "streakChat" ? chatById(s, page.id)?.name ?? PAGE_TITLE.streakChat : PAGE_TITLE[page.k];
   return (
     <div className="spage" key={`${page.k}:${page.id ?? ""}`}>
       <header className="sph">

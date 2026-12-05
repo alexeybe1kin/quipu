@@ -54,6 +54,19 @@ button.srow:disabled{cursor:default}
 .kprov>span{flex:1;min-width:0}
 .kprov b{color:var(--text);font-weight:500}
 
+/* Auto streak: the owner's messages, the add/own-message field, time fields */
+.stk-msgs{display:flex;flex-direction:column;gap:6px;margin:6px 16px}
+.stk-msg{display:flex;align-items:center;gap:8px;min-height:48px;padding:4px 4px 4px 14px;border-radius:16px;background:var(--surf)}
+.stk-msg span{flex:1;min-width:0;overflow-wrap:anywhere;font-size:15px}
+.stk-msg .keye:disabled{opacity:.3}
+.stk-add{display:flex;align-items:center;gap:8px;margin:6px 16px 4px;flex-wrap:wrap}
+.stk-add input{flex:1 1 160px;min-width:0;height:46px;padding:0 14px;border-radius:14px;background:var(--surf);color:inherit;font-size:16px;border:1px solid transparent;outline:none}
+.stk-add input:focus-visible{border-color:var(--text-2)}
+.stk-add .kbtn{height:46px;border-radius:23px;padding:0 18px}
+.stk-time input{color-scheme:dark;max-width:200px}
+.stk-act{padding:2px 20px 6px}
+.li .chev{flex:none;color:var(--text-2);opacity:.7}
+
 /* Emergency log */
 .emlog{display:flex;align-items:flex-start;gap:8px;margin:6px 16px;padding:10px 12px 10px 10px;border-radius:18px;background:var(--surf)}
 .emlog.open{box-shadow:0 0 0 1px rgba(255,107,102,.45) inset}
