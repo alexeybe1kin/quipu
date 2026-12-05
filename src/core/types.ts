@@ -180,6 +180,10 @@ export interface CatfishCheck {
 export interface CheckState { new: boolean; check: CatfishCheck | null; canSearch: boolean }
 /** A new person on Home: their chat and last catfish check (null until the server has run one). */
 export interface NewPerson { chat: string; check: CatfishCheck | null }
+/** One side of a "Same person?" question: an account's chat, its name and photo there, and its app. */
+export interface MatchSide { chat: string; name: string; pf: Platform; photo: string | null }
+/** Two accounts on different apps the server thinks may be one person; `reason` is short English ("Same name"). */
+export interface MatchAsk { id: number; a: MatchSide; b: MatchSide; reason: string }
 export interface ContactCandidate { user: string; pf: Platform; name: string; photo?: string; chat: string }
 
 /** A GIF or sticker from GIPHY; the app builds its preview from the id (GIPHY's CDN). */

@@ -1,7 +1,7 @@
 /* Mock backend: the Smart Social mock's sample people, chats and messages, kept in memory, with live events. */
 import type { Backend } from "./backend";
 import { withVote } from "./poll";
-import type { BlockScope, Bridge, Chat, ChatListDef, Contact, Message, Modes, Platform, Reaction, Gif, ReplyRef, ServerEvent, Me, AiConfig, CatfishCheck, KeyInfo } from "./types";
+import type { BlockScope, Bridge, Chat, ChatListDef, Contact, Message, Modes, Platform, Reaction, Gif, ReplyRef, ServerEvent, Me, AiConfig, CatfishCheck, KeyInfo, MatchAsk } from "./types";
 
 const SAMPLE_CHECK: CatfishCheck = {
   score: 70, level: "high", photo: "searched", at: Date.now(), guess: "male model", entities: ["Model", "Portrait photography"],
@@ -143,6 +143,9 @@ function soloContact(user: string): Contact {
 export function mockBackend(): Backend {
   let chats: Chat[] = [...SEED, CLUB].map(withIds);
   let modes: Modes = { reach: "all", until: "Until I turn it off", offline: false, softLanding: true };
+  /* "Same person?" sample: Sam on WhatsApp and Tomás on Instagram share a photo. */
+  let matchList: MatchAsk[] = [{ id: 1, reason: "Same profile photo",
+    a: { chat: "sam", name: "Sam", pf: "wa", photo: photo("men/32") }, b: { chat: "tomas", name: "Tomás", pf: "ig", photo: photo("men/32") } }];
   const bridgeList: Bridge[] = [
     { pf: "wa", up: true }, { pf: "ig", up: true }, { pf: "tt", up: true }, { pf: "tg", up: false, since: "12 min ago" },
   ];
@@ -278,6 +281,8 @@ export function mockBackend(): Backend {
     /* Catfish check: Alex is the sample new person, with a photo found on Pinterest. */
     catfishCheck: async chatId => ({ new: chatId === "alex", check: chatId === "alex" ? SAMPLE_CHECK : null, canSearch: true }),
     newPeople: async () => [{ chat: "alex", check: SAMPLE_CHECK }],
+    matches: async () => matchList.map(m => ({ ...m, a: { ...m.a }, b: { ...m.b } })),
+    answerMatch: async matchId => { matchList = matchList.filter(m => m.id !== matchId); },
     runCatfishCheck: async chatId => {
       await new Promise(r => setTimeout(r, 900));
       if (find(chatId).group) throw new Error("Only one-to-one chats can be checked");

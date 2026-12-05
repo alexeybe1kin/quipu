@@ -1,4 +1,4 @@
-import type { CatfishCheck, CheckState, NewPerson, BlockScope, Bridge, Chat, ChatListDef, Clip, Contact, MessageInfo, ContactCandidate, LoginStep, Message, Modes, Platform, ServerEvent, Me, AppMe, AiChange, AiConfig, AiTurn, Gif, KeyInfo, ChatFlags, EmergencyEntry } from "./types";
+import type { CatfishCheck, CheckState, NewPerson, MatchAsk, BlockScope, Bridge, Chat, ChatListDef, Clip, Contact, MessageInfo, ContactCandidate, LoginStep, Message, Modes, Platform, ServerEvent, Me, AppMe, AiChange, AiConfig, AiTurn, Gif, KeyInfo, ChatFlags, EmergencyEntry } from "./types";
 
 /**
  * Everything the UI asks of the outside world goes through this interface.
@@ -86,6 +86,10 @@ export interface Backend {
   runCatfishCheck(chatId: string): Promise<CatfishCheck>;
   /** Everyone new (wrote first, you never answered, last two weeks), with their last check. For Home. */
   newPeople(): Promise<NewPerson[]>;
+  /** Accounts on different apps that may be one person (same name, photo, or the AI's guess). For Home. */
+  matches(): Promise<MatchAsk[]>;
+  /** same=true links the two accounts on one contact card (their chats stay separate); false never asks again. */
+  answerMatch(id: number, same: boolean): Promise<void>;
   /** When a message was sent, delivered and read. */
   messageInfo(chatId: string, messageId: string): Promise<MessageInfo>;
   /** Fetches (once) the video behind a TikTok or Instagram link, with its caption, counts and top comments. */

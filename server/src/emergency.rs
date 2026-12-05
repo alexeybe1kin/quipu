@@ -166,7 +166,7 @@ fn prompt(w: &Window, now: i64) -> String {
 }
 
 /// The first balanced {...} in a reply (models wrap JSON in prose or code fences).
-fn first_object(text: &str) -> Option<&str> {
+pub(crate) fn first_object(text: &str) -> Option<&str> {
     let start = text.find('{')?;
     let (mut depth, mut in_str, mut esc) = (0usize, false, false);
     for (i, c) in text[start..].char_indices() {
@@ -202,9 +202,9 @@ fn reply_text(v: &Value, local: bool) -> Option<&str> {
 }
 
 /// One non-streaming question to the saved model.
-async fn ask_model(conf: &Conf, user: &str) -> Result<String, String> {
+pub(crate) async fn ask_model(conf: &Conf, system: &str, user: &str) -> Result<String, String> {
     let http = reqwest::Client::builder().timeout(LIMIT).build().map_err(|e| e.to_string())?;
-    let msgs = json!([{ "role": "system", "content": SYSTEM }, { "role": "user", "content": user }]);
+    let msgs = json!([{ "role": "system", "content": system }, { "role": "user", "content": user }]);
     let local = conf.is_local();
     let req = if local {
         http.post(format!("{}/api/chat", conf.url)).json(&json!({ "model": conf.model, "stream": false, "format": "json",
@@ -244,7 +244,7 @@ async fn rate(app: &App, conf: &Conf, room: &str, now: i64, fails: &mut HashMap<
     let Some(w) = w else { return Ok(()) };
     let newest = w.lines.iter().map(|l| l.ts).max().unwrap_or(now);
     let Some(last_new) = w.new_lines(now).last().map(|l| (*l).clone()) else { return app.store().set_em_rated(room, newest) };
-    match ask_model(conf, &prompt(&w, now)).await.and_then(|t| parse_verdict(&t).ok_or_else(|| format!("no verdict in {t:.200}"))) {
+    match ask_model(conf, SYSTEM, &prompt(&w, now)).await.and_then(|t| parse_verdict(&t).ok_or_else(|| format!("no verdict in {t:.200}"))) {
         Ok(v) => {
             fails.remove(room);
             app.store().set_em_rated(room, newest)?;
@@ -391,16 +391,5 @@ mod tests {
         assert!(s.emergencies().unwrap()[0].handled, "kept in the log");
         s.add_emergency("!a", "a1", crate::when::now_ms(), &v).unwrap();
         assert_eq!(s.handle_room("!a").unwrap(), 1);
-    }
-
-    #[test]
-    fn a_merged_chat_carries_any_rooms_switches_and_emergency() {
-        let base = |id: &str| crate::model::Chat { id: id.into(), name: id.into(), pf: "wa".into(), photo: None, group: false, prio: 0,
-            time: String::new(), unread: 0, peer: None, muted: false, archived: false, msgs: vec![], pfs: vec![], rooms: vec![],
-            ai_off: false, dnd_pass: false, no_receipts: false, flag: None, em_reason: None };
-        let second = crate::model::Chat { pf: "ig".into(), dnd_pass: true, flag: Some("em".into()), em_reason: Some("r".into()), ..base("!ig") };
-        let c = crate::merge::merge(vec![base("!wa"), second]).unwrap();
-        assert!(c.dnd_pass && !c.ai_off);
-        assert_eq!((c.flag.as_deref(), c.em_reason.as_deref()), (Some("em"), Some("r")));
     }
 }

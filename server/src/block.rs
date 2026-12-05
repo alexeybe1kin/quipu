@@ -28,7 +28,7 @@ pub fn routes() -> Router<Arc<App>> {
         .route("/v1/chats/{id}/unblock", post(unblock))
 }
 
-fn app_name(pf: &str) -> &'static str {
+pub(crate) fn app_name(pf: &str) -> &'static str {
     match pf { "wa" => "WhatsApp", "ig" => "Instagram", "tg" => "Telegram", "tt" => "TikTok", "mx" => "Matrix", _ => "this app" }
 }
 
