@@ -5,6 +5,26 @@
   window.__quipuFeed = true;
   const TT = location.hostname.endsWith("tiktok.com");
 
+  /* TikTok ads never reach the page: the feed's video lists (item_list answers) are read through this, and items
+     marked as ads (ad_info) are dropped. Approach from "TikTok Desktop Ad Remover" by PixelBlob (MIT,
+     greasyfork.org/scripts/488219). The skipper below stays as a backup for ads that come another way. */
+  if (TT && !window.__quipuFetch) {
+    const original = window.fetch.bind(window);
+    window.__quipuFetch = original;
+    window.fetch = async (...args) => {
+      const response = await original(...args);
+      if (!response.url.includes("item_list")) return response;
+      const json = response.json.bind(response.clone());
+      response.json = () => json().then(data => {
+        if (!data || !Array.isArray(data.itemList)) return data;
+        const ads = data.itemList.filter(item => item && item.ad_info).length;
+        if (ads) setTimeout(() => note(ads === 1 ? "Removed an ad" : `Removed ${ads} ads`), 0);
+        return { ...data, itemList: data.itemList.filter(item => !(item && item.ad_info)) };
+      });
+      return response;
+    };
+  }
+
   const CSS = TT ? `
     [class*="DivHeaderWrapper"], [class*="DivSideNavContainer"], [class*="DivSideNavPlaceholder"],
     [data-e2e="nav-live"], [data-e2e="top-login-button"], [class*="DivBottomContainer"],
