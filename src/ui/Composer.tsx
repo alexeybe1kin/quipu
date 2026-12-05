@@ -1,6 +1,9 @@
 /* Composer: app chip with the platform column, field with the grey AI suggestion (Tab / Use / Next), send later, mic/send. */
+import { useEffect, useState } from "react";
 import type { KeyboardEvent } from "react";
-import { closePfMenu, openSheet, togglePfMenu } from "../state/actions";
+import { getBackend } from "../core/backend";
+import { closePfMenu, openChat, openSheet, toast, togglePfMenu } from "../state/actions";
+import { getState } from "../state/store";
 import { applySuggestion, cycleSuggestion, pickPf, send, setDraft } from "../state/chatActions";
 import { cx, pfsOf } from "../state/selectors";
 import { useStore } from "../state/store";
@@ -10,9 +13,37 @@ import { Icon, PF, PF_KEYS, Pfb } from "./Icons";
 import { cancelReply, replyTarget } from "../state/msgActions";
 import { KIND_LABEL } from "./format";
 
-/** A floating column of logo buttons above the app chip. Apps the person isn't on are dimmed. */
+/** The person's chats on their other linked apps (their contact card), by app. Each app's chat stays its own chat. */
+function useLinkedChats(c: ChatView): Partial<Record<Platform, string>> {
+  const [linked, setLinked] = useState<Partial<Record<Platform, string>>>({});
+  useEffect(() => {
+    setLinked({});
+    if (c.group || !c.peer) return;
+    let live = true;
+    getBackend().then(b => b.contact(c.peer!)).then(k => {
+      if (!live) return;
+      const out: Partial<Record<Platform, string>> = {};
+      for (const a of k.accounts) if (a.chat && a.chat !== c.id && a.pf !== c.pf && !out[a.pf]) out[a.pf] = a.chat;
+      setLinked(out);
+    }, () => { /* no contact card: only this chat's app */ });
+    return () => { live = false; };
+  }, [c.id, c.peer, c.group, c.pf]);
+  return linked;
+}
+
+/** Opens the same person's chat on another app and carries the unsent text over. */
+function switchChat(to: string, pf: Platform) {
+  const draft = getState().draft;
+  closePfMenu();
+  openChat(to);
+  if (draft) setDraft(draft);
+  toast(`Now writing on ${PF[pf].name}`);
+}
+
+/** A floating column of logo buttons above the app chip. The person's linked apps open their chat there; the rest are dimmed. */
 function PlatformColumn({ c, cur }: { c: ChatView; cur: Platform }) {
-  const on = pfsOf(c);
+  const linked = useLinkedChats(c);
+  const on = [...pfsOf(c), ...(Object.keys(linked) as Platform[]).filter(p => !pfsOf(c).includes(p))];
   const items = [cur, ...on.filter(p => p !== cur), ...PF_KEYS.filter(p => !on.includes(p))];
   return (
     <>
@@ -20,10 +51,11 @@ function PlatformColumn({ c, cur }: { c: ChatView; cur: Platform }) {
       <div className="pfcol glass" role="menu" aria-label="Reply on">
         {items.map(p => {
           const has = on.includes(p);
+          const to = linked[p];
           const note = p === cur ? `Replying on ${PF[p].name}` : has ? `Switch to ${PF[p].name}` : `${c.name} isn't on ${PF[p].name}`;
           return (
             <button key={p} role="menuitem" className={cx(p === cur && "cur")} title={note} aria-label={note} disabled={!has}
-              onClick={has ? () => pickPf(c.id, p) : undefined}><Pfb pf={p} size={28} /></button>
+              onClick={!has ? undefined : to ? () => switchChat(to, p) : () => pickPf(c.id, p)}><Pfb pf={p} size={28} /></button>
           );
         })}
       </div>

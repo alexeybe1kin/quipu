@@ -188,3 +188,12 @@ button.mn:focus-visible{outline:2px solid #8fc2ff;outline-offset:2px;border-radi
 .emo::selection{color:transparent;background:rgba(120,160,255,.35)}
 .tx.big{font-size:40px;line-height:1.15}
 .tx.big .emo{vertical-align:-.18em}
+/* A tall video fills the bubble's width (cropped to the height cap) instead of shrinking and leaving a gap */
+.m.vis .mm{width:100%}
+/* Where a sent reel or TikTok is from, under the video, in place of the raw link */
+.clipsrc{display:flex;align-items:center;gap:8px;margin:2px 0 0;padding:8px 8px 4px;color:var(--text-2);font-size:13.5px;text-decoration:none}
+.clipsrc:hover .clipsrc-o{color:var(--text)}
+.clipsrc-l{width:16px;height:16px;flex:none}
+.clipsrc-o{display:inline-flex;align-items:center;gap:4px;margin-inline-start:auto;font-weight:500}
+.clipgo-t{flex:1;text-align:start}
+.clipgo .clipsrc-l{margin-inline-start:-2px}

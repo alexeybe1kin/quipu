@@ -8,7 +8,7 @@ import { openMsgMenu, startReply } from "../state/msgActions";
 import { cx } from "../state/selectors";
 import type { ChatView, MsgView } from "../state/store";
 import { LinkCard, Linked, PollCard, Reactions, ReplyQuote } from "./BubbleParts";
-import { ClipView } from "./ClipView";
+import { ClipSource, ClipView, withoutLink } from "./ClipView";
 import { nameColor } from "./format";
 import { openContact, openDmWith } from "../state/contactActions";
 import { Icon, Logo } from "./Icons";
@@ -48,7 +48,9 @@ export function Bubble({ c, m, showName, tail }: BubbleProps) {
   const kept = !m.deleted || !!(m.t || m.media || m.poll); // a deleted message whose content Quipu saw first
   const sticker = md?.kind === "sticker";
   const visual = !!md && (md.kind === "image" || md.kind === "video" || md.kind === "gif");
-  const overlay = !!md && OVERLAY_KINDS.has(md.kind) && !m.t && !m.preview;
+  const text = m.clip && m.t ? withoutLink(m.t, m.clip) : m.t; // the raw link becomes a source line or a Watch button
+  const sentVideo = md?.kind === "video";
+  const overlay = !!md && OVERLAY_KINDS.has(md.kind) && !text && !m.preview && !(m.clip && sentVideo);
   const [clipOn, setClipOn] = useState(false); // the video player replaces the picture and link card
 
   const tick = m.sched ? <Icon n="clock" c="s16" /> : m.me ? <Tick m={m} /> : null;
@@ -73,15 +75,15 @@ export function Bubble({ c, m, showName, tail }: BubbleProps) {
   let body;
   if (m.deleted && !kept) body = <div className="tx del" dir="auto">This message was deleted{meta()}</div>;
   else {
-    const textLast = !!m.t && !m.preview && !m.clip;
+    const textLast = !!text && !m.preview && !m.clip;
     body = (
       <>
         {m.deleted ? <div className="gone-h"><Icon n="ban" c="s16" />{m.me ? "You deleted this" : "Deleted. Only you still see it"}</div> : null}
         {m.reply ? <ReplyQuote c={c} m={m} /> : null}
         {md && !clipOn ? <MediaView m={md} me={m.me} over={overlay ? meta("over") : undefined} /> : null}
-        {m.t ? <div className={onlyEmoji(m.t) ? "tx big" : "tx"} dir="auto"><Linked t={m.t} />{textLast ? meta() : null}</div> : null}
+        {text ? <div className={onlyEmoji(text) ? "tx big" : "tx"} dir="auto"><Linked t={text} />{textLast ? meta() : null}</div> : null}
         {m.preview && !clipOn ? <LinkCard p={m.preview} /> : null}
-        {m.clip && canAct ? <ClipView url={m.clip} onOpen={setClipOn} /> : null}
+        {m.clip && sentVideo ? <ClipSource url={m.clip} /> : m.clip && canAct ? <ClipView url={m.clip} onOpen={setClipOn} /> : null}
         {m.poll ? <PollCard chatId={c.id} m={m} /> : null}
         {m.was?.length ? <Earlier was={m.was} /> : null}
         {!overlay && !textLast ? <div className="mrow">{meta()}</div> : null}

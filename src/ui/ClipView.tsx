@@ -5,14 +5,36 @@ import type { SyntheticEvent } from "react";
 import type { Clip } from "../core/types";
 import { connectError } from "../state/connect";
 import { loadClip } from "../state/clips";
-import { Icon } from "./Icons";
+import { Icon, Logo } from "./Icons";
 import { Linked } from "./BubbleParts";
 
 const count = new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 });
 const n = (v?: number) => (v === undefined ? null : count.format(v));
 const stop = (e: SyntheticEvent) => e.stopPropagation(); // keep taps, holds and double-taps off the bubble
 
-type St = { s: "idle" } | { s: "loading" } | { s: "error"; msg: string } | { s: "ready"; clip: Clip };
+const siteOf = (url: string) => (url.includes("tiktok.com") ? "TikTok" : "Instagram");
+const kindOf = (url: string) => (url.includes("tiktok.com") ? "video" : url.includes("/reel") ? "reel" : "post");
+
+/** The message text without the clip's link (however it is written: a trailing slash, a ?query), which the
+ *  bubble shows as a source line or a Watch button instead. */
+export function withoutLink(t: string, url: string): string {
+  const bare = url.replace(/^https?:\/\/(www\.)?/i, "").replace(/\/+$/, "");
+  const esc = bare.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return t.replace(new RegExp(`https?://(www\\.)?${esc}([/?#]\\S*)?`, "gi"), "").trim();
+}
+
+/** Under a video the app already sent: where it is from and a link to open it there, in place of the raw URL. */
+export function ClipSource({ url }: { url: string }) {
+  const site = siteOf(url);
+  return (
+    <a className="clipsrc" href={url} target="_blank" rel="noopener noreferrer" onClick={stop} onPointerDown={stop} onDoubleClick={stop}>
+      <Logo pf={site === "TikTok" ? "tt" : "ig"} cls="clipsrc-l" /><span>{site} {kindOf(url)}</span>
+      <span className="clipsrc-o">Open<Icon n="link" c="s14" /></span>
+    </a>
+  );
+}
+
+type St ={ s: "idle" } | { s: "loading" } | { s: "error"; msg: string } | { s: "ready"; clip: Clip };
 
 export function ClipView({ url, onOpen }: { url: string; onOpen: (open: boolean) => void }) {
   const [st, setSt] = useState<St>({ s: "idle" });
@@ -21,12 +43,12 @@ export function ClipView({ url, onOpen }: { url: string; onOpen: (open: boolean)
     onOpen(true);
     loadClip(url).then(clip => setSt({ s: "ready", clip }), e => setSt({ s: "error", msg: connectError(e) }));
   }
-  const site = url.includes("tiktok.com") ? "TikTok" : "Instagram";
+  const site = siteOf(url);
 
   if (st.s === "idle") {
     return (
       <button type="button" className="clipgo press" onClick={e => { stop(e); start(); }} onPointerDown={stop} onDoubleClick={stop}>
-        <Icon n="play" c="s16" />Watch here
+        <Logo pf={site === "TikTok" ? "tt" : "ig"} cls="clipsrc-l" /><span className="clipgo-t">Watch {site} {kindOf(url)}</span><Icon n="play" c="s16" />
       </button>
     );
   }
