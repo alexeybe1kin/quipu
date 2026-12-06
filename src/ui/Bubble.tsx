@@ -19,6 +19,14 @@ const HOLD_MS = 480;
 const SLOP = 10;
 const OVERLAY_KINDS = new Set(["image", "video", "gif"]); // a sticker keeps its time in a pill under it, never over the drawing
 
+/** The time inside a bubble is always the clock time ("18:19"); the day is on the day line above. A scheduled
+    message keeps its due label ("Tomorrow 09:00"). */
+export function clock(m: { ts?: number; at: string; sched?: boolean }): string {
+  if (m.sched || !m.ts) return m.at;
+  const d = new Date(m.ts);
+  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+}
+
 /** Long-press on touch opens the menu at the finger. */
 function useHold(fn: (x: number, y: number) => void) {
   const t = useRef<number | undefined>(undefined);
@@ -57,7 +65,7 @@ export function Bubble({ c, m, showName, tail }: BubbleProps) {
   const meta = (cls?: string) => (
     <span className={cx("meta", cls)} dir="ltr">
       {c.pfs && m.pf ? <Logo pf={m.pf} cls="pfm" /> : null}
-      {m.edited && !m.deleted ? <span className="ed">edited</span> : null}{m.at}{tick}
+      {m.edited && !m.deleted ? <span className="ed">edited</span> : null}{clock(m)}{tick}
     </span>
   );
 
