@@ -45,6 +45,9 @@ pub struct Message {
     pub was: Vec<String>,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub edited: bool,
+    /// Forwarded on the platform (WhatsApp writes "↷ Forwarded" in front of the text; Quipu shows a small label).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub fwd: bool,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub deleted: bool,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
@@ -273,6 +276,15 @@ pub fn shown_text(body: &str) -> String {
     format!("{kind} (couldn't load)")
 }
 
+/// The WhatsApp bridge puts "↷ Forwarded" and a blank line in front of a forwarded message's text.
+/// Returns whether it was there, and the text without it.
+pub fn unforward(text: &str) -> (bool, String) {
+    match text.strip_prefix("↷ Forwarded") {
+        Some(rest) => (true, rest.trim_start_matches(['\n', '\r', ' ']).to_string()),
+        None => (false, text.to_string()),
+    }
+}
+
 /// The Instagram bridge writes shared posts and reels as Markdown: "**caption**\n[url](url?tracking…)".
 /// Shows the link once, without its tracking query, and drops the bold markers.
 fn unmark(body: &str) -> String {
@@ -312,6 +324,13 @@ Failed to bridge sticker, view it"), "Sticker (couldn't load)");
         assert_eq!(super::shown_text("Failed to bridge voice message, view it"), "Voice message (couldn't load)");
         assert_eq!(super::shown_text("Maya (WA) sent history"), "Maya sent history");
         assert_eq!(super::shown_text("see you at 8"), "see you at 8");
+    }
+
+    #[test]
+    fn forwarded_mark_becomes_a_flag() {
+        assert_eq!(super::unforward("↷ Forwarded\n\n"), (true, String::new()));
+        assert_eq!(super::unforward("↷ Forwarded\n\nshifts tomorrow"), (true, "shifts tomorrow".into()));
+        assert_eq!(super::unforward("I forwarded it ↷ Forwarded"), (false, "I forwarded it ↷ Forwarded".into()));
     }
 
     #[test]

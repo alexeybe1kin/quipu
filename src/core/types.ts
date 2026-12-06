@@ -77,6 +77,7 @@ export interface Message {
   poll?: Poll;
   was?: string[];      // earlier versions of an edited message, oldest first
   edited?: boolean;
+  fwd?: boolean;       // forwarded on the platform: a small "Forwarded" label above the content
   deleted?: boolean;   // deleted by the sender: show "This message was deleted"
   notice?: boolean;    // a line from the app itself (missed call, "media will load soon"), not from a person
 }

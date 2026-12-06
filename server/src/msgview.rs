@@ -2,7 +2,7 @@
 //! file/sticker with signed links, the message it answers, link preview, reactions, edited, deleted.
 
 use crate::media::Signer;
-use crate::model::{LinkPreview, Media, Message, Reaction, ReplyRef, shown_text};
+use crate::model::{LinkPreview, Media, Message, Reaction, ReplyRef, shown_text, unforward};
 use crate::when;
 use serde_json::Value;
 use std::collections::HashMap;
@@ -49,11 +49,14 @@ pub fn build(r: &Row, cx: &Ctx) -> Message {
         tick: (r.me && !r.sched).then(|| match r.status { -1 => "failed", 2 => "delivered", 1 => "sent", _ => "" }).filter(|t| !t.is_empty()),
         ..Default::default()
     };
-    m.was = r.history.iter().map(|h| shown_text(&strip_reply_fallback(h))).collect();
+    m.was = r.history.iter().map(|h| unforward(&shown_text(&strip_reply_fallback(h))).1).collect();
     let Some(c) = &r.content else { m.t = r.body.clone(); return m };
     m.notice = c["msgtype"] == "m.notice";
     m.media = media(c, cx.signer);
-    m.t = if m.media.is_some() { shown_text(&caption(c)) } else { shown_text(&strip_reply_fallback(&r.body)) };
+    let text = if m.media.is_some() { shown_text(&caption(c)) } else { shown_text(&strip_reply_fallback(&r.body)) };
+    (m.fwd, m.t) = unforward(&text);
+    // The bridge re-sends a photo or file as an edit when it fetches it again; only a changed text is an edit.
+    m.edited = r.edited && !r.history.is_empty();
     m.preview = preview(c, cx.signer);
     m.clip = crate::clips::first_clip(&m.t).or_else(|| m.preview.as_ref().and_then(|p| crate::clips::clip_url(&p.url)));
     m.poll = crate::poll::view(c, cx.votes.get(&r.id).map(Vec::as_slice).unwrap_or_default())
@@ -78,7 +81,7 @@ fn reply_ref(t: &Row, names: &HashMap<String, String>) -> ReplyRef {
         },
         None => (t.body.clone(), None),
     };
-    ReplyRef { id: t.id.clone(), who, t: text, kind }
+    ReplyRef { id: t.id.clone(), who, t: unforward(&text).1, kind }
 }
 
 /// Old Matrix clients put the quoted message in front ("> <@a:b> hi\n\nreply"); the app shows its own quote.

@@ -154,6 +154,10 @@ a.mf:hover .mf-n{text-decoration:underline}
 .m.me .poll-who{color:var(--own-meta)}
 @media (prefers-reduced-motion:reduce){.poll-bar i,.poll-box{transition:none}}
 /* Deleted (content kept only here) and earlier versions of an edited message. */
+/* Forwarded: a quiet line above the content, like WhatsApp's. */
+.fwd{display:flex;align-items:center;gap:4px;padding:6px 10px 2px;font-size:12.5px;font-style:italic;color:var(--text-2)}
+.m.me .fwd{color:var(--own-meta)}
+.m.vis > .fwd{padding-bottom:6px}
 .gone-h{display:flex;align-items:center;gap:6px;padding:6px 10px 0;font-size:13px;font-style:italic;color:var(--red-t)}
 .m:has(> .gone-h) > :not(.gone-h){opacity:.62}
 .was{margin:2px 10px 6px;padding:4px 8px;border-left:2px solid var(--text-2);font-size:13.5px;line-height:18px;color:var(--text-2);overflow-wrap:anywhere}
