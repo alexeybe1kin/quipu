@@ -110,12 +110,55 @@
     document.documentElement.appendChild(st);
   }
 
+  /* Instagram: one reel fills the pane. The reels list (the scroll box that holds the video) is laid over the whole
+     page, each reel is as tall as the pane, and the bars at the top or side (logo, Log in, menu) are hidden. Pop-ups
+     (comments, sign-in) are added later in the page, so they still show on top. */
+  function edgeBar(x, y) {
+    for (let e = document.elementFromPoint(x, y); e && e !== document.body; e = e.parentElement) {
+      if (getComputedStyle(e).position !== "fixed") continue;
+      const r = e.getBoundingClientRect();
+      const bar = r.height <= 100 || (r.width <= 300 && r.height > innerHeight / 2);
+      return bar && !e.querySelector("video") && !e.closest('[role="dialog"]') ? e : null;
+    }
+    return null;
+  }
+  function fitReels() {
+    if (TT || !document.body) return;
+    for (const [x, y] of [[innerWidth / 2, 4], [4, innerHeight / 2], [innerWidth / 2, innerHeight - 4]]) {
+      const bar = edgeBar(x, y);
+      if (bar) bar.style.setProperty("display", "none", "important");
+    }
+    let list = document.querySelector("video");
+    while (list && list !== document.body && !/y/.test(getComputedStyle(list).scrollSnapType)) list = list.parentElement;
+    if (!list || list === document.body) return;
+    if (!list.dataset.quipuFit) {
+      list.dataset.quipuFit = "1";
+      list.style.cssText += ";position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;" +
+        "margin:0!important;background:#000!important";
+    }
+    for (const reel of list.querySelectorAll(":scope > div > div, :scope > div")) {
+      if (getComputedStyle(reel).scrollSnapAlign === "none" || reel.dataset.quipuFit) continue;
+      reel.dataset.quipuFit = "1";
+      reel.style.cssText += ";height:100vh!important;min-height:100vh!important;align-items:center!important;margin:0!important";
+    }
+  }
+  let fitQueued = false;
+  if (!TT) new MutationObserver(() => {
+    if (fitQueued) return;
+    fitQueued = true;
+    requestAnimationFrame(() => { fitQueued = false; fitReels(); });
+  }).observe(document, { childList: true, subtree: true });
+
   addEventListener("keydown", e => {
     const t = e.target;
     const typing = t && (t.isContentEditable || /^(INPUT|TEXTAREA)$/.test(t.tagName));
     if (!typing && !e.ctrlKey && !e.metaKey && !e.altKey && (e.key === "s" || e.key === "S")) { e.preventDefault(); save(); }
   }, true);
-  mount();
+  // This runs before the page has any elements; put the style in the moment the page's root appears, so the hidden
+  // parts never show, even for a moment.
+  if (document.documentElement) mount();
+  else new MutationObserver((_, o) => { if (document.documentElement) { mount(); o.disconnect(); } })
+    .observe(document, { childList: true });
   document.addEventListener("DOMContentLoaded", mount);
   setInterval(mount, 1500); // the sites rebuild their pages; put the style back if it was removed
   setInterval(skipAds, 700);
