@@ -10,6 +10,7 @@ mod profile;
 mod groups;
 mod gifs;
 mod forward;
+mod files;
 mod scam;
 mod scam_signs;
 mod scam_ai;

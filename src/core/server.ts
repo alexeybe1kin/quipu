@@ -1,4 +1,4 @@
-import type { Backend } from "./backend";
+import type { Backend, FileOpts } from "./backend";
 import { showTestChats } from "./devMode";
 import type { BlockScope, Bridge, Chat, ChatListDef, Clip, Contact, MessageInfo, ContactCandidate, LoginStep, AppMe, AiChange, AiConfig, Gif, Me, Message, Modes, Platform, ServerEvent, ScamCheck, GuardResult, NewPerson, MatchAsk, RecapState, Saved, MatchSide, CheckState, KeyInfo, EmergencyEntry, StreakState } from "./types";
 
@@ -60,6 +60,16 @@ export function serverBackend(base: string, token?: string): Backend {
     return fixMe((await res.json()) as Me);
   }
 
+  async function postFile(chatId: string, file: Blob, o: FileOpts): Promise<Message> {
+    const q = new URLSearchParams({ name: o.name, ...(o.text ? { text: o.text } : {}), ...(o.w && o.h ? { w: String(o.w), h: String(o.h) } : {}), ...(o.pf ? { pf: o.pf } : {}) });
+    const res = await fetch(`${root}/v1/chats/${id(chatId)}/file?${q}`, {
+      method: "POST", body: file,
+      headers: { "Content-Type": file.type || "application/octet-stream", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    });
+    if (!res.ok) throw new Error(await res.text().catch(() => "") || `POST /file failed: ${res.status}`);
+    return fixMsg((await res.json()) as Message);
+  }
+
   return {
     listChats: () => call<Chat[]>("GET", "/chats").then(visible),
     getChat: chatId => call<Chat>("GET", `/chats/${id(chatId)}`).then(fixChat),
@@ -106,6 +116,7 @@ export function serverBackend(base: string, token?: string): Backend {
     addGifFavorite: g => call<Gif[]>("POST", "/gifs/favorites", g),
     removeGifFavorite: gif => call<Gif[]>("DELETE", `/gifs/favorites/${id(gif)}`),
     forward: (chatId, msgId, pf) => call<Message>("POST", `/chats/${id(chatId)}/forward`, { msg: msgId, ...(pf ? { pf } : {}) }).then(fixMsg),
+    sendFile: postFile,
     sendGif: (chatId, gif, title) => call<Message>("POST", `/chats/${id(chatId)}/gif`, { id: gif, title }).then(fixMsg),
     block: (chatId, scope: BlockScope) => call<void>("POST", `/chats/${id(chatId)}/block`, scope),
     unblock: (chatId, pf) => call<void>("POST", `/chats/${id(chatId)}/unblock`, pf ? { pf } : {}),

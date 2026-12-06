@@ -21,7 +21,6 @@ import { InfoSheet } from "./InfoSheet";
 import { AddToListSheet, ListSheet } from "./ListSheet";
 import { EditMeSheet, MeMenuSheet } from "./ProfileSheet";
 import { GroupSheet } from "./GroupSheet";
-import { GifSheet } from "./GifSheet";
 import { AiSheet } from "./AiSheet";
 import { ForwardSheet } from "./ForwardSheet";
 import { CheckSheet } from "./CheckSheet";
@@ -156,7 +155,6 @@ function Body({ sh }: { sh: SheetState }) {
     case "chatmenu": return <ChatMenuSheet c={c} />;
     case "sched": return <SchedSheet c={c} />;
     case "block": return <BlockSheet c={c} />;
-    case "gif": return <GifSheet c={c} />;
     case "addlist": return <AddToListSheet c={c} />;
     case "info": return sh.msg ? <InfoSheet c={c} msgId={sh.msg} /> : null;
     case "check": return <CheckSheet c={c} />;

@@ -55,6 +55,7 @@ pub fn router(app: Arc<App>, origins: &[String]) -> Router {
         .merge(crate::profile::routes())
         .merge(crate::groups::routes())
         .merge(crate::gifs::routes())
+        .merge(crate::files::routes())
         .merge(crate::forward::routes()).merge(crate::scam::routes()).merge(crate::guard::routes())
         .merge(crate::ai::routes())
         .merge(crate::ai_model::routes())

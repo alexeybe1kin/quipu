@@ -302,6 +302,13 @@ export function mockBackend(): Backend {
     gifFavorites: async () => gifFavs,
     addGifFavorite: async g => (gifFavs = [g, ...gifFavs.filter(f => f.id !== g.id)]),
     removeGifFavorite: async gif => (gifFavs = gifFavs.filter(f => f.id !== gif)),
+    sendFile: async (chatId, file, o) => {
+      const kind = file.type.startsWith("image/") ? "image" : file.type.startsWith("video/") ? "video" : file.type.startsWith("audio/") ? "audio" : "file";
+      const m: Message = { id: `file-${Date.now()}`, at: "now", ts: Date.now(), t: o.text ?? "", me: true,
+        media: { kind, src: URL.createObjectURL(file), mime: file.type, w: o.w, h: o.h, name: o.name, size: file.size } };
+      chats.find(c => c.id === chatId)?.msgs.push(m);
+      return m;
+    },
     sendGif: async (chatId, gif, title) => {
       const m: Message = { id: `gif-${Date.now()}`, at: "now", t: "", me: true, media: { kind: "sticker", src: `https://media.giphy.com/media/${gif}/giphy.webp`, w: 200, h: 200, name: title } };
       chats.find(c => c.id === chatId)?.msgs.push(m);

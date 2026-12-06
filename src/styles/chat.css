@@ -57,14 +57,15 @@
 .pfchip{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;flex:none;transition:transform .35s var(--spring)}
 .pfchip:active{transform:scale(.85) rotate(-12deg)}
 .pfscrim{position:absolute;inset:0;z-index:5;background:rgba(0,0,0,.35);animation:fade .2s}
-.pfcol{position:absolute;left:max(16px,calc(50% - 364px));bottom:68px;display:flex;flex-direction:column-reverse;gap:4px;padding:5px;border-radius:24px;z-index:6;transform-origin:50% 100%;animation:pfup .4s var(--spring) both}
+/* The app picker's column drops from its button in the top bar (left of the More button). */
+.pfcol{position:absolute;right:54px;top:70px;display:flex;flex-direction:column;gap:4px;padding:5px;border-radius:24px;z-index:6;transform-origin:50% 0;animation:pfup .4s var(--spring) both}
 .pfcol button{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;transition:transform .35s var(--spring),background .2s}
 .pfcol button:hover:not(:disabled){background:rgba(255,255,255,.08)}
 .pfcol button:active{transform:scale(.86)}
 .pfcol button.cur{background:rgba(255,255,255,.14)}
 .pfcol button:disabled{cursor:default}
 .pfcol button:disabled .pfb{filter:grayscale(1) brightness(.45)}
-@keyframes pfup{from{opacity:0;transform:translateY(12px) scaleY(.4)}}
+@keyframes pfup{from{opacity:0;transform:translateY(-12px) scaleY(.4)}}
 .ib{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;color:var(--text-2);flex:none}
 .ib:hover{color:#fff}
 .mic{width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.14);color:#fff;display:grid;place-items:center;flex:none;position:relative;overflow:hidden;transition:transform .35s var(--spring),background .2s}

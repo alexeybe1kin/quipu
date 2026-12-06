@@ -27,6 +27,18 @@ for (const e of JSON.parse(readFileSync(join(pkg, "emoji.json"), "utf8"))) {
   for (const v of Object.values(e.skin_variations || {})) if (v.has_img_apple) add(v, v.sheet_x * 100 + v.sheet_y);
 }
 writeFileSync("src/ui/emojiMap.json", JSON.stringify(map));
+
+// The emoji picker's list (src/ui/emojiList.json): [[category, [[emoji, "words to search by"], …]], …] in the
+// standard order, without skin-tone variants. Smileys and people are one category, as in the messenger apps.
+const CATEGORIES = [["Smileys & People", ["Smileys & Emotion", "People & Body"]], ["Animals & Nature", ["Animals & Nature"]],
+  ["Food & Drink", ["Food & Drink"]], ["Activity", ["Activities"]], ["Travel & Places", ["Travel & Places"]],
+  ["Objects", ["Objects"]], ["Symbols", ["Symbols"]], ["Flags", ["Flags"]]];
+const all = JSON.parse(readFileSync(join(pkg, "emoji.json"), "utf8")).filter(e => e.has_img_apple).sort((a, b) => a.sort_order - b.sort_order);
+const char = e => String.fromCodePoint(...e.unified.split("-").map(h => parseInt(h, 16)));
+const words = e => [...new Set([(e.name || "").toLowerCase(), ...e.short_names.map(n => n.replace(/[_-]/g, " "))].join(" ").split(/\s+/))].join(" ");
+const list = CATEGORIES.map(([name, from]) => [name, from.flatMap(c => all.filter(e => e.category === c)).map(e => [char(e), words(e)])]);
+writeFileSync("src/ui/emojiList.json", JSON.stringify(list));
+
 mkdirSync("public/emoji", { recursive: true });
 execFileSync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-i", join(pkg, "img/apple/sheets/64.png"),
   "-c:v", "libwebp", "-quality", "85", "-compression_level", "4", "public/emoji/apple-64.webp"], { stdio: "inherit" });

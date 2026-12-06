@@ -7,6 +7,7 @@ import { useStore } from "../state/store";
 import type { ChatView } from "../state/store";
 import { Avatar } from "./Avatar";
 import { Composer } from "./Composer";
+import { PfColumn, PfPicker } from "./PfPicker";
 import { Icon, PF } from "./Icons";
 import { MsgMenu } from "./MsgMenu";
 import { Thread } from "./Thread";
@@ -76,10 +77,12 @@ export function Chat({ c }: { c: ChatView }) {
         <button className="who glass" onClick={() => openSheet("person", c.id)}><Avatar c={c} cls="sm" pf={cur} />
           <div><div className="nm"><Emo t={c.name} /></div><div className="st">{status}{careful ? <span className="st-care"> · <Icon n="shield" c="s14" />careful</span> : null}</div></div></button>
         <div className="gp glass">
+          <PfPicker c={c} />
           <button onClick={() => openSheet("chatmenu", c.id)} aria-label="More"><Icon n="more" /></button>
         </div>
       </div>
       {pin ? <PinBar c={c} kind={pin} /> : null}
+      {s.pfMenu ? <PfColumn c={c} /> : null}
       <Composer c={c} />
       <MsgMenu />
     </>

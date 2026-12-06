@@ -103,9 +103,6 @@ ol.lnote{padding-left:22px}
 .lspick .li .tg{margin-left:auto;flex:none}
 :is(.sheet,.spage-body) .done.lssave:disabled{opacity:.45}
 /* GIF picker */
-.gifsheet .gif-tabs{margin:4px 16px 10px}
-.gif-q{display:flex;align-items:center;gap:8px;margin:0 16px 10px;height:46px;padding:0 6px 0 14px;border-radius:23px;color:var(--text-2)}
-.gif-q input{flex:1;min-width:0;height:100%;background:none;border:0;outline:0;color:var(--text);font:inherit;font-size:16px}
 .gif-grid{columns:2 140px;column-gap:6px;margin:0 16px}
 .gif{position:relative;break-inside:avoid;margin:0 0 6px;border-radius:14px;overflow:hidden;background:var(--surf);min-height:72px}
 .gif.stk{background:var(--surf-2,#2a2a2e)}
@@ -116,7 +113,6 @@ ol.lnote{padding-left:22px}
 .gif-star.on{color:#ffd23f}.gif-star.on .i{fill:currentColor}
 .gif-note{margin:18px 20px;text-align:center}
 .gif-more{display:block;margin:8px auto 0;height:40px;padding:0 18px;border-radius:20px;background:var(--surf);color:var(--text);font-weight:500}
-.gif-by{margin:10px 20px 2px;text-align:center;color:var(--text-2);font-size:12px}
 :is(.sheet,.spage-body) .fwd-what{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
 /* Scam check */

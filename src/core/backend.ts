@@ -72,6 +72,8 @@ export interface Backend {
   addGifFavorite(g: Gif): Promise<Gif[]>;
   removeGifFavorite(id: string): Promise<Gif[]>;
   sendGif(chatId: string, id: string, title: string): Promise<Message>;
+  /** Sends a photo, video, audio or any other file into a chat (the attach button). */
+  sendFile(chatId: string, file: Blob, opts: FileOpts): Promise<Message>;
   block(chatId: string, scope: BlockScope): Promise<void>;
   /** Takes a block back, on one app or every app it was on. */
   unblock(chatId: string, pf?: Platform): Promise<void>;
@@ -123,6 +125,9 @@ export interface Backend {
 let current: Backend | null = null;
 
 /** VITE_QUIPU_SERVER set (e.g. http://quipu-home:8787) -> server backend, otherwise the mock. */
+/** What goes with a sent file: its name, a caption, a picture's size, and the app to send through. */
+export interface FileOpts { name: string; text?: string; w?: number; h?: number; pf?: Platform }
+
 export async function getBackend(): Promise<Backend> {
   if (current) return current;
   const url = import.meta.env.VITE_QUIPU_SERVER as string | undefined;
