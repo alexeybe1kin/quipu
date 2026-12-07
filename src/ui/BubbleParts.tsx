@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import type { LinkPreview, Message, MsgTag, Reaction } from "../core/types";
 import { openContact } from "../state/contactActions";
 import { jumpTo, react, vote } from "../state/msgActions";
+import { useStore } from "../state/store";
 import type { ChatView } from "../state/store";
 import { Icon } from "./Icons";
 import { KIND_LABEL, domainOf, nameColor, safeUrl } from "./format";
@@ -19,19 +20,24 @@ export function Linked({ t }: { t: string }) {
     : <Emo key={i} t={p} />))}</>;
 }
 
+/** Accounts the bridges make for other people; a tagged Matrix id that is not one of these is the owner. */
+const GHOST = /^@(whatsapp|instagram|meta|telegram|tiktok)_/;
+
 /** Message text where each tagged person is a chip: their small photo and the name the owner knows them by.
  *  A tap opens their contact card. Tags are matched in the order they are written. */
 export function Tagged({ t, tags }: { t: string; tags?: MsgTag[] }) {
   if (!tags?.length) return <Linked t={t} />;
+  const mine = useStore().me.photo;
   const out: ReactNode[] = [];
   let rest = t;
   tags.forEach((g, i) => {
     const at = rest.indexOf(g.label);
     if (at < 0) return;
     if (at > 0) out.push(<Linked key={`t${i}`} t={rest.slice(0, at)} />);
+    const photo = g.photo || (GHOST.test(g.user) ? undefined : mine); // not a bridged account: the owner
     out.push(
       <button key={`g${i}`} type="button" className="tag" onClick={e => { e.stopPropagation(); openContact(g.user); }} aria-label={`${g.name}. Open their contact card`}>
-        {g.photo ? <img src={g.photo} alt="" loading="lazy" /> : <span className="tag-i" aria-hidden="true">{[...g.name][0]?.toUpperCase() ?? "?"}</span>}
+        {photo ? <img src={photo} alt="" loading="lazy" /> : <span className="tag-i" aria-hidden="true">{[...g.name][0]?.toUpperCase() ?? "?"}</span>}
         <span dir="auto">{g.name}</span>
       </button>,
     );

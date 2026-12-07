@@ -55,7 +55,7 @@ export interface AppState {
   toast: ToastState | null;
   replyTo: string | null;     // id of the message the composer answers
   msgMenu: MsgMenuState | null;
-  viewer: Media | null;       // photo open full screen
+  viewer: { m: Media; chatId?: string; msgId?: string } | null; // photo or video open full screen, with its message when it came from a chat
   ai: AiTurn[];               // the Ask AI conversation
   aiConf: AiConfig | null;    // which model answers it (Settings > AI); null until loaded
 }

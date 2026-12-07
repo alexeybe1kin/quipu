@@ -1,6 +1,5 @@
 /* A video in a message, drawn by the app instead of the browser's own controls: before it starts, the first
-   frame with a play button and its length; while it plays, one thin bar (play, progress, speed, sound, full
-   screen) that hides itself after a moment. A tap on the picture plays or pauses. */
+   frame with a play button and its length; while it plays, one thin bar (play, progress, speed, sound) that hides itself after a moment. A tap on the picture plays or pauses. */
 import { useEffect, useRef, useState } from "react";
 import type { CSSProperties, ReactNode, SyntheticEvent } from "react";
 import { clock } from "./format";
@@ -15,9 +14,12 @@ interface Props {
   src?: string; poster?: string; dur?: number; autoPlay?: boolean; style?: CSSProperties;
   /** Drawn on the corners while the video is not playing (time, where it is from). */
   over?: ReactNode;
+  /** Opens the video full screen (the viewer); without it there is no full-screen button. */
+  onFull?: () => void;
+  cls?: string;
 }
 
-export function VideoPlayer({ src, poster, dur, autoPlay, style, over }: Props) {
+export function VideoPlayer({ src, poster, dur, autoPlay, style, over, onFull, cls }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const vid = useRef<HTMLVideoElement>(null);
   const hide = useRef(0);
@@ -55,14 +57,13 @@ export function VideoPlayer({ src, poster, dur, autoPlay, style, over }: Props) 
     wake();
   }
   function full() {
-    if (document.fullscreenElement) void document.exitFullscreen();
-    else void box.current?.requestFullscreen?.().catch(() => undefined);
-    wake();
+    vid.current?.pause();
+    onFull?.();
   }
 
   if (failed || !src) return <div className="mm" style={style}><span className="mm-miss">Video didn't load</span>{over}</div>;
   return (
-    <div ref={box} className={`mm vp${started ? " on" : ""}${playing ? " play" : ""}${bar ? "" : " calm"}`} style={style}
+    <div ref={box} className={`mm vp${cls ? ` ${cls}` : ""}${started ? " on" : ""}${playing ? " play" : ""}${bar ? "" : " calm"}`} style={style}
       onClick={stop} onDoubleClick={stop} onPointerMove={() => { if (started) wake(); }}>
       <video ref={vid} src={src} poster={poster} preload="metadata" playsInline autoPlay={autoPlay} muted={muted} aria-label="Video"
         onClick={() => { toggle(); wake(!playing); }}
@@ -78,7 +79,7 @@ export function VideoPlayer({ src, poster, dur, autoPlay, style, over }: Props) 
           {over}
         </>
       )}
-      {started ? <button type="button" className="vp-full" onClick={full} onPointerDown={stop} aria-label="Full screen"><Icon n="expand" c="s18" /></button> : null}
+      {started && onFull ? <button type="button" className="vp-full" onClick={full} onPointerDown={stop} aria-label="Full screen"><Icon n="expand" c="s18" /></button> : null}
       {started ? (
         <div className="vp-bar" onPointerDown={stop}>
           <button type="button" onClick={toggle} aria-label={playing ? "Pause" : "Play"}><Icon n={playing ? "pause" : "play"} c="s18" /></button>

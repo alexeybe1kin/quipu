@@ -90,7 +90,7 @@ export function Bubble({ c, m, showName, tail }: BubbleProps) {
         {m.deleted ? <div className="gone-h"><Icon n="ban" c="s16" />{m.me ? "You deleted this" : "Deleted. Only you still see it"}</div> : null}
         {m.fwd ? <div className="fwd"><Icon n="forward" c="s14" />Forwarded</div> : null}
         {m.reply ? <ReplyQuote c={c} m={m} /> : null}
-        {md && !clipOn ? <MediaView m={md} me={m.me} over={<>{src}{overlay ? meta("over") : null}</>} /> : null}
+        {md && !clipOn ? <MediaView m={md} me={m.me} from={{ chatId: c.id, msgId: m.id }} over={<>{src}{overlay ? meta("over") : null}</>} /> : null}
         {text ? <div className={onlyEmoji(text) ? "tx big" : "tx"} dir="auto"><Tagged t={text} tags={m.tags} />{textLast ? meta() : null}</div> : null}
         {m.preview && !clipOn ? <LinkCard p={m.preview} /> : null}
         {m.clip && !sentVideo && canAct ? <ClipView url={m.clip} onOpen={setClipOn} /> : null}

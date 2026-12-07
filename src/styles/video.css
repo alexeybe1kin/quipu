@@ -19,8 +19,6 @@
 .vp-bar input::-webkit-slider-runnable-track{height:3px;border-radius:2px;background:linear-gradient(to right,#fff var(--p),rgba(255,255,255,.35) var(--p))}
 .vp-bar input::-webkit-slider-thumb{-webkit-appearance:none;width:11px;height:11px;margin-top:-4px;border-radius:50%;background:#fff}
 .vp-bar input:focus-visible{outline:2px solid #8fc2ff;outline-offset:2px;border-radius:4px}
-.vp:fullscreen{max-height:none;border-radius:0;background:#000}
-.vp:fullscreen video{object-fit:contain}
 .clip .vp{max-height:70vh}
 @media (prefers-reduced-motion:reduce){.vp-go,.vp-bar{transition:none}}
 /* Full screen sits on the top corner, out of the bar */
@@ -29,3 +27,7 @@
 .vp-full:hover{background:rgba(0,0,0,.7)}
 .vp-full:focus-visible{outline:2px solid #8fc2ff;outline-offset:2px}
 .vp.calm .vp-full:not(:focus-visible){opacity:0;pointer-events:none}
+/* The viewer's big video: as large as the stage allows, never cropped */
+.vp.vw-vid{max-height:100%;max-width:100%;height:100%;min-height:0;border-radius:10px;background:#000}
+.vp.vw-vid video{object-fit:contain;width:auto;max-width:100%;height:100%;margin:0 auto}
+.vp.vw-vid .vp-bar{padding:24px 12px 8px;gap:6px}

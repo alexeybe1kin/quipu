@@ -68,7 +68,8 @@ export const openMsgMenu = (chatId: string, msgId: string, x: number, y: number)
 export const closeMsgMenu = () => setState({ msgMenu: null });
 /** Opens Message info for one message (from its menu). */
 export const openInfo = (chatId: string, msgId: string) => setState({ msgMenu: null, sheet: { k: "info", id: chatId, msg: msgId } });
-export const openViewer = (m: Media) => setState({ viewer: m, msgMenu: null });
+/** `from` names the message, so the viewer can show its sender, its actions and the chat's other media. */
+export const openViewer = (m: Media, from?: { chatId: string; msgId: string }) => setState({ viewer: { m, ...from }, msgMenu: null });
 export const closeViewer = () => setState({ viewer: null });
 
 /* ---------- Forward ---------- */

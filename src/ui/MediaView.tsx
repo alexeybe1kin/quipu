@@ -18,12 +18,12 @@ function Picture({ m, alt }: { m: Media; alt: string }) {
   return <img src={src} alt={alt} loading="lazy" decoding="async" width={m.w} height={m.h} onError={() => setBroken(true)} />;
 }
 
-/** `over` is the time line drawn on the media corner when there is no caption. */
-export function MediaView({ m, me, over }: { m: Media; me?: boolean; over?: ReactNode }) {
+/** `over` is the time line drawn on the media corner when there is no caption; `from` is the message it belongs to. */
+export function MediaView({ m, me, over, from }: { m: Media; me?: boolean; over?: ReactNode; from?: { chatId: string; msgId: string } }) {
   if (m.kind === "voice" || m.kind === "audio") return <VoicePlayer m={m} me={me} />;
   if (m.kind === "image") return (
     <div className="mm" style={ratio(m)}>
-      <button className="mm-open" onClick={() => openViewer(m)} aria-label="Open photo"><Picture m={m} alt="Photo" /></button>
+      <button className="mm-open" onClick={() => openViewer(m, from)} aria-label="Open photo"><Picture m={m} alt="Photo" /></button>
       {over}
     </div>
   );
@@ -37,7 +37,7 @@ export function MediaView({ m, me, over }: { m: Media; me?: boolean; over?: Reac
       {over}
     </div>
   );
-  if (m.kind === "video") return <VideoPlayer src={m.src || undefined} poster={m.thumb || undefined} dur={m.dur} style={ratio(m)} over={over} />;
+  if (m.kind === "video") return <VideoPlayer src={m.src || undefined} poster={m.thumb || undefined} dur={m.dur} style={ratio(m)} over={over} onFull={() => openViewer(m, from)} />;
   const link = safeUrl(m.src) || m.src.startsWith("data:"); // data: = a file the app already holds
   const body = (
     <>
