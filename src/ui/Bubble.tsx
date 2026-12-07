@@ -11,6 +11,7 @@ import { LinkCard, PollCard, Reactions, ReplyQuote, Tagged } from "./BubbleParts
 import { ClipSource, ClipView, withoutLink } from "./ClipView";
 import { nameColor } from "./format";
 import { openContact, openDmWith } from "../state/contactActions";
+import { Emo } from "./Emoji";
 import { Icon, Logo } from "./Icons";
 import { MediaView } from "./MediaView";
 import { onlyEmoji } from "./Emoji";
@@ -60,14 +61,18 @@ export function Bubble({ c, m, showName, tail }: BubbleProps) {
   const sentVideo = md?.kind === "video";
   const overlay = !!md && OVERLAY_KINDS.has(md.kind) && !text && !m.preview;
   const src = m.clip && sentVideo ? <ClipSource url={m.clip} /> : null; // drawn on the video's corner
+  const [wasOpen, setWasOpen] = useState(false); // the earlier texts of an edited message, behind its "Edited" mark
+  const hasWas = !!m.was?.length;
   const [clipOn, setClipOn] = useState(false); // the video player replaces the picture and link card
 
   const tick = m.sched ? <Icon n="clock" c="s16" /> : m.me ? <Tick m={m} /> : null;
   const meta = (cls?: string) => (
     <span className={cx("meta", cls)} dir="ltr">
       {c.pfs && m.pf ? <Logo pf={m.pf} cls="pfm" /> : null}
-      {m.deleted && kept ? <span className="gone" title={m.me ? "You deleted this. Only you still see it" : "They deleted this. Only you still see it"}><Icon n="ban" c="s14" />Deleted</span> : null}
-      {m.edited && !m.deleted ? <span className="ed">edited</span> : null}{clock(m)}{tick}
+      {!m.edited || m.deleted ? null : hasWas
+        ? <button type="button" className="ed" aria-expanded={wasOpen} aria-label={wasOpen ? "Edited. Hide what it said before" : "Edited. See what it said before"}
+            onClick={e => { e.stopPropagation(); setWasOpen(o => !o); }}><Icon n="pencil" c="s14" />Edited</button>
+        : <span className="ed"><Icon n="pencil" c="s14" />Edited</span>}{clock(m)}{tick}
     </span>
   );
 
@@ -88,6 +93,7 @@ export function Bubble({ c, m, showName, tail }: BubbleProps) {
     const textLast = !!text && !m.preview && !m.clip;
     body = (
       <>
+        {m.deleted ? <div className="gone" title="Only you still see it"><Icon n="ban" c="s14" />{m.me ? "You deleted this" : "Deleted"}</div> : null}
         {m.fwd ? <div className="fwd"><Icon n="forward" c="s14" />Forwarded</div> : null}
         {m.reply ? <ReplyQuote c={c} m={m} /> : null}
         {md && !clipOn ? <MediaView m={md} me={m.me} from={{ chatId: c.id, msgId: m.id }} over={<>{src}{overlay ? meta("over") : null}</>} /> : null}
@@ -95,7 +101,7 @@ export function Bubble({ c, m, showName, tail }: BubbleProps) {
         {m.preview && !clipOn ? <LinkCard p={m.preview} /> : null}
         {m.clip && !sentVideo && canAct ? <ClipView url={m.clip} onOpen={setClipOn} /> : null}
         {m.poll ? <PollCard chatId={c.id} m={m} /> : null}
-        {m.was?.length ? <Earlier was={m.was} /> : null}
+        {m.was?.length && (wasOpen || m.deleted) ? <Earlier was={m.was} /> : null}
         {!overlay && !textLast ? <div className="mrow">{meta()}</div> : null}
       </>
     );
@@ -131,13 +137,11 @@ export function Tick({ m }: { m: MsgView }) {
 
 /** What an edited message said before: the first version always shows; more versions open on tap. */
 function Earlier({ was }: { was: string[] }) {
-  const first = <><span className="was-l">Before:</span> <span dir="auto">{was[0] || "(empty)"}</span></>;
-  if (was.length === 1) return <div className="was">{first}</div>;
   return (
-    <details className="was" onClick={e => e.stopPropagation()}>
-      <summary>{first}<span className="was-n"> · {was.length} versions</span></summary>
-      <ol>{was.slice(1).map((w, i) => <li key={i} dir="auto">{w || "(empty)"}</li>)}</ol>
-    </details>
+    <div className="was" onClick={e => e.stopPropagation()}>
+      <div className="was-l">{was.length === 1 ? "Before the edit" : `Before the edits · ${was.length} versions`}</div>
+      {was.map((w, i) => <div key={i} className="was-t" dir="auto">{w ? <Emo t={w} /> : "(no text)"}</div>)}
+    </div>
   );
 }
 
