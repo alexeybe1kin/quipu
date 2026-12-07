@@ -5,7 +5,7 @@ import type { SyntheticEvent } from "react";
 import type { Clip } from "../core/types";
 import { connectError } from "../state/connect";
 import { loadClip } from "../state/clips";
-import { Icon, Logo } from "./Icons";
+import { Icon, Logo, Pfb } from "./Icons";
 import { Linked } from "./BubbleParts";
 
 const count = new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 });
@@ -23,13 +23,14 @@ export function withoutLink(t: string, url: string): string {
   return t.replace(new RegExp(`https?://(www\\.)?${esc}([/?#]\\S*)?`, "gi"), "").trim();
 }
 
-/** Under a video the app already sent: where it is from and a link to open it there, in place of the raw URL. */
+/** On the corner of a video the app already sent: which app it is from. A tap opens it there. */
 export function ClipSource({ url }: { url: string }) {
   const site = siteOf(url);
+  const kind = kindOf(url);
   return (
-    <a className="clipsrc" href={url} target="_blank" rel="noopener noreferrer" onClick={stop} onPointerDown={stop} onDoubleClick={stop}>
-      <Logo pf={site === "TikTok" ? "tt" : "ig"} cls="clipsrc-l" /><span>{site} {kindOf(url)}</span>
-      <span className="clipsrc-o">Open<Icon n="link" c="s14" /></span>
+    <a className="clipsrc" href={url} target="_blank" rel="noopener noreferrer" aria-label={`Open this ${kind} on ${site}`} title={`Open on ${site}`}
+      onClick={stop} onPointerDown={stop} onDoubleClick={stop}>
+      <Pfb pf={site === "TikTok" ? "tt" : "ig"} size={18} />{site === "TikTok" ? "TikTok" : kind === "reel" ? "Reel" : "Post"}
     </a>
   );
 }

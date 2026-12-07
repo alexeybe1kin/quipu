@@ -58,7 +58,8 @@ export function Bubble({ c, m, showName, tail }: BubbleProps) {
   const visual = !!md && (md.kind === "image" || md.kind === "video" || md.kind === "gif");
   const text = m.clip && m.t ? withoutLink(m.t, m.clip) : m.t; // the raw link becomes a source line or a Watch button
   const sentVideo = md?.kind === "video";
-  const overlay = !!md && OVERLAY_KINDS.has(md.kind) && !text && !m.preview && !(m.clip && sentVideo);
+  const overlay = !!md && OVERLAY_KINDS.has(md.kind) && !text && !m.preview;
+  const src = m.clip && sentVideo ? <ClipSource url={m.clip} /> : null; // drawn on the video's corner
   const [clipOn, setClipOn] = useState(false); // the video player replaces the picture and link card
 
   const tick = m.sched ? <Icon n="clock" c="s16" /> : m.me ? <Tick m={m} /> : null;
@@ -89,10 +90,10 @@ export function Bubble({ c, m, showName, tail }: BubbleProps) {
         {m.deleted ? <div className="gone-h"><Icon n="ban" c="s16" />{m.me ? "You deleted this" : "Deleted. Only you still see it"}</div> : null}
         {m.fwd ? <div className="fwd"><Icon n="forward" c="s14" />Forwarded</div> : null}
         {m.reply ? <ReplyQuote c={c} m={m} /> : null}
-        {md && !clipOn ? <MediaView m={md} me={m.me} over={overlay ? meta("over") : undefined} /> : null}
+        {md && !clipOn ? <MediaView m={md} me={m.me} over={<>{src}{overlay ? meta("over") : null}</>} /> : null}
         {text ? <div className={onlyEmoji(text) ? "tx big" : "tx"} dir="auto"><Linked t={text} />{textLast ? meta() : null}</div> : null}
         {m.preview && !clipOn ? <LinkCard p={m.preview} /> : null}
-        {m.clip && sentVideo ? <ClipSource url={m.clip} /> : m.clip && canAct ? <ClipView url={m.clip} onOpen={setClipOn} /> : null}
+        {m.clip && !sentVideo && canAct ? <ClipView url={m.clip} onOpen={setClipOn} /> : null}
         {m.poll ? <PollCard chatId={c.id} m={m} /> : null}
         {m.was?.length ? <Earlier was={m.was} /> : null}
         {!overlay && !textLast ? <div className="mrow">{meta()}</div> : null}
