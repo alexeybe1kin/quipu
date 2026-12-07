@@ -1,5 +1,5 @@
 /* One message: bubble with sender name, reply quote, media, text, link card, time line and reactions.
- * Right-click or long-press opens the message menu; the mouse gets an icon bar; double-click or a swipe replies. */
+ * Right-click or long-press opens the message menu; the mouse gets an action button; double-click or a swipe replies. */
 import { useState } from "react";
 import type { MouseEvent } from "react";
 import "../styles/bubbles.css";
@@ -13,7 +13,6 @@ import { nameColor } from "./format";
 import { openContact, openDmWith } from "../state/contactActions";
 import { Icon, Logo } from "./Icons";
 import { MediaView } from "./MediaView";
-import { MsgBar } from "./MsgBar";
 import { useMsgGesture } from "./msgGesture";
 import { onlyEmoji } from "./Emoji";
 
@@ -80,6 +79,12 @@ export function Bubble({ c, m, showName, tail }: BubbleProps) {
     e.preventDefault();
     menu(e.clientX, e.clientY);
   }
+  function onActions(e: MouseEvent<HTMLButtonElement>) {
+    e.stopPropagation();
+    const r = e.currentTarget.getBoundingClientRect();
+    menu(r.left + r.width / 2, r.bottom);
+  }
+
   let body;
   if (closed) {
     body = (
@@ -123,7 +128,7 @@ export function Bubble({ c, m, showName, tail }: BubbleProps) {
           ? <button type="button" className="mn" style={{ color: nameColor(m.who) }} dir="auto" onClick={e => { e.stopPropagation(); openDmWith(m.uid!, m.who!); }}>{m.who}</button>
           : <div className="mn" style={{ color: nameColor(m.who) }}>{m.who}</div>) : null}
         {body}
-        {canAct ? <><span className="swp" aria-hidden="true"><Icon n="reply" c="s18" /></span><MsgBar c={c} m={m} /></> : null}
+        {canAct ? <><span className="swp" aria-hidden="true"><Icon n="reply" c="s18" /></span><button className="mact" onClick={onActions} aria-label="Message actions"><Icon n="more" c="s18" /></button></> : null}
       </div>
       {m.deleted ? null : <Reactions chatId={c.id} m={m} />}
     </div>
