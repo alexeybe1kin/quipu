@@ -201,7 +201,21 @@ button.srow:hover{background:rgba(255,255,255,.035)}
 .feed-time{color:var(--text-2);font-size:13.5px;font-variant-numeric:tabular-nums}
 .feed-save{display:inline-flex;align-items:center;gap:6px;height:44px;padding:0 16px;border-radius:22px;font-size:14px;font-weight:500;color:#fff}
 .feed-save:hover{background:rgba(255,255,255,.12)}
-@media (max-width:1180px){.feed-time{display:none}}
+button.feed-time{height:36px;padding:0 10px;border-radius:18px}
+button.feed-time:hover{background:rgba(255,255,255,.08);color:var(--text)}
+.feed-pause{display:inline-flex;align-items:center;gap:6px;height:44px;padding:0 14px;border-radius:22px;font-size:14px;font-weight:500;color:#fff}
+.feed-pause:hover{background:rgba(255,255,255,.12)}
+@media (max-width:1180px){.feed-save{font-size:0;gap:0;padding:0 13px}}
+.feed-mins{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:14px 0 6px}
+.feed-mins button{width:56px;height:56px;border-radius:16px;background:var(--surf-2);color:var(--text);font-size:18px;font-weight:600;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1}
+.feed-mins button small{font-size:11px;font-weight:400;color:var(--text-2)}
+.feed-mins button.on{background:#fff;color:#000}
+.feed-mins button.on small{color:rgba(0,0,0,.6)}
+.feed-mins button:disabled{opacity:.3;cursor:default}
+.feed-mins button:focus-visible,.feed-pause:focus-visible,button.feed-time:focus-visible{outline:2px solid #8fc2ff;outline-offset:2px}
+.feed-acts{display:flex;justify-content:center;gap:8px;margin-top:10px}
+.feed-acts .go{background:#fff;color:#000}
+.feed-acts .go:disabled{opacity:.4}
 .feed-box{flex:1;min-height:200px;border-radius:18px;background:var(--surf);overflow:hidden;display:flex;align-items:center;justify-content:center}
 .feed-msg{max-width:420px;margin:auto;padding:24px;text-align:center;color:var(--text-2);font-size:15px;line-height:1.5;display:flex;flex-direction:column;gap:6px}
 .feed-msg b{color:var(--text);font-weight:500}

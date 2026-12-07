@@ -1,18 +1,42 @@
 /* Feed (third tab of the right pane, desktop app): TikTok or Instagram, signed in by you, with the clutter hidden
-   and a "Save for…" button on each video. 15 minutes a day; the time counts only while the feed is on screen. */
+   and a "Save for…" button on each video. You pick how long today; Pause stops the clock and covers the feed;
+   when the time is used up the feed is closed until tomorrow. */
 import { useEffect, useRef, useState } from "react";
-import { FEED_LIMIT_MS, addUsed, feedSite, feedSupported, hideFeed, saveFromFeed, showFeed, usedToday } from "../state/feed";
+import { FEED_CHOICES_MIN, addUsed, feedSite, feedSupported, hideFeed, lastLimitMin, limitToday, saveFromFeed, setLimitToday, showFeed, usedToday } from "../state/feed";
 import { Icon } from "./Icons";
 import { useStore } from "../state/store";
 import { cx } from "../state/selectors";
 
 const SITES = ["TikTok", "Instagram"] as const;
 const TICK_MS = 1_000;
+const MIN_MS = 60_000;
 
-const left = (used: number) => {
-  const s = Math.max(0, Math.ceil((FEED_LIMIT_MS - used) / 1000));
+const left = (used: number, limit: number) => {
+  const s = Math.max(0, Math.ceil((limit - used) / 1000));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")} left`;
 };
+
+/** "How long today?": the day's limit, picked before the feed opens (or changed while time is left). */
+function LimitPicker({ used, now, onPick, onCancel }: { used: number; now: number | null; onPick: (min: number) => void; onCancel?: () => void }) {
+  const [min, setMin] = useState(now ? now / MIN_MS : lastLimitMin());
+  const spent = Math.ceil(used / MIN_MS);
+  return (
+    <div className="feed-msg feed-pick">
+      <b>{now ? "Change today's limit" : "How long on the feed today?"}</b>
+      <span>The clock runs only while the feed is on screen. When the time is used up, the feed stays closed until tomorrow and the limit can't be changed.</span>
+      <div className="feed-mins" role="radiogroup" aria-label="Minutes today">
+        {FEED_CHOICES_MIN.map(n => (
+          <button key={n} type="button" role="radio" aria-checked={min === n} disabled={n <= spent && used > 0}
+            className={cx(min === n && "on")} onClick={() => setMin(n)}>{n}<small>min</small></button>
+        ))}
+      </div>
+      <div className="feed-acts">
+        {onCancel ? <button type="button" className="mini" onClick={onCancel}>Cancel</button> : null}
+        <button type="button" className="mini go" disabled={min <= spent && used > 0} onClick={() => onPick(min)}>{now ? "Set limit" : `Open the feed for ${min} min`}</button>
+      </div>
+    </div>
+  );
+}
 
 export function FeedScreen() {
   const s = useStore();
@@ -20,9 +44,13 @@ export function FeedScreen() {
   const [site, setSite] = useState(0);
   const [used, setUsed] = useState(usedToday);
   const [error, setError] = useState<string | null>(null);
-  const done = used >= FEED_LIMIT_MS;
+  const [limit, setLimit] = useState(limitToday);
+  const [paused, setPaused] = useState(false);
+  const [picking, setPicking] = useState(false);
+  const done = limit !== null && used >= limit;
   const covered = !!s.sheet || !!s.msgMenu; // a sheet or menu on top: the native feed would hide it
-  const visible = feedSupported() && !done && !covered;
+  const open = limit !== null && !done && !paused && !picking;
+  const visible = feedSupported() && open && !covered;
 
   /* Place the feed over the box, keep it there as the window changes, hide it when it should not show. */
   useEffect(() => {
@@ -48,6 +76,11 @@ export function FeedScreen() {
     return () => window.clearInterval(t);
   }, [visible]);
 
+  function choose(min: number) {
+    if (setLimitToday(min)) setLimit(limitToday());
+    setPicking(false);
+  }
+
   function pick(i: number) {
     if (i === site) return;
     setSite(i);
@@ -64,17 +97,29 @@ export function FeedScreen() {
         {SITES.map((n, i) => <button key={n} role="tab" aria-selected={site === i} className={cx(site === i && "on")} onClick={() => pick(i)}>{n}</button>)}
       </div>
       <div className="feed-right">
-        <span className="feed-time">{done ? "Done for today" : left(used)}</span>
-        {done ? null : <button className="feed-save glass" onClick={() => void saveFromFeed().catch(() => undefined)} title="Save the video on screen for someone (S)">
-          <Icon n="star" c="s18" />Save for…</button>}
+        {limit === null ? null : done ? <span className="feed-time">Done for today</span> : (
+          <>
+            <button type="button" className="feed-time" onClick={() => setPicking(true)} title="Change today's limit">{left(used, limit)}</button>
+            <button type="button" className="feed-pause glass" onClick={() => setPaused(p => !p)} aria-pressed={paused}
+              title={paused ? "Resume: the clock runs again" : "Pause: the clock stops and the feed is covered"}>
+              <Icon n={paused ? "play" : "pause"} c="s18" />{paused ? "Resume" : "Pause"}</button>
+          </>
+        )}
+        {open ? <button className="feed-save glass" onClick={() => void saveFromFeed().catch(() => undefined)} title="Save the video on screen for someone (S)">
+          <Icon n="star" c="s18" />Save for…</button> : null}
       </div>
-      {done ? (
-        <div className="feed-msg"><b>That's your 15 minutes for today.</b><span>The feed opens again tomorrow. Your saved videos are waiting in each person's chat.</span></div>
-      ) : (
-        <div className="feed-box" ref={box}>
-          <p className="feed-msg">{error ? `The feed couldn't open: ${error}` : covered ? "" : `Opening ${SITES[site]}… Sign in once with your own account. Tip: use the QR code, Google sign-in does not work here.`}</p>
-        </div>
-      )}
+      {limit === null ? <LimitPicker used={used} now={null} onPick={choose} />
+        : done ? (
+          <div className="feed-msg"><b>That's your {Math.round(limit / MIN_MS)} minutes for today.</b><span>The feed opens again tomorrow. Your saved videos are waiting in each person's chat.</span></div>
+        ) : picking ? <LimitPicker used={used} now={limit} onPick={choose} onCancel={() => setPicking(false)} />
+        : paused ? (
+          <div className="feed-msg"><b>Paused</b><span>The clock is stopped with {left(used, limit)}.</span>
+            <div className="feed-acts"><button type="button" className="mini go" onClick={() => setPaused(false)}>Resume</button></div></div>
+        ) : (
+          <div className="feed-box" ref={box}>
+            <p className="feed-msg">{error ? `The feed couldn't open: ${error}` : covered ? "" : `Opening ${SITES[site]}… Sign in once with your own account. Tip: use the QR code, Google sign-in does not work here.`}</p>
+          </div>
+        )}
     </div>
   );
 }
