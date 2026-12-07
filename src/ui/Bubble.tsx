@@ -11,7 +11,6 @@ import { LinkCard, PollCard, Reactions, ReplyQuote, Tagged } from "./BubbleParts
 import { ClipSource, ClipView, withoutLink } from "./ClipView";
 import { nameColor } from "./format";
 import { openContact, openDmWith } from "../state/contactActions";
-import { Emo } from "./Emoji";
 import { Icon, Logo } from "./Icons";
 import { MediaView } from "./MediaView";
 import { onlyEmoji } from "./Emoji";
@@ -61,18 +60,21 @@ export function Bubble({ c, m, showName, tail }: BubbleProps) {
   const sentVideo = md?.kind === "video";
   const overlay = !!md && OVERLAY_KINDS.has(md.kind) && !text && !m.preview;
   const src = m.clip && sentVideo ? <ClipSource url={m.clip} /> : null; // drawn on the video's corner
-  const [wasOpen, setWasOpen] = useState(false); // the earlier texts of an edited message, behind its "Edited" mark
-  const hasWas = !!m.was?.length;
+  // An edited message keeps its earlier texts: "‹ 2 / 2 ›" under it steps through them, the newest shown first.
+  const versions = m.was?.length ? [...m.was, text] : null;
+  const [ver, setVer] = useState<number | null>(null); // null = the newest
+  const at = versions ? Math.min(ver ?? versions.length - 1, versions.length - 1) : 0;
+  const newest = !versions || at === versions.length - 1;
+  const shown = versions ? versions[at] : text;
+  const [revealed, setRevealed] = useState(false); // a deleted message Quipu still has, opened by "Show"
+  const closed = m.deleted && !(kept && revealed);
   const [clipOn, setClipOn] = useState(false); // the video player replaces the picture and link card
 
   const tick = m.sched ? <Icon n="clock" c="s16" /> : m.me ? <Tick m={m} /> : null;
   const meta = (cls?: string) => (
     <span className={cx("meta", cls)} dir="ltr">
       {c.pfs && m.pf ? <Logo pf={m.pf} cls="pfm" /> : null}
-      {!m.edited || m.deleted ? null : hasWas
-        ? <button type="button" className="ed" aria-expanded={wasOpen} aria-label={wasOpen ? "Edited. Hide what it said before" : "Edited. See what it said before"}
-            onClick={e => { e.stopPropagation(); setWasOpen(o => !o); }}><Icon n="pencil" c="s14" />Edited</button>
-        : <span className="ed"><Icon n="pencil" c="s14" />Edited</span>}{clock(m)}{tick}
+      {m.edited && !m.deleted ? <span className="ed">edited</span> : null}{clock(m)}{tick}
     </span>
   );
 
@@ -88,21 +90,43 @@ export function Bubble({ c, m, showName, tail }: BubbleProps) {
   }
 
   let body;
-  if (m.deleted && !kept) body = <div className="tx del" dir="auto">This message was deleted{meta()}</div>;
+  if (closed) {
+    body = (
+      <div className="tx del">
+        <Icon n="ban" c="s16" />This message was deleted
+        {kept ? <button type="button" className="del-show" onClick={e => { e.stopPropagation(); setRevealed(true); }}>Show</button> : null}
+        {meta()}
+      </div>
+    );
+  }
   else {
-    const textLast = !!text && !m.preview && !m.clip;
+    const textLast = !!shown && !m.preview && !m.clip && !versions;
     body = (
       <>
-        {m.deleted ? <div className="gone" title="Only you still see it"><Icon n="ban" c="s14" />{m.me ? "You deleted this" : "Deleted"}</div> : null}
+        {m.deleted ? (
+          <div className="gone"><Icon n="ban" c="s14" />{m.me ? "You deleted this" : "Deleted"}
+            <button type="button" onClick={e => { e.stopPropagation(); setRevealed(false); }}>Hide</button></div>
+        ) : null}
         {m.fwd ? <div className="fwd"><Icon n="forward" c="s14" />Forwarded</div> : null}
         {m.reply ? <ReplyQuote c={c} m={m} /> : null}
         {md && !clipOn ? <MediaView m={md} me={m.me} from={{ chatId: c.id, msgId: m.id }} over={<>{src}{overlay ? meta("over") : null}</>} /> : null}
-        {text ? <div className={onlyEmoji(text) ? "tx big" : "tx"} dir="auto"><Tagged t={text} tags={m.tags} />{textLast ? meta() : null}</div> : null}
+        {shown ? <div className={cx("tx", onlyEmoji(shown) && "big", !newest && "old")} dir="auto"><Tagged t={shown} tags={newest ? m.tags : undefined} />{textLast ? meta() : null}</div>
+          : versions ? <div className="tx old">(no text)</div> : null}
         {m.preview && !clipOn ? <LinkCard p={m.preview} /> : null}
         {m.clip && !sentVideo && canAct ? <ClipView url={m.clip} onOpen={setClipOn} /> : null}
         {m.poll ? <PollCard chatId={c.id} m={m} /> : null}
-        {m.was?.length && (wasOpen || m.deleted) ? <Earlier was={m.was} /> : null}
-        {!overlay && !textLast ? <div className="mrow">{meta()}</div> : null}
+        {!overlay && !textLast ? (
+          <div className="mrow">
+            {versions ? (
+              <span className="vers" dir="ltr" role="group" aria-label="Versions of this message" onDoubleClick={e => e.stopPropagation()}>
+                <button type="button" disabled={at === 0} aria-label="Earlier version" onClick={e => { e.stopPropagation(); setVer(at - 1); }}><Icon n="chev" c="s14" /></button>
+                <span aria-live="polite">{at + 1} / {versions.length}</span>
+                <button type="button" className="next" disabled={newest} aria-label="Later version" onClick={e => { e.stopPropagation(); setVer(at + 1); }}><Icon n="chev" c="s14" /></button>
+              </span>
+            ) : null}
+            {meta()}
+          </div>
+        ) : null}
       </>
     );
   }
@@ -112,7 +136,7 @@ export function Bubble({ c, m, showName, tail }: BubbleProps) {
       {c.group && !m.me ? <Face m={m} show={showName} /> : null}
       <div id={`m-${m.id}`}
         className={cx("m", m.me && "me", tail && !sticker && "last", m.sched && "sched", m.fresh && "new",
-          visual && !clipOn && "vis", sticker && "stk", md && !visual && !sticker && "att", m.deleted && "del")}
+          visual && !clipOn && !closed && "vis", sticker && !closed && "stk", md && !visual && !sticker && !closed && "att", m.deleted && "del")}
         onClick={m.sched ? () => openSheet("sched", c.id) : undefined}
         onDoubleClick={canAct ? () => startReply(m.id) : undefined}
         onContextMenu={onContextMenu} {...(canAct ? hold : {})}>
@@ -136,15 +160,6 @@ export function Tick({ m }: { m: MsgView }) {
 }
 
 /** What an edited message said before: the first version always shows; more versions open on tap. */
-function Earlier({ was }: { was: string[] }) {
-  return (
-    <div className="was" onClick={e => e.stopPropagation()}>
-      <div className="was-l">{was.length === 1 ? "Before the edit" : `Before the edits · ${was.length} versions`}</div>
-      {was.map((w, i) => <div key={i} className="was-t" dir="auto">{w ? <Emo t={w} /> : "(no text)"}</div>)}
-    </div>
-  );
-}
-
 /** In groups, the sender's photo beside the first message of their run; tap it for their contact card. */
 function Face({ m, show }: { m: MsgView; show: boolean }) {
   const [broken, setBroken] = useState(false);

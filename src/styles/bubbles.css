@@ -156,26 +156,30 @@ a.mf:hover .mf-n{text-decoration:underline}
 .fwd{display:flex;align-items:center;gap:4px;padding:6px 10px 2px;font-size:12.5px;font-style:italic;color:var(--text-2)}
 .m.me .fwd{color:var(--own-meta)}
 .m.vis > .fwd{padding-bottom:6px}
-/* A deleted message Quipu still has: a red label on top and a thin red outline, so it stands out in the chat */
+/* A deleted message: "This message was deleted", with Show when Quipu still has it. Shown, it carries a red label and outline */
+.m .tx.del{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.m .tx.del>svg{flex:none}
+.m .tx.del .meta{margin-inline-start:auto}
+.del-show,.gone button{position:relative;padding:1px 10px;border-radius:11px;background:rgba(255,255,255,.12);color:var(--text);font-size:13px;font-style:normal;font-weight:500;line-height:20px}
+.del-show:hover,.gone button:hover{background:rgba(255,255,255,.22)}
+.del-show::before,.gone button::before{content:"";position:absolute;inset:-10px -4px}
+.del-show:focus-visible,.gone button:focus-visible,.vers button:focus-visible{outline:2px solid #8fc2ff;outline-offset:2px}
 .gone{display:flex;align-items:center;gap:5px;margin:5px 8px 3px;font-size:12.5px;font-weight:600;color:var(--red-t)}
 .gone svg{width:13px;height:13px;flex:none}
-.gone span{font-weight:400;color:var(--text-2)}
-.gone span::before{content:"· "}
-.m.me .gone span{color:var(--own-meta)}
+.gone button{margin-inline-start:auto}
 .msgs .m:has(> .gone){box-shadow:inset 0 0 0 1.5px rgba(255,107,102,.6)}
 .m.vis > .gone{margin:5px 8px 6px}
-/* Edited: a small mark by the time; a tap shows what the message said before, in a soft box under it */
-.m .meta .ed{display:inline-flex;align-items:center;gap:3px;margin-inline-end:5px;font:inherit;color:inherit;vertical-align:baseline}
-.m .meta .ed svg{width:11px;height:11px}
-.m .meta button.ed{position:relative;cursor:pointer;text-decoration:underline dotted;text-underline-offset:2px}
-.m .meta button.ed::before{content:"";position:absolute;inset:-10px -6px}
-.m .meta button.ed:focus-visible{outline:2px solid #8fc2ff;outline-offset:2px;border-radius:4px}
-.was{margin:4px 6px 6px;padding:7px 10px 8px;border-radius:10px;background:rgba(0,0,0,.22);font-size:14px;line-height:19px;overflow-wrap:anywhere;animation:fade .15s}
-.was-l{margin-bottom:2px;font-size:12px;font-weight:600;color:var(--text-2)}
-.m.me .was-l{color:var(--own-meta)}
-.was-t{opacity:.85}
-.was-t+.was-t{margin-top:5px;padding-top:5px;border-top:1px solid rgba(255,255,255,.1)}
-@media (prefers-reduced-motion:reduce){.was{animation:none}}
+/* Edited: "‹ 2 / 2 ›" under the text steps through what the message said before */
+.mrow:has(.vers){display:flex;align-items:center;justify-content:space-between;gap:10px}
+.vers{display:inline-flex;align-items:center;gap:2px;font-size:12.5px;color:var(--text-2);font-variant-numeric:tabular-nums}
+.m.me .vers{color:var(--own-meta)}
+.vers button{position:relative;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;color:inherit}
+.vers button::before{content:"";position:absolute;inset:-10px -3px}
+.vers button:hover:not(:disabled){background:rgba(255,255,255,.14);color:var(--text)}
+.vers button:disabled{opacity:.35;cursor:default}
+.vers svg{transform:rotate(90deg)}
+.vers .next svg{transform:rotate(-90deg)}
+.tx.old{opacity:.7}
 /* Groups: the sender's photo beside the first message of their run (a blank column keeps the rest aligned). */
 .mw.from{display:grid;grid-template-columns:32px minmax(0,auto);column-gap:6px;justify-content:start;align-items:start}
 .mw.from>.mface{grid-row:1/span 2}
