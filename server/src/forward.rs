@@ -40,7 +40,7 @@ async fn forward(State(app): State<Arc<App>>, Path(id): Path<String>, Json(b): J
 }
 
 /// The event type and content of a forwarded copy, or None for what can't be forwarded (polls).
-fn copy_of(content: &Value) -> Option<(&'static str, Value)> {
+pub(crate) fn copy_of(content: &Value) -> Option<(&'static str, Value)> {
     let src = content.as_object()?;
     if src.contains_key(crate::poll::START) { return None }
     let sticker = content["_t"] == "m.sticker";

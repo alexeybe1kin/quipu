@@ -1,5 +1,6 @@
 /* Home's two everyday cards: the daily recap (what happened in the last 24 hours, written by the AI, one line per
-   chat) and Waiting on you (one-to-one chats whose last message is theirs: unread, or read and not answered).
+   chat) and Waiting on you (one-to-one chats where they wrote last and it asks for an answer: a question, or the
+   recap says they wait for you).
    Each closes with ×; a closed card comes back only when something newer arrives. */
 import { useState } from "react";
 import { openChat, openPage } from "../state/actions";
@@ -28,16 +29,34 @@ export function ago(ts: number, now = Date.now()): string {
 /** The last message a person actually wrote or you sent (not a scheduled one, an app notice or a deleted one). */
 const lastReal = (c: ChatView): MsgView | undefined => c.msgs.filter(m => !m.sched && !m.notice && !m.deleted).slice(-1)[0];
 
+const QUESTION = /[?？؟]/;
+
+/** What they wrote since the owner's last message. */
+function theirRun(c: ChatView): MsgView[] {
+  const real = c.msgs.filter(m => !m.sched && !m.notice && !m.deleted);
+  const mine = real.map(m => m.me).lastIndexOf(true);
+  return real.slice(mine + 1);
+}
+
+/** Does it need an answer? One of their last messages asks a question, or the recap (made after it) says so.
+    A sticker, a "see you" or a "what can I say" does not keep someone on the list. */
+function asks(c: ChatView, last: MsgView, r: RecapState | null): boolean {
+  if (theirRun(c).some(m => QUESTION.test(m.t))) return true;
+  const rc = r?.recap;
+  return !!rc && rc.at >= (last.ts ?? 0) && rc.items.some(i => i.chat === c.id && i.reply);
+}
+
 export interface Waiting { c: ChatView; ts: number; unread: boolean }
 
-/** One-to-one chats where they wrote last in the past week, newest first, minus the closed ones and `skip`. */
+/** One-to-one chats where they wrote last in the past week and it asks for an answer, newest first, minus the
+    closed ones and `skip`. */
 export function waitingOnYou(s: AppState, r: RecapState | null, skip: Set<string>, now = Date.now()): Waiting[] {
   const out: Waiting[] = [];
   for (const c of s.chats) {
     if (c.group || c.archived || c.muted || skip.has(c.id)) continue;
     const m = lastReal(c);
-    if (!m || m.me || !m.ts || now - m.ts > WAIT_DAYS * DAY_MS || isClosed(r, `wait:${c.id}`, m.ts)) continue;
-    out.push({ c, ts: m.ts, unread: c.unread > 0 });
+    if (!m || m.me || !m.ts || now - m.ts > WAIT_DAYS * DAY_MS || isClosed(r, `wait:${c.id}`, m.ts) || !asks(c, m, r)) continue;
+    out.push({ c, ts: m.ts, unread: c.unread > 0 && !c.peeked }); // a peek is still a read, on your side
   }
   return out.sort((a, b) => b.ts - a.ts);
 }

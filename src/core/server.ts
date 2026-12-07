@@ -1,6 +1,6 @@
 import type { Backend, FileOpts } from "./backend";
 import { showTestChats } from "./devMode";
-import type { BlockScope, Bridge, Chat, ChatListDef, Clip, Contact, MessageInfo, ContactCandidate, LoginStep, AppMe, AiChange, AiConfig, Gif, Me, Message, Modes, Platform, ServerEvent, ScamCheck, GuardResult, NewPerson, MatchAsk, RecapState, Saved, MatchSide, CheckState, KeyInfo, EmergencyEntry, StreakState } from "./types";
+import type { SavedSticker, BlockScope, Bridge, Chat, ChatListDef, Clip, Contact, MessageInfo, ContactCandidate, LoginStep, AppMe, AiChange, AiConfig, Gif, Me, Message, Modes, Platform, ServerEvent, ScamCheck, GuardResult, NewPerson, MatchAsk, RecapState, Saved, MatchSide, CheckState, KeyInfo, EmergencyEntry, StreakState } from "./types";
 
 /**
  * Backend that talks to social-core, the Quipu server on the home machine (Raspberry Pi).
@@ -45,6 +45,7 @@ export function serverBackend(base: string, token?: string): Backend {
     ...(m.media ? { media: { ...m.media, src: abs(m.media.src) ?? "", thumb: abs(m.media.thumb) } } : {}),
     ...(m.preview ? { preview: { ...m.preview, img: abs(m.preview.img) } } : {}),
   });
+  const fixStickers = (l: SavedSticker[]): SavedSticker[] => l.map(x => ({ ...x, src: abs(x.src) ?? x.src }));
   const fixChat = (c: Chat): Chat => ({ ...c, photo: abs(c.photo), msgs: c.msgs.map(fixMsg) });
   const fixMe = (m: Me): Me => ({ ...m, photo: abs(m.photo) });
   const fixSide = (x: MatchSide): MatchSide => ({ ...x, photo: abs(x.photo ?? undefined) ?? null });
@@ -117,6 +118,10 @@ export function serverBackend(base: string, token?: string): Backend {
     gifFavorites: () => call<Gif[]>("GET", "/gifs/favorites"),
     addGifFavorite: g => call<Gif[]>("POST", "/gifs/favorites", g),
     removeGifFavorite: gif => call<Gif[]>("DELETE", `/gifs/favorites/${id(gif)}`),
+    savedStickers: () => call<SavedSticker[]>("GET", "/stickers").then(fixStickers),
+    saveSticker: msgId => call<SavedSticker[]>("POST", "/stickers", { msg: msgId }).then(fixStickers),
+    removeSavedSticker: sid => call<SavedSticker[]>("DELETE", `/stickers/${id(sid)}`).then(fixStickers),
+    sendSavedSticker: (chatId, sid, pf) => call<Message>("POST", `/chats/${id(chatId)}/sticker`, { id: sid, ...(pf ? { pf } : {}) }).then(fixMsg),
     forward: (chatId, msgId, pf) => call<Message>("POST", `/chats/${id(chatId)}/forward`, { msg: msgId, ...(pf ? { pf } : {}) }).then(fixMsg),
     sendFile: postFile,
     sendPoll: (chatId, q, opts, multi, pf) => call<Message>("POST", `/chats/${id(chatId)}/poll`, { q, opts, multi, ...(pf ? { pf } : {}) }).then(fixMsg),

@@ -1,4 +1,4 @@
-/* Composer: attach and picker buttons, field with the grey AI suggestion (Tab / Use / Next), send later, mic/send. */
+/* Composer: sticker suggestions for what you type, attach and picker buttons, field with the grey AI suggestion (Tab / Use / Next), send later, mic/send. */
 import { useCallback, useEffect, useState } from "react";
 import type { KeyboardEvent } from "react";
 import { openSheet } from "../state/actions";
@@ -12,6 +12,7 @@ import { Icon, PF } from "./Icons";
 import { AttachMenu } from "./AttachMenu";
 import { Picker } from "./Picker";
 import { PollForm } from "./PollForm";
+import { StickerHints } from "./StickerHints";
 import { cancelReply, replyTarget } from "../state/msgActions";
 import { KIND_LABEL } from "./format";
 import { savedFor, useSaved } from "../state/savedActions";
@@ -81,6 +82,7 @@ export function Composer({ c }: { c: ChatView }) {
       <div className="cbot">
         {guard ? <GuardBar g={guard} /> : s.replyTo ? <ReplyBar c={c} /> : null}
         {saved && !guard ? <button className="savedchip glass" onClick={() => openSheet("saved", c.id)}><Icon n="play" c="s16" />Saved for {c.name} · {saved}</button> : null}
+        {!guard && !pop ? <StickerHints c={c} draft={s.draft} /> : null}
         <div className={cx("field glass", sug && "ghost")}>
           <button className={cx("ib", (pop === "attach" || pop === "poll") && "on")} onClick={() => setPop(p => (p === "attach" ? null : "attach"))}
             aria-expanded={pop === "attach"} aria-haspopup="menu" aria-label="Attach"><Icon n="clip" /></button>

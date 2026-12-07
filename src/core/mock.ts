@@ -1,7 +1,7 @@
 /* Mock backend: the Smart Social mock's sample people, chats and messages, kept in memory, with live events. */
 import type { Backend } from "./backend";
 import { withVote } from "./poll";
-import type { BlockScope, Bridge, Chat, ChatListDef, Contact, Message, Modes, Platform, Reaction, Gif, ReplyRef, ServerEvent, Me, AiConfig, ScamCheck, GuardResult, KeyInfo, MatchAsk, Recap, Saved, StreakChat, StreakConf, StreakState } from "./types";
+import type { SavedSticker, BlockScope, Bridge, Chat, ChatListDef, Contact, Message, Modes, Platform, Reaction, Gif, ReplyRef, ServerEvent, Me, AiConfig, ScamCheck, GuardResult, KeyInfo, MatchAsk, Recap, Saved, StreakChat, StreakConf, StreakState } from "./types";
 
 const SAMPLE_CHECK: ScamCheck = {
   score: 70, level: "high", photo: "searched", ai: true, at: Date.now(), guess: "male model", entities: ["Model", "Portrait photography"],
@@ -25,6 +25,7 @@ const SAMPLE_GIFS: Gif[] = [
   { id: "l0MYt5jPR6QX5pnqM", title: "Thumbs up", w: 200, h: 200 },
 ];
 let gifFavs: Gif[] = [];
+let kept: SavedSticker[] = [];
 
 const photo = (p: string) => `https://randomuser.me/api/portraits/${p}.jpg`;
 /** Display time the mock uses for anything sent now (the sample scene is set at 19:12). */
@@ -300,6 +301,20 @@ export function mockBackend(): Backend {
     copyMe: async () => ({ ...me }),
     createGroup: async (_pf, name) => { const id = `g-${Date.now()}`; chats.unshift({ id, name: name || "New group", pf: "wa", group: true, msgs: [] } as unknown as Chat); return id; },
     searchGifs: async (q, stickers) => SAMPLE_GIFS.filter(g => !q || g.title.toLowerCase().includes(q.toLowerCase())).map(g => ({ ...g, sticker: stickers })),
+    savedStickers: async () => kept,
+    saveSticker: async msgId => {
+      const md = chats.flatMap(c => c.msgs).find(m => m.id === msgId)?.media;
+      if (md?.kind !== "sticker") throw new Error("That message is not a sticker");
+      return (kept = [{ id: msgId, src: md.src, w: md.w ?? 160, h: md.h ?? 160 }, ...kept.filter(k => k.id !== msgId)]);
+    },
+    removeSavedSticker: async sid => (kept = kept.filter(k => k.id !== sid)),
+    sendSavedSticker: async (chatId, sid) => {
+      const k = kept.find(x => x.id === sid);
+      if (!k) throw new Error("That sticker is not saved any more");
+      const m: Message = { id: `stk-${Date.now()}`, at: "now", t: "", me: true, media: { kind: "sticker", src: k.src, w: k.w, h: k.h } };
+      chats.find(c => c.id === chatId)?.msgs.push(m);
+      return m;
+    },
     gifFavorites: async () => gifFavs,
     addGifFavorite: async g => (gifFavs = [g, ...gifFavs.filter(f => f.id !== g.id)]),
     removeGifFavorite: async gif => (gifFavs = gifFavs.filter(f => f.id !== gif)),

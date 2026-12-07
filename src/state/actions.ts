@@ -58,7 +58,10 @@ function onEvent(e: ServerEvent): void {
     const before = chatById(getState(), e.chatId);
     const isNew = !!before && !before.msgs.some(m => m.id === e.message.id);
     updateChat(e.chatId, c => upsertMessage(c, e.message, getState().open === c.id));
-    if (isNew && !e.message.me && !e.message.sched) readIfWatching(e.chatId);
+    if (isNew && !e.message.me && !e.message.sched) {
+      if (getState().open !== e.chatId) updateChat(e.chatId, c => (c.peeked ? { ...c, peeked: false } : c)); // unread again
+      readIfWatching(e.chatId);
+    }
     const now = isNew ? chatById(getState(), e.chatId) : undefined;
     if (now) notifyMessage(now, e.message);
   }

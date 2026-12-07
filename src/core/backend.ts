@@ -1,4 +1,4 @@
-import type { ScamCheck, GuardResult, CheckState, NewPerson, MatchAsk, RecapState, Saved, BlockScope, Bridge, Chat, ChatListDef, Clip, Contact, MessageInfo, ContactCandidate, LoginStep, Message, Modes, Platform, ServerEvent, Me, AppMe, AiChange, AiConfig, AiTurn, Gif, KeyInfo, ChatFlags, EmergencyEntry, StreakState, StreakConf, StreakChatChange } from "./types";
+import type { SavedSticker, ScamCheck, GuardResult, CheckState, NewPerson, MatchAsk, RecapState, Saved, BlockScope, Bridge, Chat, ChatListDef, Clip, Contact, MessageInfo, ContactCandidate, LoginStep, Message, Modes, Platform, ServerEvent, Me, AppMe, AiChange, AiConfig, AiTurn, Gif, KeyInfo, ChatFlags, EmergencyEntry, StreakState, StreakConf, StreakChatChange } from "./types";
 
 /**
  * Everything the UI asks of the outside world goes through this interface.
@@ -74,6 +74,11 @@ export interface Backend {
   addGifFavorite(g: Gif): Promise<Gif[]>;
   removeGifFavorite(id: string): Promise<Gif[]>;
   sendGif(chatId: string, id: string, title: string): Promise<Message>;
+  /** Stickers kept from messages: the list, keeping the sticker of one message, removing one, sending one. */
+  savedStickers(): Promise<SavedSticker[]>;
+  saveSticker(msgId: string): Promise<SavedSticker[]>;
+  removeSavedSticker(id: string): Promise<SavedSticker[]>;
+  sendSavedSticker(chatId: string, id: string, pf?: Platform): Promise<Message>;
   /** Sends a photo, video, audio or any other file into a chat (the attach button). */
   sendFile(chatId: string, file: Blob, opts: FileOpts): Promise<Message>;
   /** Sends a new poll into a chat; `multi` lets people pick several options. */

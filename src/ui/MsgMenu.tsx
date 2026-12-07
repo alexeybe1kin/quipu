@@ -2,6 +2,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { QUICK_REACTS, closeMsgMenu, copyText, openForward, openInfo, react, startReply } from "../state/msgActions";
+import { saveSticker } from "../state/gifActions";
 import { chatById } from "../state/selectors";
 import { useStore } from "../state/store";
 import { Icon } from "./Icons";
@@ -46,6 +47,8 @@ export function MsgMenu() {
           {m.t ? <button role="menuitem" onClick={() => copyText(m.t)}><Icon n="copy" c="s20" />Copy</button> : null}
           {m.sched || m.deleted || m.poll || m.notice ? null
             : <button role="menuitem" onClick={() => openForward(mm.chatId, m.id)}><Icon n="forward" c="s20" />Forward</button>}
+          {m.media?.kind === "sticker" && !m.sched && !m.deleted
+            ? <button role="menuitem" onClick={() => void saveSticker(m.id)}><Icon n="star" c="s20" />Save</button> : null}
           {m.sched ? null : <button role="menuitem" onClick={() => openInfo(mm.chatId, m.id)}><Icon n="info" c="s20" />Info</button>}
         </div>
       </div>

@@ -1,9 +1,9 @@
 /* GIFs and stickers from GIPHY: sending one into the open chat, and the owner's favourites (kept on the server). */
 import { getBackend } from "../core/backend";
-import type { Gif, Platform } from "../core/types";
+import type { Gif, Platform, SavedSticker } from "../core/types";
 import { closeSheet, toast } from "./actions";
 import { reason } from "./groupActions";
-import { updateChat } from "./store";
+import { setState, updateChat } from "./store";
 import type { ChatView, MsgView } from "./store";
 
 /** Apps where the server sends a GIF as a moving sticker (the rest get a looping video). */
@@ -42,4 +42,33 @@ export async function toggleFavorite(g: Gif, on: boolean): Promise<Gif[] | null>
     toast(reason(e, "Couldn't change your favourites. Try again"));
     return null;
   }
+}
+
+/* ---------- Stickers kept from messages ---------- */
+export async function loadSavedStickers(): Promise<SavedSticker[]> { return (await getBackend()).savedStickers(); }
+
+/** Keeps the sticker of one message (from the message menu); it shows under Favourites on the Stickers tab. */
+export async function saveSticker(msgId: string): Promise<void> {
+  setState({ msgMenu: null });
+  try {
+    await (await getBackend()).saveSticker(msgId);
+    toast("Sticker saved. Find it under Favourites");
+  } catch (e) { toast(reason(e, "Couldn't save the sticker. Try again")) }
+}
+
+/** Removes a kept sticker; returns the new list (or null when it failed, after saying so). */
+export async function removeSavedSticker(id: string): Promise<SavedSticker[] | null> {
+  try {
+    const list = await (await getBackend()).removeSavedSticker(id);
+    toast("Sticker removed");
+    return list;
+  } catch (e) { toast(reason(e, "Couldn't remove the sticker. Try again")); return null; }
+}
+
+export async function sendSavedSticker(c: ChatView, k: SavedSticker): Promise<void> {
+  closeSheet();
+  try {
+    const m = await (await getBackend()).sendSavedSticker(c.id, k.id, c.cur);
+    updateChat(c.id, x => append(x, m));
+  } catch (e) { toast(reason(e, "Couldn't send the sticker. Try again")) }
 }

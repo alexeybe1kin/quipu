@@ -204,6 +204,8 @@ export interface MatchAsk { id: number; a: MatchSide; b: MatchSide; reason: stri
 export interface ContactCandidate { user: string; pf: Platform; name: string; photo?: string; chat?: string }
 
 /** A GIF or sticker from GIPHY; the app builds its preview from the id (GIPHY's CDN). */
+/** A sticker someone sent that the owner kept to send again. */
+export interface SavedSticker { id: string; src: string; w: number; h: number }
 export interface Gif { id: string; title: string; w: number; h: number; sticker?: boolean }
 
 /** A service key in Settings > Keys: whether it is set (the value never comes back), and whether it came from the server file. */

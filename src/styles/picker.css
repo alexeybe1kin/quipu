@@ -59,3 +59,15 @@
 .pf-why{flex:1;min-width:0;font-size:13px;color:var(--text-2)}
 .pf-send{height:40px;padding:0 18px;border-radius:20px;background:#fff;color:#000;font-weight:500}
 .pf-send:disabled{opacity:.35;cursor:default}
+
+/* Sticker suggestions above the message field */
+.hints{position:relative;display:flex;align-items:center;margin:0 4px 6px}
+.hints-row{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-inline-end:36px;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 56px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 56px),transparent)}
+.hints-row::-webkit-scrollbar{display:none}
+.hints-row button{flex:none;width:76px;height:76px;padding:4px;border-radius:14px;background:rgba(30,30,33,.72);transition:transform .15s}
+.hints-row button:hover{transform:scale(1.05)}
+.hints-row button:focus-visible{outline:2px solid #8fc2ff;outline-offset:-2px}
+.hints-row img{width:100%;height:100%;object-fit:contain;display:block}
+.hints-x{position:absolute;top:-6px;right:0;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:var(--surf-2);color:var(--text-2);box-shadow:0 0 0 1px rgba(255,255,255,.1)}
+.hints-x:hover{color:#fff}
+.hints-x::before{content:"";position:absolute;inset:-9px}

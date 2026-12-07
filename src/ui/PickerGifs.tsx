@@ -2,8 +2,8 @@
    star keeps one. On WhatsApp and Telegram the server sends a GIF as a moving sticker. */
 import { useEffect, useRef, useState } from "react";
 import { getBackend } from "../core/backend";
-import type { Gif } from "../core/types";
-import { gifPreview, loadFavorites, sendGif, toggleFavorite } from "../state/gifActions";
+import type { Gif, SavedSticker } from "../core/types";
+import { gifPreview, loadFavorites, loadSavedStickers, removeSavedSticker, sendGif, sendSavedSticker, toggleFavorite } from "../state/gifActions";
 import { reason } from "../state/groupActions";
 import { cx } from "../state/selectors";
 import type { ChatView } from "../state/store";
@@ -57,6 +57,7 @@ export function PickerGifs({ c, stickers, close }: { c: ChatView; stickers: bool
   const [q, setQ] = useState("");
   const [page, setPage] = useState(0);
   const [favs, setFavs] = useState<Gif[] | null>(null);
+  const [kept, setKept] = useState<SavedSticker[]>([]); // stickers saved from messages, shown first under Favourites
   const input = useRef<HTMLInputElement>(null);
   const typed = q.trim();
   const query = typed || cats[cat][2];
@@ -65,8 +66,9 @@ export function PickerGifs({ c, stickers, close }: { c: ChatView; stickers: bool
   useEffect(() => {
     let live = true;
     loadFavorites().then(f => { if (live) setFavs(f); }, () => { if (live) setFavs([]); });
+    if (stickers) loadSavedStickers().then(k => { if (live) setKept(k); }, () => undefined);
     return () => { live = false; };
-  }, []);
+  }, [stickers]);
   useEffect(() => { setPage(0); }, [cat, typed]);
 
   const isFav = (g: Gif) => !!favs?.some(f => f.id === g.id);
@@ -74,6 +76,8 @@ export function PickerGifs({ c, stickers, close }: { c: ChatView; stickers: bool
   const mine = query === null;
   const list = mine ? favs?.filter(f => !!f.sticker === stickers) ?? null : found?.list ?? null;
   const what = stickers ? "stickers" : "GIFs";
+  const mineKept = mine && stickers ? kept : [];
+  const drop = async (k: SavedSticker) => { const next = await removeSavedSticker(k.id); if (next) setKept(next); };
 
   return (
     <>
@@ -91,8 +95,14 @@ export function PickerGifs({ c, stickers, close }: { c: ChatView; stickers: bool
       <div className="pk-body">
         {list === null ? <p className="hint gif-note">Loading…</p>
           : found?.error && !mine && !list.length ? <p className="hint gif-note" role="alert">{found.error}</p>
-          : !list.length ? <p className="hint gif-note">{mine ? `Tap the star on one of the ${what} to keep it here.` : `Nothing found for “${typed}”.`}</p>
+          : !list.length && !mineKept.length ? <p className="hint gif-note">{mine ? stickers ? "Stickers you save from a message, and ones you star here, are kept here." : `Tap the star on one of the ${what} to keep it here.` : `Nothing found for “${typed}”.`}</p>
           : <div className={stickers ? "pk-stk" : "gif-grid"}>
+              {mineKept.map(k => (
+                <div key={k.id} className="gif stk">
+                  <button className="gif-go" onClick={() => { close(); void sendSavedSticker(c, k); }} aria-label="Send saved sticker"><img src={k.src} alt="" loading="lazy" /></button>
+                  <button className="gif-star on" onClick={() => void drop(k)} aria-pressed aria-label="Remove saved sticker"><Icon n="star" c="s16" /></button>
+                </div>
+              ))}
               {list.map(g => <Tile key={g.id} g={g} fav={isFav(g)} onSend={() => { close(); void sendGif(c, g); }} onStar={() => void star(g)} />)}
             </div>}
         {!mine && found?.more ? <button className="gif-more" onClick={() => setPage(p => p + 1)}>Show more</button> : null}
