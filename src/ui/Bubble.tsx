@@ -71,10 +71,26 @@ export function Bubble({ c, m, showName, tail }: BubbleProps) {
   const [clipOn, setClipOn] = useState(false); // the video player replaces the picture and link card
 
   const tick = m.sched ? <Icon n="clock" c="s16" /> : m.me ? <Tick m={m} /> : null;
+  // The version switcher and "Hide" ride with the time, so a short message stays one line.
+  const steps = versions ? (
+    <span className="vers" role="group" aria-label="Versions of this message" onDoubleClick={e => e.stopPropagation()}>
+      <button type="button" disabled={at === 0} aria-label="Earlier version" onClick={e => { e.stopPropagation(); setVer(at - 1); }}><Icon n="chev" c="s14" /></button>
+      <span aria-live="polite">{at + 1} / {versions.length}</span>
+      <button type="button" className="next" disabled={newest} aria-label="Later version" onClick={e => { e.stopPropagation(); setVer(at + 1); }}><Icon n="chev" c="s14" /></button>
+    </span>
+  ) : null;
+  const hide = m.deleted ? (
+    <>
+      <span className="gone-in"><Icon n="ban" c="s14" />Deleted</span>
+      <button type="button" className="del-show" onClick={e => { e.stopPropagation(); setRevealed(false); }}>Hide</button>
+    </>
+  ) : null;
+  const show = kept ? <button type="button" className="del-show" onClick={e => { e.stopPropagation(); setRevealed(true); }}>Show</button> : null;
   const meta = (cls?: string) => (
     <span className={cx("meta", cls)} dir="ltr">
+      {cls ? null : closed ? show : m.deleted ? hide : steps}
       {c.pfs && m.pf ? <Logo pf={m.pf} cls="pfm" /> : null}
-      {m.edited && !m.deleted ? <span className="ed">edited</span> : null}{clock(m)}{tick}
+      {m.edited && !m.deleted && !versions ? <span className="ed">edited</span> : null}{clock(m)}{tick}
     </span>
   );
 
@@ -94,16 +110,15 @@ export function Bubble({ c, m, showName, tail }: BubbleProps) {
     body = (
       <div className="tx del">
         <Icon n="ban" c="s16" />This message was deleted
-        {kept ? <button type="button" className="del-show" onClick={e => { e.stopPropagation(); setRevealed(true); }}>Show</button> : null}
         {meta()}
       </div>
     );
   }
   else {
-    const textLast = !!shown && !m.preview && !m.clip && !versions;
+    const textLast = !!shown && !m.preview && !m.clip;
     body = (
       <>
-        {m.deleted ? (
+        {m.deleted && overlay ? (
           <div className="gone"><Icon n="ban" c="s14" />{m.me ? "You deleted this" : "Deleted"}
             <button type="button" onClick={e => { e.stopPropagation(); setRevealed(false); }}>Hide</button></div>
         ) : null}
@@ -115,18 +130,7 @@ export function Bubble({ c, m, showName, tail }: BubbleProps) {
         {m.preview && !clipOn ? <LinkCard p={m.preview} /> : null}
         {m.clip && !sentVideo && canAct ? <ClipView url={m.clip} onOpen={setClipOn} /> : null}
         {m.poll ? <PollCard chatId={c.id} m={m} /> : null}
-        {!overlay && !textLast ? (
-          <div className="mrow">
-            {versions ? (
-              <span className="vers" dir="ltr" role="group" aria-label="Versions of this message" onDoubleClick={e => e.stopPropagation()}>
-                <button type="button" disabled={at === 0} aria-label="Earlier version" onClick={e => { e.stopPropagation(); setVer(at - 1); }}><Icon n="chev" c="s14" /></button>
-                <span aria-live="polite">{at + 1} / {versions.length}</span>
-                <button type="button" className="next" disabled={newest} aria-label="Later version" onClick={e => { e.stopPropagation(); setVer(at + 1); }}><Icon n="chev" c="s14" /></button>
-              </span>
-            ) : null}
-            {meta()}
-          </div>
-        ) : null}
+        {!overlay && !textLast ? <div className="mrow">{meta()}</div> : null}
       </>
     );
   }
@@ -136,7 +140,7 @@ export function Bubble({ c, m, showName, tail }: BubbleProps) {
       {c.group && !m.me ? <Face m={m} show={showName} /> : null}
       <div id={`m-${m.id}`}
         className={cx("m", m.me && "me", tail && !sticker && "last", m.sched && "sched", m.fresh && "new",
-          visual && !clipOn && !closed && "vis", sticker && !closed && "stk", md && !visual && !sticker && !closed && "att", m.deleted && "del")}
+          visual && !clipOn && !closed && "vis", m.deleted && !closed && "undel", sticker && !closed && "stk", md && !visual && !sticker && !closed && "att", m.deleted && "del")}
         onClick={m.sched ? () => openSheet("sched", c.id) : undefined}
         onDoubleClick={canAct ? () => startReply(m.id) : undefined}
         onContextMenu={onContextMenu} {...(canAct ? hold : {})}>
