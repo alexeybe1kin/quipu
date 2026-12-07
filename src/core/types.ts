@@ -34,6 +34,8 @@ export interface ReplyRef { id: string; who?: string; t: string; kind?: MediaKin
 export interface LinkPreview { url: string; title?: string; desc?: string; img?: string }
 
 /** Message info: when it was sent, delivered and read (times in ms). */
+/** Someone tagged in a message: `label` is how the text names them, `name` how the owner does. */
+export interface MsgTag { label: string; user: string; name: string; photo?: string }
 export interface MessageInfo {
   me: boolean; at: number;
   status?: "sent" | "delivered" | "read" | "failed"; // your message; none when sent from another device
@@ -77,6 +79,7 @@ export interface Message {
   poll?: Poll;
   was?: string[];      // earlier versions of an edited message, oldest first
   edited?: boolean;
+  tags?: MsgTag[];     // people tagged in the text: a chip with their photo and name replaces `label`
   fwd?: boolean;       // forwarded on the platform: a small "Forwarded" label above the content
   deleted?: boolean;   // deleted by the sender: show "This message was deleted"
   notice?: boolean;    // a line from the app itself (missed call, "media will load soon"), not from a person
@@ -197,7 +200,8 @@ export interface RecapState { recap: Recap | null; working: boolean; error?: str
 /** A video put aside for one person while scrolling the Feed, to send when the conversation fits. */
 export interface Saved { id: number; chat: string; url: string; ts: number }
 export interface MatchAsk { id: number; a: MatchSide; b: MatchSide; reason: string }
-export interface ContactCandidate { user: string; pf: Platform; name: string; photo?: string; chat: string }
+/** An account that can be linked to a person; `chat` is missing for someone from an address book with no chat yet. */
+export interface ContactCandidate { user: string; pf: Platform; name: string; photo?: string; chat?: string }
 
 /** A GIF or sticker from GIPHY; the app builds its preview from the id (GIPHY's CDN). */
 export interface Gif { id: string; title: string; w: number; h: number; sticker?: boolean }

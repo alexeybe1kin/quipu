@@ -18,6 +18,7 @@ use std::sync::Arc;
 pub const SCHEMA: &str = "
 CREATE TABLE IF NOT EXISTS people(id INTEGER PRIMARY KEY, name TEXT NOT NULL, muted INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS accounts(user TEXT PRIMARY KEY, person INTEGER NOT NULL, muted INTEGER);
+CREATE TABLE IF NOT EXISTS known(user TEXT PRIMARY KEY, name TEXT NOT NULL, photo TEXT);
 ";
 
 #[derive(Serialize, Debug)]
@@ -43,9 +44,14 @@ pub struct Account {
     pub chat: Option<String>,
 }
 
-/// Someone you can link to a person: an account you have a one-to-one chat with.
+/// Someone you can link to a person: an account you have a one-to-one chat with, or one from an app's address book.
 #[derive(Serialize, Debug)]
-pub struct Candidate { pub user: String, pub pf: &'static str, pub name: String, pub photo: Option<String>, pub chat: String }
+pub struct Candidate {
+    pub user: String, pub pf: &'static str, pub name: String, pub photo: Option<String>,
+    /// Your one-to-one chat with them; none for someone from the app's address book you never wrote to.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub chat: Option<String>,
+}
 
 impl Store {
     /// What Matrix last said about an account: its name and photo (from any room it is in).
@@ -54,7 +60,10 @@ impl Store {
             "SELECT m.name, m.photo FROM members m JOIN rooms r ON r.id=m.room WHERE m.user=?1 ORDER BY r.last_ts DESC LIMIT 1",
             [user], |r| Ok((r.get(0)?, r.get(1)?)),
         ).optional()?;
-        Ok(hit.unwrap_or_else(|| (user.trim_start_matches('@').split(':').next().unwrap_or(user).to_string(), None)))
+        if let Some(hit) = hit { return Ok(hit) }
+        // Never in a room with us: what the app's address book said (contacts.rs).
+        let known: Option<(String, Option<String>)> = self.0.query_row("SELECT name, photo FROM known WHERE user=?1", [user], |r| Ok((r.get(0)?, r.get(1)?))).optional()?;
+        Ok(known.unwrap_or_else(|| (user.trim_start_matches('@').split(':').next().unwrap_or(user).to_string(), None)))
     }
 
     /// The person an account belongs to; a new person (named like the account) the first time.
@@ -142,7 +151,7 @@ impl Store {
         let mut seen = std::collections::HashSet::new();
         Ok(rows.into_iter()
             .filter(|(u, ..)| !own.contains(u) && !u.split(':').next().unwrap_or_default().ends_with("bot") && seen.insert(u.clone()))
-            .map(|(u, n, p, chat)| Candidate { pf: platform_of(std::slice::from_ref(&u)), name: n, photo: p.and_then(|p| signer.path(&p, Some((96, 96)))), chat, user: u })
+            .map(|(u, n, p, chat)| Candidate { pf: platform_of(std::slice::from_ref(&u)), name: n, photo: p.and_then(|p| signer.path(&p, Some((96, 96)))), chat: Some(chat), user: u })
             .collect())
     }
 }
@@ -152,6 +161,7 @@ pub fn routes() -> Router<Arc<App>> {
         .route("/v1/people/{user}", get(get_person).patch(patch_person))
         .route("/v1/people/{user}/candidates", get(candidates))
         .route("/v1/people/{user}/link", post(link))
+        .route("/v1/people/find", post(crate::contacts::find))
         .route("/v1/people/{user}/unlink", post(unlink))
         .route("/v1/people/{user}/accounts/{acct}", patch(patch_account))
 }
@@ -195,7 +205,11 @@ async fn patch_account(State(app): State<Arc<App>>, Path((user, acct)): Path<(St
 async fn candidates(State(app): State<Arc<App>>, Path(user): Path<String>) -> Res<Json<Vec<Candidate>>> {
     check_user(&user)?;
     let own = app.bridges.own_known();
-    app.store().candidates(&user, &own, &app.signer).map(Json).map_err(internal)
+    let mut out = app.store().candidates(&user, &own, &app.signer).map_err(internal)?;
+    let linked: Vec<String> = app.store().person(&user, &app.signer).map_err(internal)?.accounts.into_iter().map(|a| a.user).collect();
+    let mut seen: std::collections::HashSet<String> = out.iter().map(|c| c.user.clone()).chain(linked).chain(own).collect();
+    for c in crate::contacts::address_books(&app).await { if seen.insert(c.user.clone()) { out.push(c) } }
+    Ok(Json(out))
 }
 
 #[derive(Deserialize)]

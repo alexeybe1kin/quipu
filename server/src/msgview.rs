@@ -24,6 +24,8 @@ pub struct Ctx<'a> {
     pub pf: Option<String>,
     pub group: bool,
     pub names: &'a HashMap<String, String>,
+    /// Names the owner saved for members (contact cards), by Matrix id.
+    pub people: &'a HashMap<String, String>,
     /// Members' profile photos (mxc), for the face next to their name in groups.
     pub photos: &'a HashMap<String, String>,
     pub reacts: &'a HashMap<String, Vec<(String, i64, bool)>>,
@@ -55,6 +57,7 @@ pub fn build(r: &Row, cx: &Ctx) -> Message {
     m.media = media(c, cx.signer);
     let text = if m.media.is_some() { shown_text(&caption(c)) } else { shown_text(&strip_reply_fallback(&r.body)) };
     (m.fwd, m.t) = unforward(&text);
+    m.tags = crate::tags::of(c, &m.t, cx.names, cx.people, cx.photos, cx.signer);
     // The bridge re-sends a photo or file as an edit when it fetches it again; only a changed text is an edit.
     m.edited = r.edited && !r.history.is_empty();
     m.preview = preview(c, cx.signer);
@@ -164,7 +167,7 @@ mod tests {
         let signer = Signer::new(&["k".repeat(24)]);
         let names = HashMap::from([("@a:h".to_string(), "Maya".to_string())]);
         let (reacts, replies, votes) = (HashMap::new(), HashMap::new(), HashMap::new());
-        let cx = Ctx { signer: &signer, pf: Some("wa".into()), group: true, names: &names, photos: &HashMap::new(), reacts: &reacts, votes: &votes, replies: &replies, now: chrono::Local::now() };
+        let cx = Ctx { signer: &signer, pf: Some("wa".into()), group: true, names: &names, people: &names, photos: &HashMap::new(), reacts: &reacts, votes: &votes, replies: &replies, now: chrono::Local::now() };
         let voice = build(&row(json!({ "msgtype": "m.audio", "body": "", "filename": "v.ogg", "url": "mxc://h/v",
             "info": { "duration": 64000 }, "org.matrix.msc3245.voice": {}, "org.matrix.msc1767.audio": { "waveform": [0, 512, 1024] } })), &cx);
         let md = voice.media.unwrap();

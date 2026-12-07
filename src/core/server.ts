@@ -41,6 +41,7 @@ export function serverBackend(base: string, token?: string): Backend {
   const fixMsg = (m: Message): Message => ({
     ...m,
     ...(m.face ? { face: abs(m.face) } : {}),
+    ...(m.tags ? { tags: m.tags.map(g => ({ ...g, photo: abs(g.photo) })) } : {}),
     ...(m.media ? { media: { ...m.media, src: abs(m.media.src) ?? "", thumb: abs(m.media.thumb) } } : {}),
     ...(m.preview ? { preview: { ...m.preview, img: abs(m.preview.img) } } : {}),
   });
@@ -82,6 +83,7 @@ export function serverBackend(base: string, token?: string): Backend {
     setContact: (user, patch) => call<Contact>("PATCH", `/people/${id(user)}`, patch).then(fixContact),
     setAccountMute: (user, account, muted) => call<Contact>("PATCH", `/people/${id(user)}/accounts/${id(account)}`, { muted }).then(fixContact),
     linkCandidates: user => call<ContactCandidate[]>("GET", `/people/${id(user)}/candidates`).then(l => l.map(x => ({ ...x, photo: abs(x.photo) }))),
+    findPerson: q => call<ContactCandidate>("POST", "/people/find", { q }).then(x => ({ ...x, photo: abs(x.photo) })),
     link: (user, other) => call<Contact>("POST", `/people/${id(user)}/link`, { other }).then(fixContact),
     unlink: account => call<void>("POST", `/people/${id(account)}/unlink`),
     schedule: (chatId, text, at) => call<Message>("POST", `/chats/${id(chatId)}/scheduled`, { text, at }),

@@ -1,6 +1,8 @@
 /* Pieces inside a bubble: text with clickable links, the reply quote, the link card and the reaction chips. */
 import { useState } from "react";
-import type { LinkPreview, Message, Reaction } from "../core/types";
+import type { ReactNode } from "react";
+import type { LinkPreview, Message, MsgTag, Reaction } from "../core/types";
+import { openContact } from "../state/contactActions";
 import { jumpTo, react, vote } from "../state/msgActions";
 import type { ChatView } from "../state/store";
 import { Icon } from "./Icons";
@@ -15,6 +17,28 @@ export function Linked({ t }: { t: string }) {
   return <>{parts.map((p, i) => (i % 2 === 1
     ? <a key={i} href={p} target="_blank" rel="noopener noreferrer" onClick={e => e.stopPropagation()}>{p}</a>
     : <Emo key={i} t={p} />))}</>;
+}
+
+/** Message text where each tagged person is a chip: their small photo and the name the owner knows them by.
+ *  A tap opens their contact card. Tags are matched in the order they are written. */
+export function Tagged({ t, tags }: { t: string; tags?: MsgTag[] }) {
+  if (!tags?.length) return <Linked t={t} />;
+  const out: ReactNode[] = [];
+  let rest = t;
+  tags.forEach((g, i) => {
+    const at = rest.indexOf(g.label);
+    if (at < 0) return;
+    if (at > 0) out.push(<Linked key={`t${i}`} t={rest.slice(0, at)} />);
+    out.push(
+      <button key={`g${i}`} type="button" className="tag" onClick={e => { e.stopPropagation(); openContact(g.user); }} aria-label={`${g.name}. Open their contact card`}>
+        {g.photo ? <img src={g.photo} alt="" loading="lazy" /> : <span className="tag-i" aria-hidden="true">{[...g.name][0]?.toUpperCase() ?? "?"}</span>}
+        <span dir="auto">{g.name}</span>
+      </button>,
+    );
+    rest = rest.slice(at + g.label.length);
+  });
+  if (rest) out.push(<Linked key="end" t={rest} />);
+  return <>{out}</>;
 }
 
 /** Who wrote the quoted message: the server's name, else what the loaded original says, else "You". */

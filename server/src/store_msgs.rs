@@ -207,6 +207,9 @@ impl Store {
             .query_map([room], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<R<_>>()?;
         let names: HashMap<String, String> = self.0.prepare("SELECT user, name FROM members WHERE room=?1")?
             .query_map([room], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<R<_>>()?;
+        let people: HashMap<String, String> = self.0.prepare(
+            "SELECT a.user, p.name FROM accounts a JOIN people p ON p.id=a.person WHERE a.user IN (SELECT user FROM members WHERE room=?1)")?
+            .query_map([room], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<R<_>>()?;
         let mut reacts: HashMap<String, Vec<(String, i64, bool)>> = HashMap::new();
         let mut q = self.0.prepare("SELECT target, key, count(*), max(me) FROM reactions WHERE room=?1 GROUP BY target, key ORDER BY min(rowid)")?;
         for r in q.query_map([room], |r| Ok((r.get::<_, String>(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))? {
@@ -225,7 +228,7 @@ impl Store {
             let hit = self.0.query_row(&format!("SELECT {COLS} FROM messages WHERE id=?1"), [&id], row).optional()?;
             if let Some(hit) = hit { replies.insert(id, hit); }
         }
-        let ctx = msgview::Ctx { signer, pf: (pf != "mx").then(|| pf.to_string()), group, names: &names, photos: &photos, reacts: &reacts, votes: &votes, replies: &replies, now: chrono::Local::now() };
+        let ctx = msgview::Ctx { signer, pf: (pf != "mx").then(|| pf.to_string()), group, names: &names, people: &people, photos: &photos, reacts: &reacts, votes: &votes, replies: &replies, now: chrono::Local::now() };
         Ok(rows.iter().map(|r| msgview::build(r, &ctx)).collect())
     }
 }

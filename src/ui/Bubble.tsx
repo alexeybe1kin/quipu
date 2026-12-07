@@ -7,7 +7,7 @@ import { openSheet } from "../state/actions";
 import { openMsgMenu, startReply } from "../state/msgActions";
 import { cx } from "../state/selectors";
 import type { ChatView, MsgView } from "../state/store";
-import { LinkCard, Linked, PollCard, Reactions, ReplyQuote } from "./BubbleParts";
+import { LinkCard, PollCard, Reactions, ReplyQuote, Tagged } from "./BubbleParts";
 import { ClipSource, ClipView, withoutLink } from "./ClipView";
 import { nameColor } from "./format";
 import { openContact, openDmWith } from "../state/contactActions";
@@ -91,7 +91,7 @@ export function Bubble({ c, m, showName, tail }: BubbleProps) {
         {m.fwd ? <div className="fwd"><Icon n="forward" c="s14" />Forwarded</div> : null}
         {m.reply ? <ReplyQuote c={c} m={m} /> : null}
         {md && !clipOn ? <MediaView m={md} me={m.me} over={<>{src}{overlay ? meta("over") : null}</>} /> : null}
-        {text ? <div className={onlyEmoji(text) ? "tx big" : "tx"} dir="auto"><Linked t={text} />{textLast ? meta() : null}</div> : null}
+        {text ? <div className={onlyEmoji(text) ? "tx big" : "tx"} dir="auto"><Tagged t={text} tags={m.tags} />{textLast ? meta() : null}</div> : null}
         {m.preview && !clipOn ? <LinkCard p={m.preview} /> : null}
         {m.clip && !sentVideo && canAct ? <ClipView url={m.clip} onOpen={setClipOn} /> : null}
         {m.poll ? <PollCard chatId={c.id} m={m} /> : null}

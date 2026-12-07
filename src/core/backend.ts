@@ -24,6 +24,8 @@ export interface Backend {
   /** An account's own mute; null follows the person. */
   setAccountMute(user: string, account: string, muted: boolean | null): Promise<Contact>;
   linkCandidates(user: string): Promise<ContactCandidate[]>;
+  /** The person a pasted phone number or profile link points at, looked up on that app. */
+  findPerson(q: string): Promise<ContactCandidate>;
   link(user: string, other: string): Promise<Contact>;
   unlink(account: string): Promise<void>;
   schedule(chatId: string, text: string, at: string): Promise<Message>;

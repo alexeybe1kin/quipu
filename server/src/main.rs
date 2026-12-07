@@ -24,6 +24,7 @@ mod matches;
 mod streak;
 mod clips;
 mod config;
+mod contacts;
 mod matrix;
 mod media;
 mod merge;
@@ -38,6 +39,7 @@ mod saved;
 mod store;
 mod store_msgs;
 mod sync;
+mod tags;
 mod when;
 mod ws;
 

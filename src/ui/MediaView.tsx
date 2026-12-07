@@ -3,8 +3,9 @@ import { useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import type { Media } from "../core/types";
 import { openViewer } from "../state/msgActions";
-import { clock, humanSize, safeUrl } from "./format";
+import { humanSize, safeUrl } from "./format";
 import { Icon } from "./Icons";
+import { VideoPlayer } from "./VideoPlayer";
 import { VoicePlayer } from "./VoicePlayer";
 
 /** Aspect ratio from the server's size, so the bubble keeps its shape before the picture loads. */
@@ -36,13 +37,7 @@ export function MediaView({ m, me, over }: { m: Media; me?: boolean; over?: Reac
       {over}
     </div>
   );
-  if (m.kind === "video") return (
-    <div className="mm" style={ratio(m)}>
-      <video controls preload="metadata" poster={m.thumb || undefined} src={m.src || undefined} aria-label="Video" />
-      {m.dur ? <span className="mm-dur">{clock(m.dur)}</span> : null}
-      {over}
-    </div>
-  );
+  if (m.kind === "video") return <VideoPlayer src={m.src || undefined} poster={m.thumb || undefined} dur={m.dur} style={ratio(m)} over={over} />;
   const link = safeUrl(m.src) || m.src.startsWith("data:"); // data: = a file the app already holds
   const body = (
     <>

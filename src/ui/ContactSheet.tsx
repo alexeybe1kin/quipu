@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import { getBackend } from "../core/backend";
 import type { Backend } from "../core/backend";
-import type { Contact, ContactAccount, ContactCandidate } from "../core/types";
+import type { Contact, ContactAccount } from "../core/types";
+import { LinkPicker } from "./LinkPicker";
 import { openChat, toast } from "../state/actions";
 import { openPhoto } from "../state/contactActions";
 import { cx } from "../state/selectors";
@@ -13,14 +14,14 @@ import { Emo } from "./Emoji";
 
 type Change = (fn: (b: Backend) => Promise<Contact>, done?: string) => Promise<void>;
 
-function Face({ photo, name, cls }: { photo?: string; name: string; cls: string }) {
+export function Face({ photo, name, cls }: { photo?: string; name: string; cls: string }) {
   const [broken, setBroken] = useState(false);
   return <span className={cx("av", cls)}>{photo && !broken ? <img src={photo} alt="" onError={() => setBroken(true)} /> : name[0]}</span>;
 }
 
 export function ContactSheet({ user }: { user: string }) {
   const [c, setC] = useState<Contact | null>(null);
-  const [pick, setPick] = useState<ContactCandidate[] | null>(null);
+  const [linking, setLinking] = useState(false);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
@@ -34,9 +35,6 @@ export function ContactSheet({ user }: { user: string }) {
     try { setC(await fn(await getBackend())); if (done) toast(done); }
     catch { toast("Couldn't save that. Try again"); }
   };
-  async function showCandidates() {
-    try { setPick(await (await getBackend()).linkCandidates(user)); } catch { toast("Couldn't load your chats"); }
-  }
   const reload = () => { getBackend().then(b => b.contact(user)).then(setC, () => setFailed(true)); };
 
   if (failed) return <div className="cempty">Couldn't load this person</div>;
@@ -57,17 +55,9 @@ export function ContactSheet({ user }: { user: string }) {
       <div className="sec">Mute, per app</div>
       {c.accounts.map(a => <AccountRow key={a.user} user={user} a={a} who={c.name} many={c.accounts.length > 1} change={change} unlinked={reload} />)}
       <div className="sec">Same person on another app</div>
-      {pick === null
-        ? <SRow icon="plus" t="Link an account" d={`Add ${c.name}'s Instagram, TikTok or another number`} onClick={showCandidates} />
-        : pick.length === 0
-          ? <div className="cempty">No other chats to link</div>
-          : pick.slice(0, 30).map(x => (
-            <button key={x.user} className="srow" onClick={() => { setPick(null); change(b => b.link(user, x.user), `Linked ${x.name}`); }}>
-              <Face photo={x.photo} name={x.name} cls="xs" />
-              <span><div className="t" dir="auto">{x.name}</div><div className="d">{PF[x.pf]?.name ?? "Chat"}</div></span>
-              <Pfb pf={x.pf} size={22} />
-            </button>
-          ))}
+      {linking
+        ? <LinkPicker user={user} who={c.name} onPick={x => { setLinking(false); change(b => b.link(user, x.user), `Linked ${x.name}`); }} />
+        : <SRow icon="plus" t="Link an account" d={`Add ${c.name}'s Instagram, TikTok or another number`} onClick={() => setLinking(true)} />}
     </>
   );
 }

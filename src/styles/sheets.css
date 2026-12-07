@@ -134,3 +134,10 @@ ol.lnote{padding-left:22px}
 :is(.sheet,.spage-body) .ck-ai .s16{vertical-align:-3px;margin-right:6px}
 :is(.sheet,.spage-body) .trust-note{margin-top:0}
 :is(.sheet,.spage-body) .ph-photo{border-radius:50%;cursor:zoom-in}
+/* Link an account: one box to filter contacts or paste a number or profile link */
+.lk-find{display:flex;align-items:center;gap:8px;padding:4px 20px 8px}
+.lk-find input{flex:1;min-width:0;height:44px;padding:0 14px;border-radius:12px;background:var(--surf-2);font-size:16px;outline:0}
+.lk-find input:focus{box-shadow:0 0 0 2px rgba(255,255,255,.5)}
+.lk-find input::placeholder{color:var(--text-2)}
+.lk-why{padding:2px 20px 8px;font-size:14px;color:#ff9f0a}
+.srow>span.av.xs{flex:none !important}

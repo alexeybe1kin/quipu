@@ -90,6 +90,22 @@ impl Bridges {
     }
 
     pub fn find(&self, pf: &str) -> Option<&BridgeConf> { self.list.iter().find(|b| b.pf == pf) }
+    pub fn all(&self) -> &[BridgeConf] { &self.list }
+
+    /// The app's address book as the bridge knows it: one entry per person (`mxid`, `name`, `avatar_url`, `dm_room_mxid`).
+    pub async fn contacts(&self, b: &BridgeConf) -> Result<Vec<Value>, String> {
+        Ok(list(&self.call(b, reqwest::Method::GET, "/contacts").await?["contacts"]))
+    }
+
+    /// One person by what the app knows them by (a phone number, a user name); an error when the app has no such person.
+    pub async fn resolve(&self, b: &BridgeConf, identifier: &str) -> Result<Value, String> {
+        self.call(b, reqwest::Method::GET, &format!("/resolve_identifier/{}", encode(identifier))).await
+    }
+
+    /// People the app finds for these words (a user name search).
+    pub async fn search(&self, b: &BridgeConf, query: &str) -> Result<Vec<Value>, String> {
+        Ok(list(&self.send(b, reqwest::Method::POST, "/search_users", Some(&json!({ "query": query }))).await?["results"]))
+    }
 
     async fn call(&self, b: &BridgeConf, method: reqwest::Method, path: &str) -> Result<Value, String> {
         let body = (method == reqwest::Method::POST).then(|| json!({}));

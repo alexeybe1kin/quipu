@@ -1,0 +1,31 @@
+/* The app's own video player (VideoPlayer.tsx): a play button and the length before it starts, one thin bar while it plays. */
+.vp video{cursor:pointer}
+.vp .mm-dur{top:auto;bottom:8px}
+.vp-go{position:absolute;inset:0;margin:auto;width:56px;height:56px;border-radius:50%;display:grid;place-items:center;
+  background:rgba(38,38,40,.72);box-shadow:0 0 0 1px rgba(255,255,255,.16);color:#fff;transition:transform .2s,background .2s}
+.vp-go svg{width:28px;height:28px;margin-inline-start:3px}
+.vp-go:hover{background:rgba(58,58,60,.85);transform:scale(1.06)}
+.vp-go:focus-visible,.vp-bar button:focus-visible{outline:2px solid #8fc2ff;outline-offset:2px}
+.vp-bar{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:center;gap:2px;padding:18px 6px 4px;color:#fff;
+  background:linear-gradient(transparent,rgba(0,0,0,.6));transition:opacity .25s}
+.vp.calm .vp-bar{opacity:0;pointer-events:none}
+.vp.calm video{cursor:none}
+.vp-bar:focus-within{opacity:1;pointer-events:auto}
+.vp-bar button{position:relative;display:grid;place-items:center;min-width:32px;height:32px;border-radius:16px;flex:none;color:inherit}
+.vp-bar button::before{content:"";position:absolute;inset:-6px -2px}
+.vp-bar button:hover{background:rgba(255,255,255,.16)}
+.vp-r{font-size:12.5px;font-weight:600;padding:0 4px;font-variant-numeric:tabular-nums}
+.vp-bar input{flex:1;min-width:0;height:24px;margin:0 4px;appearance:none;-webkit-appearance:none;background:transparent;cursor:pointer}
+.vp-bar input::-webkit-slider-runnable-track{height:3px;border-radius:2px;background:linear-gradient(to right,#fff var(--p),rgba(255,255,255,.35) var(--p))}
+.vp-bar input::-webkit-slider-thumb{-webkit-appearance:none;width:11px;height:11px;margin-top:-4px;border-radius:50%;background:#fff}
+.vp-bar input:focus-visible{outline:2px solid #8fc2ff;outline-offset:2px;border-radius:4px}
+.vp:fullscreen{max-height:none;border-radius:0;background:#000}
+.vp:fullscreen video{object-fit:contain}
+.clip .vp{max-height:70vh}
+@media (prefers-reduced-motion:reduce){.vp-go,.vp-bar{transition:none}}
+/* Full screen sits on the top corner, out of the bar */
+.vp-full{position:absolute;top:6px;right:6px;display:grid;place-items:center;width:32px;height:32px;border-radius:16px;color:#fff;
+  background:rgba(0,0,0,.45);transition:opacity .25s}
+.vp-full:hover{background:rgba(0,0,0,.7)}
+.vp-full:focus-visible{outline:2px solid #8fc2ff;outline-offset:2px}
+.vp.calm .vp-full:not(:focus-visible){opacity:0;pointer-events:none}

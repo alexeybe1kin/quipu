@@ -48,6 +48,9 @@ pub struct Message {
     /// Forwarded on the platform (WhatsApp writes "↷ Forwarded" in front of the text; Quipu shows a small label).
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub fwd: bool,
+    /// People tagged in the text (tags.rs).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub tags: Vec<crate::tags::Tag>,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub deleted: bool,
     #[serde(skip_serializing_if = "std::ops::Not::not")]

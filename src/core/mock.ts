@@ -247,6 +247,7 @@ export function mockBackend(): Backend {
     contact: async user => soloContact(user, chats.find(c => !c.group && c.peer === user)?.photo),
     setContact: async (user, patch) => ({ ...soloContact(user), ...patch }),
     setAccountMute: async user => soloContact(user),
+    findPerson: async q => ({ user: `@whatsapp_${q.replace(/\D/g, "") || "0"}:sample`, pf: "wa", name: q.trim() }),
     linkCandidates: async () => [],
     link: async user => soloContact(user),
     unlink: async () => {},

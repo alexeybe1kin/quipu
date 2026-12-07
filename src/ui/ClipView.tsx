@@ -7,6 +7,7 @@ import { connectError } from "../state/connect";
 import { loadClip } from "../state/clips";
 import { Icon, Logo, Pfb } from "./Icons";
 import { Linked } from "./BubbleParts";
+import { VideoPlayer } from "./VideoPlayer";
 
 const count = new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 });
 const n = (v?: number) => (v === undefined ? null : count.format(v));
@@ -70,7 +71,7 @@ export function ClipView({ url, onOpen }: { url: string; onOpen: (open: boolean)
     .filter(Boolean).join(" · ");
   return (
     <div className="clip" onClick={stop} onPointerDown={stop} onDoubleClick={stop}>
-      <video src={c.video} controls autoPlay playsInline preload="metadata" />
+      <VideoPlayer src={c.video} autoPlay />
       <div className="clip-i">
         {c.author ? <div className="clip-a" dir="auto">{c.author}</div> : null}
         {c.text ? <details className="clip-t"><summary dir="auto">{c.text}</summary><div dir="auto"><Linked t={c.text} /></div></details> : null}
