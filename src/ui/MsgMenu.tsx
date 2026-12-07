@@ -1,4 +1,4 @@
-/* Message menu at the pointer: quick reactions, Reply, Copy. Esc or a tap outside closes it. */
+/* Message menu at the pointer: quick reactions over a row of icon actions. Esc or a tap outside closes it. */
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { QUICK_REACTS, closeMsgMenu, copyText, openForward, openInfo, react, startReply } from "../state/msgActions";
@@ -41,11 +41,13 @@ export function MsgMenu() {
               onClick={() => react(mm.chatId, m.id, k)}><Emo t={k} /></button>
           ))}
         </div>
-        <button role="menuitem" className="mm-it" onClick={() => startReply(m.id)}><Icon n="reply" c="s20" />Reply</button>
-        {m.sched || m.deleted || m.poll || m.notice ? null
-          : <button role="menuitem" className="mm-it" onClick={() => openForward(mm.chatId, m.id)}><Icon n="forward" c="s20" />Forward</button>}
-        {m.t ? <button role="menuitem" className="mm-it" onClick={() => copyText(m.t)}><Icon n="copy" c="s20" />Copy text</button> : null}
-        {m.sched ? null : <button role="menuitem" className="mm-it" onClick={() => openInfo(mm.chatId, m.id)}><Icon n="info" c="s20" />Info</button>}
+        <div className="mm-acts">
+          <button role="menuitem" onClick={() => startReply(m.id)}><Icon n="reply" c="s20" />Reply</button>
+          {m.t ? <button role="menuitem" onClick={() => copyText(m.t)}><Icon n="copy" c="s20" />Copy</button> : null}
+          {m.sched || m.deleted || m.poll || m.notice ? null
+            : <button role="menuitem" onClick={() => openForward(mm.chatId, m.id)}><Icon n="forward" c="s20" />Forward</button>}
+          {m.sched ? null : <button role="menuitem" onClick={() => openInfo(mm.chatId, m.id)}><Icon n="info" c="s20" />Info</button>}
+        </div>
       </div>
     </>,
     document.getElementById("layer") ?? document.body,

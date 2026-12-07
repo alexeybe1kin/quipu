@@ -1,7 +1,7 @@
 /* One message: bubble with sender name, reply quote, media, text, link card, time line and reactions.
- * Right-click, long-press or the action button opens the message menu; double-click replies. */
-import { useRef, useState } from "react";
-import type { MouseEvent, PointerEvent as RPointerEvent } from "react";
+ * Right-click or long-press opens the message menu; the mouse gets an icon bar; double-click or a swipe replies. */
+import { useState } from "react";
+import type { MouseEvent } from "react";
 import "../styles/bubbles.css";
 import { openSheet } from "../state/actions";
 import { openMsgMenu, startReply } from "../state/msgActions";
@@ -13,10 +13,10 @@ import { nameColor } from "./format";
 import { openContact, openDmWith } from "../state/contactActions";
 import { Icon, Logo } from "./Icons";
 import { MediaView } from "./MediaView";
+import { MsgBar } from "./MsgBar";
+import { useMsgGesture } from "./msgGesture";
 import { onlyEmoji } from "./Emoji";
 
-const HOLD_MS = 480;
-const SLOP = 10;
 const OVERLAY_KINDS = new Set(["image", "video", "gif"]); // a sticker keeps its time in a pill under it, never over the drawing
 
 /** The time inside a bubble is always the clock time ("18:19"); the day is on the day line above. A scheduled
@@ -27,31 +27,12 @@ export function clock(m: { ts?: number; at: string; sched?: boolean }): string {
   return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 }
 
-/** Long-press on touch opens the menu at the finger. */
-function useHold(fn: (x: number, y: number) => void) {
-  const t = useRef<number | undefined>(undefined);
-  const at = useRef({ x: 0, y: 0 });
-  const clear = () => window.clearTimeout(t.current);
-  return {
-    onPointerDown(e: RPointerEvent) {
-      if (e.pointerType === "mouse") return;
-      at.current = { x: e.clientX, y: e.clientY };
-      t.current = window.setTimeout(() => { navigator.vibrate?.(10); fn(at.current.x, at.current.y); }, HOLD_MS);
-    },
-    onPointerMove(e: RPointerEvent) {
-      if (Math.abs(e.clientX - at.current.x) > SLOP || Math.abs(e.clientY - at.current.y) > SLOP) clear();
-    },
-    onPointerUp: clear,
-    onPointerCancel: clear,
-  };
-}
-
 export interface BubbleProps { c: ChatView; m: MsgView; showName: boolean; tail: boolean }
 
 export function Bubble({ c, m, showName, tail }: BubbleProps) {
   const canAct = !m.sched && !m.deleted;
   const menu = (x: number, y: number) => openMsgMenu(c.id, m.id, x, y);
-  const hold = useHold(menu);
+  const hold = useMsgGesture(menu, () => startReply(m.id));
   const md = m.media;
   const kept = !m.deleted || !!(m.t || m.media || m.poll); // a deleted message whose content Quipu saw first
   const sticker = md?.kind === "sticker";
@@ -99,12 +80,6 @@ export function Bubble({ c, m, showName, tail }: BubbleProps) {
     e.preventDefault();
     menu(e.clientX, e.clientY);
   }
-  function onActions(e: MouseEvent<HTMLButtonElement>) {
-    e.stopPropagation();
-    const r = e.currentTarget.getBoundingClientRect();
-    menu(r.left + r.width / 2, r.bottom);
-  }
-
   let body;
   if (closed) {
     body = (
@@ -148,7 +123,7 @@ export function Bubble({ c, m, showName, tail }: BubbleProps) {
           ? <button type="button" className="mn" style={{ color: nameColor(m.who) }} dir="auto" onClick={e => { e.stopPropagation(); openDmWith(m.uid!, m.who!); }}>{m.who}</button>
           : <div className="mn" style={{ color: nameColor(m.who) }}>{m.who}</div>) : null}
         {body}
-        {canAct ? <button className="mact" onClick={onActions} aria-label="Message actions"><Icon n="more" c="s18" /></button> : null}
+        {canAct ? <><span className="swp" aria-hidden="true"><Icon n="reply" c="s18" /></span><MsgBar c={c} m={m} /></> : null}
       </div>
       {m.deleted ? null : <Reactions chatId={c.id} m={m} />}
     </div>

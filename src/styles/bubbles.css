@@ -83,12 +83,20 @@ a.mf:hover .mf-n{text-decoration:underline}
 .rx-k{font-size:15px;line-height:1}
 .rx-n{font-weight:500;font-size:13px}
 
-/* Hover/focus action button beside the bubble (desktop); touch uses long-press */
-.mact{position:absolute;top:50%;right:-38px;margin-top:-16px;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;color:var(--text-2);background:var(--surf-2);opacity:0;transition:opacity .15s}
-.m.me .mact{right:auto;left:-38px}
-.m:hover .mact,.mact:focus-visible{opacity:1}
-.mact:hover{color:#fff}
-@media (hover:none){.mact{display:none}}
+/* Icon bar over the bubble's top corner under the mouse (desktop); touch uses long-press and swipe */
+.mbar{position:absolute;z-index:3;top:-26px;left:6px;display:flex;gap:1px;padding:2px;border-radius:17px;background:var(--surf-2);box-shadow:0 0 0 1px rgba(255,255,255,.1),0 6px 18px rgba(0,0,0,.45);opacity:0;pointer-events:none;transition:opacity .12s;font-style:normal}
+.m.me .mbar{left:auto;right:6px}
+.m:hover .mbar,.mbar:focus-within{opacity:1;pointer-events:auto;transition-delay:.18s}
+.mbar button{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;color:var(--text-2)}
+.mbar button:hover{background:rgba(255,255,255,.1);color:#fff}
+.mbar button:focus-visible{outline:2px solid #8fc2ff;outline-offset:-2px}
+.mbar .emo{font-size:18px;line-height:1}
+.mbar .emo.on{background:rgba(143,194,255,.25)}
+@media (hover:none){.mbar{display:none}}
+/* Swipe right to reply: the bubble follows the finger and the arrow fades in behind it */
+.m{touch-action:pan-y;transition:transform .22s var(--ease)}
+.swp{position:absolute;top:50%;left:-44px;width:32px;height:32px;margin-top:-16px;border-radius:50%;display:grid;place-items:center;background:var(--surf-2);color:var(--text);opacity:var(--sw,0);transform:scale(calc(.6 + .4*var(--sw,0)));pointer-events:none}
+@media (hover:hover) and (pointer:fine){.swp{display:none}}
 
 /* App notices */
 .notice{align-self:center;max-width:80%;margin:6px 0;padding:0 12px;font-size:13.5px;line-height:24px;text-align:center;color:var(--text-2);border-radius:12px;background:var(--surf)}
@@ -120,8 +128,10 @@ a.mf:hover .mf-n{text-decoration:underline}
 .mm-rx button{flex:none;width:36px;height:36px;border-radius:50%;font-size:21px;line-height:1;display:grid;place-items:center;transition:transform .35s var(--spring),background .2s}
 .mm-rx button:hover{background:rgba(255,255,255,.1);transform:scale(1.12)}
 .mm-rx button.on{background:rgba(143,194,255,.25)}
-.mm-it{display:flex;align-items:center;gap:12px;height:42px;padding:0 12px;border-radius:12px;font-size:15.5px;text-align:left}
-.mm-it:hover,.mm-it:focus-visible{background:rgba(255,255,255,.08)}
+.mm-acts{display:flex;gap:2px}
+.mm-acts button{flex:1;min-width:52px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 2px 6px;border-radius:12px;font-size:12px;color:var(--text-2)}
+.mm-acts button svg{color:var(--text)}
+.mm-acts button:hover,.mm-acts button:focus-visible{background:rgba(255,255,255,.08)}
 
 /* Photo viewer */
 .viewer{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.92);display:grid;place-items:center;padding:16px;animation:fade .2s;cursor:zoom-out}
