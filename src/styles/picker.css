@@ -38,3 +38,24 @@
 .attach button:hover{background:rgba(255,255,255,.08)}
 .attach button span{display:grid;place-items:center}
 .field .ib.on{color:#fff;background:rgba(255,255,255,.12)}
+
+/* New poll form (attach menu > Poll). */
+.pollform{position:absolute;left:max(10px,calc(50% - 370px));bottom:74px;z-index:6;width:min(400px,calc(100% - 20px));max-height:calc(100% - 160px);overflow-y:auto;
+  display:flex;flex-direction:column;gap:6px;padding:14px;border-radius:22px;background:var(--surf-2);box-shadow:0 0 0 1px var(--surf-3),0 18px 40px rgba(0,0,0,.6);animation:pk-in .16s ease-out}
+@media (prefers-reduced-motion:reduce){.pollform{animation:none}}
+.pollform h4{margin:0 0 2px;font-size:17px;font-weight:600}
+.pf-l{font-size:13px;color:var(--text-2);margin-top:6px}
+.pf-in{width:100%;height:44px;padding:0 14px;border-radius:12px;background:var(--surf);font-size:16px;outline:0}
+.pf-in:focus{box-shadow:0 0 0 2px rgba(255,255,255,.5)}
+.pf-in::placeholder{color:var(--text-2)}
+.pf-opts{display:flex;flex-direction:column;gap:6px}
+.pf-row{display:flex;align-items:center;gap:2px}
+.pf-row .pf-in{flex:1;min-width:0}
+.pf-multi{display:flex;align-items:center;justify-content:space-between;min-height:48px;margin-top:6px;padding:0 4px 0 2px;font-size:15.5px;text-align:left;--on:#30d158}
+.pf-multi[aria-checked="true"] .am-sw{background:var(--on)}
+.pf-multi[aria-checked="true"] .am-sw i{transform:translateX(18px)}
+.pf-multi:focus-visible,.pf-send:focus-visible{outline:2px solid #8fc2ff;outline-offset:2px;border-radius:12px}
+.pf-foot{display:flex;align-items:center;gap:8px;margin-top:4px}
+.pf-why{flex:1;min-width:0;font-size:13px;color:var(--text-2)}
+.pf-send{height:40px;padding:0 18px;border-radius:20px;background:#fff;color:#000;font-weight:500}
+.pf-send:disabled{opacity:.35;cursor:default}

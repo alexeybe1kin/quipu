@@ -1,5 +1,5 @@
-/* The attach button's menu: pick photos and videos, a document or audio from this device and send them into the chat.
-   The system's own file picker opens; nothing is read until the owner picks. */
+/* The attach button's menu: pick photos and videos, a document or audio from this device and send them into the chat
+   (the system's own file picker opens; nothing is read until the owner picks), or start a poll. */
 import { useRef } from "react";
 import type { ChangeEvent } from "react";
 import { sendFiles } from "../state/attachActions";
@@ -16,10 +16,13 @@ const KINDS: Kind[] = [
   { k: "audio", label: "Audio", icon: "audio", accept: "audio/*", color: "#ff9f0a" },
 ];
 
+/** Apps whose chats cannot carry a poll sent from here. */
+const NO_POLLS: string[] = ["ig", "tt"];
+
 /** A phone or tablet: the Camera row opens the camera there (a computer would only open the same file picker). */
 const touch = () => window.matchMedia("(pointer:coarse)").matches;
 
-export function AttachMenu({ c, close }: { c: ChatView; close: () => void }) {
+export function AttachMenu({ c, close, onPoll }: { c: ChatView; close: () => void; onPoll: () => void }) {
   const inputs = useRef<Record<string, HTMLInputElement | null>>({});
   const picked = (e: ChangeEvent<HTMLInputElement>) => {
     const files = [...(e.target.files ?? [])];
@@ -38,6 +41,7 @@ export function AttachMenu({ c, close }: { c: ChatView; close: () => void }) {
               {...(k.capture ? { capture: "environment" as const } : {})} onChange={picked} />
           </button>
         ))}
+        {NO_POLLS.includes(c.cur || c.pf) ? null : <button role="menuitem" onClick={onPoll}><span style={{ color: "#ffd60a" }}><Icon n="poll" c="s20" /></span>Poll</button>}
       </div>
     </>
   );

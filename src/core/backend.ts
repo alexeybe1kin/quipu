@@ -74,6 +74,8 @@ export interface Backend {
   sendGif(chatId: string, id: string, title: string): Promise<Message>;
   /** Sends a photo, video, audio or any other file into a chat (the attach button). */
   sendFile(chatId: string, file: Blob, opts: FileOpts): Promise<Message>;
+  /** Sends a new poll into a chat; `multi` lets people pick several options. */
+  sendPoll(chatId: string, q: string, opts: string[], multi: boolean, pf?: Platform): Promise<Message>;
   block(chatId: string, scope: BlockScope): Promise<void>;
   /** Takes a block back, on one app or every app it was on. */
   unblock(chatId: string, pf?: Platform): Promise<void>;

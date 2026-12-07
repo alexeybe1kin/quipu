@@ -302,6 +302,12 @@ export function mockBackend(): Backend {
     gifFavorites: async () => gifFavs,
     addGifFavorite: async g => (gifFavs = [g, ...gifFavs.filter(f => f.id !== g.id)]),
     removeGifFavorite: async gif => (gifFavs = gifFavs.filter(f => f.id !== gif)),
+    sendPoll: async (chatId, q, opts, multi) => {
+      const m: Message = { id: `poll-${Date.now()}`, at: "now", ts: Date.now(), t: "", me: true,
+        poll: { q, multi, voters: 0, opts: opts.map((t, i) => ({ id: `o${i + 1}`, t, n: 0 })) } };
+      chats.find(c => c.id === chatId)?.msgs.push(m);
+      return m;
+    },
     sendFile: async (chatId, file, o) => {
       const kind = file.type.startsWith("image/") ? "image" : file.type.startsWith("video/") ? "video" : file.type.startsWith("audio/") ? "audio" : "file";
       const m: Message = { id: `file-${Date.now()}`, at: "now", ts: Date.now(), t: o.text ?? "", me: true,

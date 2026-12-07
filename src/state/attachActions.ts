@@ -1,4 +1,4 @@
-/* The attach button: sending photos, videos, audio and documents into the open chat. */
+/* The attach button: sending photos, videos, audio, documents and polls into the open chat. */
 import { getBackend } from "../core/backend";
 import { toast } from "./actions";
 import { reason } from "./groupActions";
@@ -45,4 +45,17 @@ export async function sendFiles(c: ChatView, picked: File[]): Promise<void> {
   if (sent === ok.length && !tooBig.length) toast(sent === 1 ? "Sent" : `${sent} files sent`);
   else if (tooBig.length && sent === ok.length) toast(`${sent} sent. ${tooBig.length} over 64 MB skipped`);
   else toast(sent ? `${sent} of ${ok.length} sent. ${why}` : why);
+}
+
+/** Sends a new poll; true when it went out (the form closes), false after saying why not. */
+export async function sendPoll(c: ChatView, q: string, opts: string[], multi: boolean): Promise<boolean> {
+  try {
+    const m = await (await getBackend()).sendPoll(c.id, q.trim(), opts, multi, c.cur || c.pf);
+    updateChat(c.id, x => append(x, m));
+    toast("Poll sent");
+    return true;
+  } catch (e) {
+    toast(reason(e, "Couldn't send the poll. Try again"));
+    return false;
+  }
 }
