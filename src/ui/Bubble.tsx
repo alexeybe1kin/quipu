@@ -66,6 +66,7 @@ export function Bubble({ c, m, showName, tail }: BubbleProps) {
   const meta = (cls?: string) => (
     <span className={cx("meta", cls)} dir="ltr">
       {c.pfs && m.pf ? <Logo pf={m.pf} cls="pfm" /> : null}
+      {m.deleted && kept ? <span className="gone" title={m.me ? "You deleted this. Only you still see it" : "They deleted this. Only you still see it"}><Icon n="ban" c="s14" />Deleted</span> : null}
       {m.edited && !m.deleted ? <span className="ed">edited</span> : null}{clock(m)}{tick}
     </span>
   );
@@ -87,7 +88,6 @@ export function Bubble({ c, m, showName, tail }: BubbleProps) {
     const textLast = !!text && !m.preview && !m.clip;
     body = (
       <>
-        {m.deleted ? <div className="gone-h"><Icon n="ban" c="s16" />{m.me ? "You deleted this" : "Deleted. Only you still see it"}</div> : null}
         {m.fwd ? <div className="fwd"><Icon n="forward" c="s14" />Forwarded</div> : null}
         {m.reply ? <ReplyQuote c={c} m={m} /> : null}
         {md && !clipOn ? <MediaView m={md} me={m.me} from={{ chatId: c.id, msgId: m.id }} over={<>{src}{overlay ? meta("over") : null}</>} /> : null}

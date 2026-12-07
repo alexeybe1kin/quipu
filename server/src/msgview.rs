@@ -34,6 +34,8 @@ pub struct Ctx<'a> {
     pub now: chrono::DateTime<chrono::Local>,
 }
 
+/// What the WhatsApp bridge posts while it waits for a message it could not decrypt.
+const UNREAD_NOTICE: &str = "Decrypting message from WhatsApp failed";
 /// Thumbnail box for photos in the chat (the full photo opens on tap).
 const THUMB: (u32, u32) = (800, 800);
 /// Voice notes: how many loudness bars the app draws.
@@ -51,7 +53,9 @@ pub fn build(r: &Row, cx: &Ctx) -> Message {
         tick: (r.me && !r.sched).then(|| match r.status { -1 => "failed", 2 => "delivered", 1 => "sent", _ => "" }).filter(|t| !t.is_empty()),
         ..Default::default()
     };
-    m.was = r.history.iter().map(|h| unforward(&shown_text(&strip_reply_fallback(h))).1).collect();
+    // A message the bridge could not read at first arrives as a notice, then as an edit: that is not an earlier text.
+    m.was = r.history.iter().filter(|h| !h.starts_with(UNREAD_NOTICE))
+        .map(|h| unforward(&shown_text(&strip_reply_fallback(h))).1).collect();
     let Some(c) = &r.content else { m.t = r.body.clone(); return m };
     m.notice = c["msgtype"] == "m.notice";
     m.media = media(c, cx.signer);
@@ -59,7 +63,7 @@ pub fn build(r: &Row, cx: &Ctx) -> Message {
     (m.fwd, m.t) = unforward(&text);
     m.tags = crate::tags::of(c, &m.t, cx.names, cx.people, cx.photos, cx.signer);
     // The bridge re-sends a photo or file as an edit when it fetches it again; only a changed text is an edit.
-    m.edited = r.edited && !r.history.is_empty();
+    m.edited = r.edited && !m.was.is_empty();
     m.preview = preview(c, cx.signer);
     m.clip = crate::clips::first_clip(&m.t).or_else(|| m.preview.as_ref().and_then(|p| crate::clips::clip_url(&p.url)));
     m.poll = crate::poll::view(c, cx.votes.get(&r.id).map(Vec::as_slice).unwrap_or_default())
