@@ -200,7 +200,7 @@ export function Sheets({ wide }: { wide: boolean }) {
     <>
       <div key={"scrim" + key} className="scrim" onClick={closeSheet} />
       <div key={key} ref={el} className="sheet glass" role="dialog" aria-modal="true" onPointerDown={onPointerDown}>
-        <div className="grab" /><Body sh={sheet} />
+        <div className="sheet-in"><div className="grab" /><Body sh={sheet} /></div>
       </div>
     </>
   );
