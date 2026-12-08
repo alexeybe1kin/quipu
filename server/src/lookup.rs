@@ -46,7 +46,7 @@ const SITES: &[Site] = &[
     site("snapchat", "Snapchat", "https://www.snapchat.com/add/{}", Rule::Status),
     site("github", "GitHub", "https://github.com/{}", Rule::Status),
     site("soundcloud", "SoundCloud", "https://soundcloud.com/{}", Rule::Status),
-    site("pinterest", "Pinterest", "https://www.pinterest.com/{}/", Rule::Has("og:title")),
+    site("pinterest", "Pinterest", "https://www.pinterest.com/{}/", Rule::Has("Profile | Pinterest")),
     site("linktree", "Linktree", "https://linktr.ee/{}", Rule::Status),
     site("steam", "Steam", "https://steamcommunity.com/id/{}", Rule::Lacks("could not be found")),
     site("facebook", "Facebook", "https://www.facebook.com/{}", Rule::Ask),
@@ -122,10 +122,10 @@ async fn known_handles(app: &App, who: &Who) -> Vec<String> {
     // "@instagram_123:server" is account 123 on the app.
     let net_id = peer.trim_start_matches('@').split(':').next().and_then(|l| l.split_once('_')).map(|p| p.1).unwrap_or_default();
     if let Ok(v) = app.bridges.resolve(bridge, net_id).await { let h = handles_in(&ids(&v)); if !h.is_empty() { return h } }
-    match app.bridges.contacts(bridge).await {
-        Ok(list) => list.iter().find(|v| v["mxid"].as_str() == Some(peer)).map(|v| handles_in(&ids(v))).unwrap_or_default(),
-        Err(_) => Vec::new(),
-    }
+    let mine = |list: &[serde_json::Value]| list.iter().find(|v| v["mxid"].as_str() == Some(peer)).map(|v| handles_in(&ids(v))).unwrap_or_default();
+    if let Ok(list) = app.bridges.contacts(bridge).await { let h = mine(&list); if !h.is_empty() { return h } }
+    // Instagram names an account's user name only in a search: search their name and take the entry that is this account.
+    app.bridges.search(bridge, &who.name).await.map(|list| mine(&list)).unwrap_or_default()
 }
 
 /// Letters and digits only, lower case: "Dana K." and "dana_k" compare equal.
