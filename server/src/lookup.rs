@@ -102,7 +102,7 @@ impl Store {
 /// name can never change which address is asked.
 pub fn clean_handle(s: &str) -> Option<String> {
     let h = s.trim().trim_start_matches('@').to_lowercase();
-    (h.len() >= 3 && h.len() <= 40 && h.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'))).then_some(h)
+    (h.len() >= 3 && h.len() <= 40 && !h.starts_with('-') && h.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'))).then_some(h)
 }
 
 /// User names in a bridge's `identifiers` ("instagram:some.name", "tel:+972…"): phone numbers and mail are left out.
@@ -196,6 +196,23 @@ async fn ask_instagram(app: &App, hit: &mut Hit, name: &str) {
     }
 }
 
+/// Maigret's name for a site as the server's own key ("Twitter" is "x").
+fn site_key(name: &str) -> String { let k = norm(name); if k == "twitter" { "x".into() } else { k } }
+
+/// Adds what Maigret found: a new site is a new hit, and a site the server could only offer to open becomes found.
+/// A site the server asked itself keeps its own answer.
+fn add_wide(hits: &mut Vec<Hit>, handle: &str, name: &str, found: Vec<crate::maigret::Found>) {
+    for f in found {
+        let key = site_key(&f.site);
+        let name_match = { let (n, t) = (norm(name), norm(&f.title)); n.chars().count() >= 3 && t.contains(&n) };
+        match hits.iter_mut().find(|h| h.handle == handle && h.site == key) {
+            Some(h) if h.state == "open" => { h.state = "found".into(); h.title = f.title; h.name_match = name_match }
+            Some(_) => {}
+            None => hits.push(Hit { site: key, name: f.site, handle: handle.into(), url: f.url, state: "found".into(), title: f.title, name_match }),
+        }
+    }
+}
+
 const SUMMARY: &str = "You get a contact's name, the app they wrote from, and public accounts found under the same \
 user name on other sites, each with the name its page shows. In at most three short plain sentences say which \
 accounts most likely belong to the same person and why (the page shows the same name), and that the rest only share \
@@ -206,7 +223,7 @@ async fn summarise(app: &App, who: &Who, hits: &[Hit]) -> String {
     if found.is_empty() || who.ai_off { return String::new() }
     let conf = ai_model::load(app);
     if !conf.ready() { return String::new() }
-    let list: Vec<String> = found.iter().map(|h| format!("- {} @{}: page shows \"{}\"{}", h.name, h.handle, h.title, if h.name_match { " (same name)" } else { "" })).collect();
+    let list: Vec<String> = found.iter().take(25).map(|h| format!("- {} @{}: page shows \"{}\"{}", h.name, h.handle, h.title, if h.name_match { " (same name)" } else { "" })).collect();
     let ask = format!("Contact: {} (wrote from {})\nAccounts found:\n{}", who.name, who.pf, list.join("\n"));
     match emergency::ask_model(&conf, SUMMARY, &ask).await {
         Ok(t) => t.trim().chars().take(500).collect(),
@@ -227,11 +244,20 @@ pub async fn run_lookup(app: &App, room: &str, typed: Option<&str>) -> Result<Op
             tasks.push((s.key, tokio::spawn(ask_site(http.clone(), *s, h.clone(), who.name.clone()))));
         }
     }
+    // Maigret's few hundred sites run next to the server's own short list.
+    let wide: Vec<_> = handles.iter().map(|h| (h.clone(), tokio::spawn({ let h = h.clone(); async move { crate::maigret::run(&h).await } }))).collect();
     let mut hits = Vec::new();
     for (key, t) in tasks {
         let Ok(mut hit) = t.await else { continue };
         if key == "instagram" { ask_instagram(app, &mut hit, &who.name).await }
         hits.push(hit);
+    }
+    for (handle, t) in wide {
+        match t.await {
+            Ok(Ok(found)) => add_wide(&mut hits, &handle, &who.name, found),
+            Ok(Err(e)) => tracing::warn!("lookup: {e}"),
+            Err(e) => tracing::warn!("lookup: {e}"),
+        }
     }
     // Found first (same name before the rest), then the ones to open by hand; sites with no such account last.
     hits.sort_by_key(|h| match (h.state.as_str(), h.name_match) { ("found", true) => 0, ("found", false) => 1, ("open", _) => 2, _ => 3 });
@@ -302,7 +328,7 @@ mod tests {
     #[test]
     fn a_user_name_cannot_carry_an_address() {
         assert_eq!(clean_handle(" @Some.Name_1 ").as_deref(), Some("some.name_1"));
-        for bad in ["ab", "a/b/c", "evil.com/x?y", "a b c", "x@y.z", "..%2f..", &"a".repeat(41)] { assert_eq!(clean_handle(bad), None, "{bad}") }
+        for bad in ["ab", "--help", "a/b/c", "evil.com/x?y", "a b c", "x@y.z", "..%2f..", &"a".repeat(41)] { assert_eq!(clean_handle(bad), None, "{bad}") }
     }
 
     #[test]
@@ -348,6 +374,18 @@ mod tests {
         assert!(s.links("!b").unwrap().is_empty());
         assert!(s.remove_link("!a", "https://x.com/dana_k").unwrap());
         assert!(s.links("!a").unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_wider_search_adds_sites_and_fills_the_ones_that_would_not_say() {
+        let hit = |site: &str, state: &str| Hit { site: site.into(), name: site.into(), handle: "dana_k".into(), url: format!("https://{site}.example/dana_k"), state: state.into(), title: String::new(), name_match: false };
+        let f = |site: &str, title: &str| crate::maigret::Found { site: site.into(), url: format!("https://m.example/{site}"), title: title.into() };
+        let mut hits = vec![hit("x", "none"), hit("reddit", "open")];
+        add_wide(&mut hits, "dana_k", "Dana K", vec![f("Twitter", "Dana K"), f("Reddit", "dana_k"), f("Medium", "Dana K.")]);
+        assert_eq!(hits.len(), 3);
+        assert_eq!(hits[0].state, "none", "the server's own answer stays");
+        assert_eq!((hits[1].state.as_str(), hits[1].url.as_str()), ("found", "https://reddit.example/dana_k"));
+        assert_eq!((hits[2].name.as_str(), hits[2].name_match), ("Medium", true));
     }
 
     #[test]

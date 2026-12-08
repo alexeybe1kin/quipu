@@ -40,7 +40,7 @@ export function LookupSheet({ c }: { c: ChatView }) {
             <a className="lk-t" href={x.url} target="_blank" rel="noopener noreferrer"><b>{x.site}<span>@{x.handle}</span></b><span>{x.title || x.url}</span></a>
             <button className="mini" onClick={() => void setLinked(c.id, x.url, false)}>Unlink</button></div>
         ))}</> : null}
-      {!v ? <p className="sd">Loading…</p> : v.running ? <p className="sd">Asking each site about {typed.trim() ? `@${typed.trim()}` : "their user name"}…</p> : null}
+      {!v ? <p className="sd">Loading…</p> : v.running ? <p className="sd">Asking about 500 sites about {typed.trim() ? `@${typed.trim()}` : "their user name"}. This takes about a minute…</p> : null}
       {l && !v?.running ? <>
         {l.handles.length ? null : <p className="sd">{c.name}'s app gives no user name (WhatsApp only knows a phone number, and Quipu never searches by number). Type one below if you know it.</p>}
         {l.summary ? <p className="sd lk-sum"><Icon n="ai" c="s16" />{l.summary}</p> : null}
@@ -54,7 +54,7 @@ export function LookupSheet({ c }: { c: ChatView }) {
         <input value={typed} onChange={e => setTyped(e.target.value)} placeholder="like dana_k" autoCapitalize="none" autoCorrect="off" spellCheck={false}
           onKeyDown={e => { if (e.key === "Enter") go(); }} aria-label="User name to search" /></label>
       <button className="done" disabled={!v || v.running} onClick={go}><Icon n="search" c="s18" />{v?.running ? "Looking…" : l ? "Look again" : "Look up"}</button>
-      <p className="sd lk-foot">Only what people made public. No phone-number, address or leaked-data searches.</p>
+      <p className="sd lk-foot">Searched with Maigret (open source). Only what people made public; a common user name can belong to someone else. No phone-number, address or leaked-data searches.</p>
     </>
   );
 }

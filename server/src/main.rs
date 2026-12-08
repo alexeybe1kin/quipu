@@ -7,6 +7,7 @@ mod block;
 mod bridges;
 mod lists;
 mod lookup;
+mod maigret;
 mod profile;
 mod groups;
 mod gifs;

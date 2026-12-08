@@ -9,10 +9,13 @@ RUN cargo build --release --locked
 FROM debian:bookworm-slim
 # ffmpeg: GIFs to WhatsApp stickers (Debian's build has libwebp_anim). yt-dlp: TikTok/Instagram links as videos;
 # it comes from PyPI at build time because video sites change often, so rebuild the image to update it.
+# maigret: Look up, public accounts under a contact's user name (open source, MIT).
 RUN apt-get update \
  && apt-get install -y --no-install-recommends ca-certificates ffmpeg python3 python3-venv tini \
  && python3 -m venv /opt/ytdlp && /opt/ytdlp/bin/pip install --no-cache-dir yt-dlp \
  && ln -s /opt/ytdlp/bin/yt-dlp /usr/local/bin/yt-dlp \
+ && python3 -m venv /opt/maigret && /opt/maigret/bin/pip install --no-cache-dir maigret \
+ && ln -s /opt/maigret/bin/maigret /usr/local/bin/maigret \
  && rm -rf /var/lib/apt/lists/* \
  && useradd --system --uid 10001 --home /data quipu && mkdir /data && chown quipu /data
 COPY --from=build /src/target/release/quipu-server /usr/local/bin/quipu-server

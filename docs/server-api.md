@@ -168,7 +168,8 @@ the day every device gets one notification.
 
 Public accounts that use the same user name as a contact. The user name comes from the bridge (never a phone number)
 or from the owner. Each site gets one anonymous question, "is there a public profile with this name?"; sites that
-refuse such questions come back as `open` for the owner to check. No leaked data, phone, address or people-search
+refuse such questions come back as `open` for the owner to check. Maigret (open source; `QUIPU_MAIGRET`, default
+`maigret`) adds its 500 most visited sites when it is installed, so a look up takes about a minute. No leaked data, phone, address or people-search
 lookups. Nothing is linked on its own: a shared user name is a lead, not proof. A new person is looked up once
 after their scam check.
 
