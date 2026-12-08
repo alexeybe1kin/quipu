@@ -6,6 +6,7 @@ mod archive;
 mod block;
 mod bridges;
 mod lists;
+mod lookup;
 mod profile;
 mod groups;
 mod gifs;

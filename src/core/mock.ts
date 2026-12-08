@@ -1,7 +1,7 @@
 /* Mock backend: the Smart Social mock's sample people, chats and messages, kept in memory, with live events. */
 import type { Backend } from "./backend";
 import { withVote } from "./poll";
-import type { DateNote, SavedSticker, BlockScope, Bridge, Chat, ChatListDef, Contact, Message, Modes, Platform, Reaction, Gif, ReplyRef, ServerEvent, Me, AiConfig, ScamCheck, GuardResult, KeyInfo, MatchAsk, Recap, Saved, StreakChat, StreakConf, StreakState } from "./types";
+import type { LookupState, DateNote, SavedSticker, BlockScope, Bridge, Chat, ChatListDef, Contact, Message, Modes, Platform, Reaction, Gif, ReplyRef, ServerEvent, Me, AiConfig, ScamCheck, GuardResult, KeyInfo, MatchAsk, Recap, Saved, StreakChat, StreakConf, StreakState } from "./types";
 
 const SAMPLE_CHECK: ScamCheck = {
   score: 70, level: "high", photo: "searched", ai: true, at: Date.now(), guess: "male model", entities: ["Model", "Portrait photography"],
@@ -145,6 +145,13 @@ function soloContact(user: string, photo?: string): Contact {
   return { id: 1, name, photo, photoFull: photo, muted: false, accounts: [{ user, pf: "wa", name, photo, photoFull: photo, muted: null, on: false }] };
 }
 
+/* Look up sample: two accounts found, one site that will not say, one with no such account. */
+const sampleLookup = (h: string, links: LookupState["links"]): LookupState => ({ links, lookup: { handles: [h], ts: Date.now(), summary: "The TikTok account shows the same name, so it is likely theirs. The GitHub account only shares the user name.", hits: [
+  { site: "tiktok", name: "TikTok", handle: h, url: `https://www.tiktok.com/@${h}`, state: "found", title: "Alex Rivera", nameMatch: true },
+  { site: "github", name: "GitHub", handle: h, url: `https://github.com/${h}`, state: "found", title: `${h} · GitHub`, nameMatch: false },
+  { site: "instagram", name: "Instagram", handle: h, url: `https://www.instagram.com/${h}/`, state: "open", title: "", nameMatch: false },
+  { site: "x", name: "X", handle: h, url: `https://x.com/${h}`, state: "none", title: "", nameMatch: false }] } });
+let lookups: LookupState = { lookup: null, links: [] };
 /* Send check sample: holds personal data, money, and insults; offers a safer wording where it can. */
 const GUARD_RULES: { kind: string; re: RegExp; why: string; safer: (t: string) => string | null }[] = [
   { kind: "personal", re: /\b(\d[ -]?){9,}\b|password|passport|social security|\bpin\b|address is|i live (at|on)/i,
@@ -371,6 +378,9 @@ export function mockBackend(): Backend {
     connectStart: async () => { throw new Error("Connecting an app needs your own server"); },
     connectWait: async () => { throw new Error("Connecting an app needs your own server"); },
     /* Scam check: Alex is the sample new person, with a photo found on Pinterest. Trusted or hidden people leave Home. */
+    lookup: async () => lookups, runLookup: async (_c, handle) => (lookups = sampleLookup(handle ?? "alex.rivera", lookups.links)),
+    linkAccount: async (_c, url) => { const h = lookups.lookup?.hits.find(x => x.url === url); return (lookups = { ...lookups, links: h ? [...lookups.links, { site: h.name, handle: h.handle, url, title: h.title }] : lookups.links }); },
+    unlinkAccount: async (_c, url) => (lookups = { ...lookups, links: lookups.links.filter(x => x.url !== url) }),
     scamCheck: async chatId => ({ new: chatId === "alex", check: chatId === "alex" ? SAMPLE_CHECK : null, canSearch: true }),
     newPeople: async () => [{ chat: "alex", check: SAMPLE_CHECK }]
       .filter(p => { const c = chats.find(x => x.id === p.chat); return !!c && c.trust !== "trusted" && !c.scamHidden; }),

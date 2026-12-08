@@ -139,7 +139,11 @@ pub async fn run(app: Arc<App>) {
         let due = match app.store().unchecked_new(crate::when::now_ms()) { Ok(d) => d, Err(e) => { tracing::error!("{e}"); continue } };
         for room in due.into_iter().take(PER_TICK) {
             match run_check(&app, &room).await {
-                Ok(Some(c)) => tracing::info!("scam check {room}: {} ({})", c.score, c.level),
+                Ok(Some(c)) => {
+                    tracing::info!("scam check {room}: {} ({})", c.score, c.level);
+                    // A new person is also looked up once: public accounts under the same user name.
+                    if !app.store().has_lookup(&room).unwrap_or(true) { if let Err(e) = crate::lookup::run_lookup(&app, &room, None).await { tracing::warn!("lookup {room}: {e}") } }
+                }
                 Ok(None) => {}
                 Err(e) => tracing::warn!("scam check {room}: {e}"),
             }

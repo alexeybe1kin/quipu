@@ -1,6 +1,6 @@
 import type { Backend, FileOpts } from "./backend";
 import { showTestChats } from "./devMode";
-import type { DateNote, TypingPlan, SpeechConfig, Dictated, Heard, SavedSticker, StickerSearch, StickerTagStatus, BlockScope, Bridge, Chat, ChatListDef, Clip, Contact, MessageInfo, ContactCandidate, LoginStep, AppMe, AiChange, AiConfig, Gif, Me, Message, Modes, Platform, ServerEvent, ScamCheck, GuardResult, NewPerson, MatchAsk, RecapState, Saved, MatchSide, CheckState, KeyInfo, EmergencyEntry, StreakState } from "./types";
+import type { LookupState, DateNote, TypingPlan, SpeechConfig, Dictated, Heard, SavedSticker, StickerSearch, StickerTagStatus, BlockScope, Bridge, Chat, ChatListDef, Clip, Contact, MessageInfo, ContactCandidate, LoginStep, AppMe, AiChange, AiConfig, Gif, Me, Message, Modes, Platform, ServerEvent, ScamCheck, GuardResult, NewPerson, MatchAsk, RecapState, Saved, MatchSide, CheckState, KeyInfo, EmergencyEntry, StreakState } from "./types";
 
 /**
  * Backend that talks to social-core, the Quipu server on the home machine (Raspberry Pi).
@@ -162,6 +162,10 @@ export function serverBackend(base: string, token?: string): Backend {
     connectWait: (pf, loginId, step) => call<LoginStep>("POST", `/bridges/${pf}/login/${id(loginId)}/wait`, step ? { step } : {}),
     messageInfo: (chatId, messageId) => call<MessageInfo>("GET", `/chats/${id(chatId)}/messages/${id(messageId)}/info`)
       .then(i => ({ ...i, people: i.people?.map(p => ({ ...p, photo: abs(p.photo) })) })),
+    lookup: chatId => call<LookupState>("GET", `/chats/${id(chatId)}/lookup`),
+    runLookup: (chatId, handle) => call<LookupState>("POST", `/chats/${id(chatId)}/lookup`, handle ? { handle } : {}),
+    linkAccount: (chatId, url) => call<LookupState>("POST", `/chats/${id(chatId)}/lookup/links`, { url }),
+    unlinkAccount: (chatId, url) => call<LookupState>("DELETE", `/chats/${id(chatId)}/lookup/links`, { url }),
     scamCheck: chatId => call<CheckState>("GET", `/chats/${id(chatId)}/check`),
     runScamCheck: chatId => call<ScamCheck>("POST", `/chats/${id(chatId)}/check`),
     guard: (chatId, text) => call<GuardResult>("POST", `/chats/${id(chatId)}/guard`, { text }),

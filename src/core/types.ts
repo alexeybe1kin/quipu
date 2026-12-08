@@ -213,6 +213,12 @@ export interface Recap { at: number; summary: string; items: RecapItem[] }
 export interface RecapState { recap: Recap | null; working: boolean; error?: string; closed: Record<string, number> }
 /** A video put aside for one person while scrolling the Feed, to send when the conversation fits. */
 export interface Saved { id: number; chat: string; url: string; ts: number }
+/** One site asked about a user name. `state`: found, none, or open (the site would not say: open the link). */
+export interface LookupHit { site: string; name: string; handle: string; url: string; state: "found" | "none" | "open"; title: string; nameMatch: boolean }
+export interface Lookup { handles: string[]; hits: LookupHit[]; summary: string; ts: number }
+export interface LookupLink { site: string; handle: string; url: string; title: string }
+/** The chat's last look up (null: never run) and the accounts the owner linked to the contact. */
+export interface LookupState { lookup: Lookup | null; links: LookupLink[] }
 /** A date someone mentioned about their own life. `day` is its next occurrence, `inDays` counts from today. */
 export interface DateNote { id: number; chat: string; name: string; what: string; day: string; yearly: boolean; quote: string; inDays: number }
 export interface MatchAsk { id: number; a: MatchSide; b: MatchSide; reason: string }

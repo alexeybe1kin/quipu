@@ -1,5 +1,5 @@
 import { currentConn } from "./conn";
-import type { DateNote, TypingAsk, TypingPlan, SpeechConfig, SpeechChange, Dictated, Heard, SavedSticker, StickerSearch, StickerTagStatus, ScamCheck, GuardResult, CheckState, NewPerson, MatchAsk, RecapState, Saved, BlockScope, Bridge, Chat, ChatListDef, Clip, Contact, MessageInfo, ContactCandidate, LoginStep, Message, Modes, Platform, ServerEvent, Me, AppMe, AiChange, AiConfig, AiTurn, Gif, KeyInfo, ChatFlags, EmergencyEntry, StreakState, StreakConf, StreakChatChange } from "./types";
+import type { LookupState, DateNote, TypingAsk, TypingPlan, SpeechConfig, SpeechChange, Dictated, Heard, SavedSticker, StickerSearch, StickerTagStatus, ScamCheck, GuardResult, CheckState, NewPerson, MatchAsk, RecapState, Saved, BlockScope, Bridge, Chat, ChatListDef, Clip, Contact, MessageInfo, ContactCandidate, LoginStep, Message, Modes, Platform, ServerEvent, Me, AppMe, AiChange, AiConfig, AiTurn, Gif, KeyInfo, ChatFlags, EmergencyEntry, StreakState, StreakConf, StreakChatChange } from "./types";
 
 /**
  * Everything the UI asks of the outside world goes through this interface.
@@ -125,6 +125,11 @@ export interface Backend {
   /** Scam check of a one-to-one chat: the saved result, and running it again. */
   scamCheck(chatId: string): Promise<CheckState>;
   runScamCheck(chatId: string): Promise<ScamCheck>;
+  /** Look up: public accounts under the contact's user name (or `handle`), and linking a found one to the contact. */
+  lookup(chatId: string): Promise<LookupState>;
+  runLookup(chatId: string, handle?: string): Promise<LookupState>;
+  linkAccount(chatId: string, url: string): Promise<LookupState>;
+  unlinkAccount(chatId: string, url: string): Promise<LookupState>;
   /** Send check for a careful chat: reads what the owner is about to send and says whether to hold it back. */
   guard(chatId: string, text: string): Promise<GuardResult>;
   /** Everyone new (wrote first, you never answered, last two weeks), with their last check. For Home. */

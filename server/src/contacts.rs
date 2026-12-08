@@ -123,7 +123,7 @@ pub async fn find(State(app): State<Arc<App>>, Json(b): Json<FindBody>) -> Res<J
 }
 
 /// Whether a search result is the account with this user name (in its identifiers, or as its name).
-fn named(v: &Value, user_name: &str) -> bool {
+pub(crate) fn named(v: &Value, user_name: &str) -> bool {
     let is = |s: &str| s.trim_start_matches('@').rsplit(':').next().is_some_and(|n| n.eq_ignore_ascii_case(user_name));
     v["identifiers"].as_array().is_some_and(|l| l.iter().filter_map(Value::as_str).any(is)) || v["name"].as_str().is_some_and(is)
 }

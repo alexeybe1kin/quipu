@@ -163,3 +163,17 @@ the day every device gets one notification.
 - `GET /v1/dates` → `[{ id, chat, name, what, day, yearly, quote, inDays }]`: what comes up in the next 30 days,
   soonest first. `day` is the next occurrence (`YYYY-MM-DD`), `quote` the start of the message it came from.
 - `DELETE /v1/dates/{id}` → 204: forgets one date.
+
+## Look up
+
+Public accounts that use the same user name as a contact. The user name comes from the bridge (never a phone number)
+or from the owner. Each site gets one anonymous question, "is there a public profile with this name?"; sites that
+refuse such questions come back as `open` for the owner to check. No leaked data, phone, address or people-search
+lookups. Nothing is linked on its own: a shared user name is a lead, not proof. A new person is looked up once
+after their scam check.
+
+- `GET /v1/chats/{id}/lookup` → `{ lookup, links }`. `lookup` (null: never run) is `{ handles, hits, summary, ts }`,
+  a hit `{ site, name, handle, url, state: found|none|open, title, nameMatch }`; `links` are `{ site, handle, url, title }`.
+- `POST /v1/chats/{id}/lookup` `{ handle? }` → the same, after looking again (400 for a group or a bad user name).
+- `POST /v1/chats/{id}/lookup/links` `{ url }` links a hit of the last look up to the contact; `DELETE` with the
+  same body unlinks. Both answer `{ lookup, links }`.

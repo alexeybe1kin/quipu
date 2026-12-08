@@ -194,3 +194,12 @@ ol.lnote{padding-left:22px}
 .schedwait .t{font-size:16px}
 .schedwait .d{font-size:13.5px;color:var(--text-2)}
 .schedwait i{font-style:normal;font-size:13px;color:var(--text-2)}
+/* Look up */
+.lk-row{display:flex;align-items:center;gap:10px;margin:0 12px;padding:8px;border-radius:12px;color:var(--text-2)}
+.lk-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px;color:inherit;text-decoration:none}
+.lk-t b{font-weight:500;font-size:15px;color:var(--text)}
+.lk-t b span{margin-left:6px;font-weight:400;color:var(--text-2)}
+.lk-t>span{font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lk-row:hover{background:var(--surf-3)}
+.lk-sum svg{vertical-align:-3px;margin-right:6px}
+:is(.sheet,.spage-body) .lk-foot{margin-top:8px;font-size:13px}

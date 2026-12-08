@@ -25,6 +25,7 @@ import { EditMeSheet, MeMenuSheet } from "./ProfileSheet";
 import { GroupSheet } from "./GroupSheet";
 import { AiSheet } from "./AiSheet";
 import { ForwardSheet } from "./ForwardSheet";
+import { LookupSheet } from "./LookupSheet";
 import { CheckSheet } from "./CheckSheet";
 
 const CLOSE_DRAG = 110;
@@ -89,6 +90,7 @@ function PersonSheet({ c }: { c: ChatView }) {
       {c.group ? null : <><SRow icon="shield" t="Trust" d={TRUST_NOTE[trustOf(c)]} /><TrustPicker c={c} note={false} /></>}
       {c.pf === "tt" && !c.group ? <StreakRow c={c} /> : null}
       {c.group ? null : <SRow icon="shield" t="Scam check" d="Scam signs in their messages and profile, and where their photo appears online" onClick={() => openSheet("check", c.id)} />}
+      {c.group ? null : <SRow icon="search" t="Look up" d="Public accounts under the same user name, to link to this contact" onClick={() => openSheet("lookup", c.id)} />}
       <SRow icon="hide" t="Hide from Inbox" d="Messages still arrive, quietly" onClick={() => hidePerson(c.id)} />
       <SRow icon="ban" t={`Block ${c.name}`} d="Hide forever, or block on one app or all" onClick={() => openSheet("block", c.id)} cls="danger" />
     </>
@@ -162,6 +164,7 @@ function Body({ sh }: { sh: SheetState }) {
     case "addlist": return <AddToListSheet c={c} />;
     case "info": return sh.msg ? <InfoSheet c={c} msgId={sh.msg} /> : null;
     case "check": return <CheckSheet c={c} />;
+    case "lookup": return <LookupSheet c={c} />;
     case "saved": return <SavedListSheet c={c} />;
   }
   return null;
