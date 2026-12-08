@@ -91,7 +91,7 @@ export function SchedSheet({ c }: { c: ChatView }) {
       <div className="tymode"><span className="sq"><Icon n="pencil" /></span>
         <span><div className="t">Typing mode</div>
           <div className="d">{ask ? `${c.name} sees you typing for ${durLabel(ask.secs)}, then it arrives` : typ.mode === "off" ? "The message just arrives" : "Write the message to see the plan"}</div></span>
-        <div className="seg" role="radiogroup" aria-label="Typing mode">
+        <div className="tyseg" role="radiogroup" aria-label="Typing mode">
           {MODES.map(([k, t]) => <button key={k} role="radio" aria-checked={typ.mode === k} className={cx(typ.mode === k && "on")} onClick={() => setTyping({ ...typ, mode: k })}>{t}</button>)}</div>
       </div>
       {typ.mode === "auto" ? <TypingAuto secs={ask?.secs ?? 0} pauses={ask?.pauses ?? []} why={auto.plan?.why ?? ""} loading={auto.loading} empty={!draft.trim()} /> : null}
