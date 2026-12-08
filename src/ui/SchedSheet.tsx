@@ -7,9 +7,9 @@ import type { ChatView } from "../state/store";
 import { SRow } from "./SRow";
 import { Icon } from "./Icons";
 import type { IconName } from "./Icons";
-import { askFor, beforePrefs, durLabel, saveBeforePrefs, useAutoPlan } from "../state/typing";
+import { MAX_WAIT_SECS, askFor, beforePrefs, durLabel, saveBeforePrefs, saveWaitPrefs, useAutoPlan, waitLabel, waitPrefs } from "../state/typing";
 import type { BeforePrefs, TypingMode } from "../state/typing";
-import { TypingAuto, TypingCustom } from "./TypingTimeline";
+import { TimeField, TypingAuto, TypingCustom } from "./TypingTimeline";
 import { cx } from "../state/selectors";
 import type { TypingAsk } from "../core/types";
 import { inSentence } from "./format";
@@ -35,10 +35,10 @@ export function whenLabel(d: Date, now = new Date()): string {
 }
 
 /** Waiting for the other person instead of the clock: what the server reads, the row title, the row's second line. */
-const WAITS: [string, IconName, string, string][] = [
-  ["reply", "reply", "When they reply", "Goes out right after their next message"],
-  ["read", "checks", "When they read your message", "Goes out when they open what you sent"],
-  ["typing", "pencil", "When they start typing", "Goes out as soon as they begin to write"],
+const WAITS: [string, IconName, string, string, string][] = [
+  ["reply", "reply", "When they reply", "Goes out right after their next message", "after their next message"],
+  ["read", "checks", "When they read your message", "Goes out when they open what you sent", "after they open what you sent"],
+  ["typing", "pencil", "When they start typing", "Goes out as soon as they begin to write", "after they begin to write"],
 ];
 
 const dateValue = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -69,6 +69,8 @@ export function SchedSheet({ c }: { c: ChatView }) {
   const { draft } = useStore();
   const [typ, setTyp] = useState(beforePrefs);
   const setTyping = (p: BeforePrefs) => { setTyp(p); saveBeforePrefs(p); };
+  const [wait, setWait] = useState(waitPrefs);
+  const setWaiting = (a: number, b: number) => { const w: [number, number] = [Math.min(a, MAX_WAIT_SECS), Math.min(b, MAX_WAIT_SECS)]; setWait(w); saveWaitPrefs(w); };
   const auto = useAutoPlan(draft, typ.mode === "auto");
   const m = c.msgs.find(x => x.sched);
   if (m && !draft) return (
@@ -98,7 +100,15 @@ export function SchedSheet({ c }: { c: ChatView }) {
       {typ.mode === "custom" ? <TypingCustom p={typ} set={setTyping} /> : null}
       {ask && after ? <SRow icon="send" t="Start typing now" d={`The message goes out in ${durLabel(ask.secs)}`} onClick={() => schedule(c.id, rfc3339(after), whenLabel(after, now), ask)} /> : null}
       <p className="sd schedor">Or wait for {c.group ? "someone" : c.name}</p>
-      {WAITS.map(([k, icon, t, d]) => <SRow key={k} icon={icon} t={t} d={ask ? `${d}, after ${durLabel(ask.secs)} of typing` : d} onClick={() => schedule(c.id, `when:${k}`, t, ask)} />)}
+      <div className="schedwait"><span className="sq"><Icon n="clock" /></span>
+        <span><div className="t">Then wait</div>
+          <div className="d">{wait[1] === 0 ? "No wait: it goes out at once" : wait[0] === wait[1] ? `Exactly ${waitLabel(wait)}` : `A random time, ${waitLabel(wait)}`}</div></span>
+        <TimeField value={wait[0]} label="Shortest wait" onSet={n => setWaiting(n, Math.max(n, wait[1]))} /><i>to</i>
+        <TimeField value={wait[1]} label="Longest wait" onSet={n => setWaiting(Math.min(n, wait[0]), n)} />
+      </div>
+      {WAITS.map(([k, icon, t, d, tail]) => <SRow key={k} icon={icon} t={t}
+        d={`${wait[1] ? `Goes out ${waitLabel(wait)} ${tail}` : d}${ask ? `, after ${durLabel(ask.secs)} of typing` : ""}`}
+        onClick={() => schedule(c.id, `when:${k}`, t, ask, wait[1] ? wait : undefined)} />)}
     </>
   );
 }

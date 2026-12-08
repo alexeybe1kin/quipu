@@ -163,7 +163,7 @@ ol.lnote{padding-left:22px}
 .tags-note{margin:8px 0 0;color:var(--text-2);font-size:13px}
 @media (pointer:coarse){.tags-more button{height:40px}}
 /* Typing mode and its timeline (Send later) */
-.tymode{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:6px 0 2px;padding:8px 20px}
+.tymode{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:6px 0 2px;padding:8px 20px}
 .tymode>span:nth-child(2){flex:1 1 150px;min-width:0}
 .tymode .t{font-size:16px}
 .tymode .d{font-size:13.5px;color:var(--text-2)}
@@ -187,3 +187,8 @@ ol.lnote{padding-left:22px}
 .tyl-end{flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:#fff;color:#000}
 .tyl-add{align-self:flex-start;display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 14px 0 10px;border-radius:18px;background:var(--surf-2);font-size:14.5px;font-weight:500}
 .tyl-note{font-size:13px;line-height:1.35;color:var(--text-2)}
+.schedwait{display:flex;align-items:center;gap:8px;padding:8px 20px}
+.schedwait>span:nth-child(2){flex:1;min-width:0;margin-left:6px}
+.schedwait .t{font-size:16px}
+.schedwait .d{font-size:13.5px;color:var(--text-2)}
+.schedwait i{font-style:normal;font-size:13px;color:var(--text-2)}

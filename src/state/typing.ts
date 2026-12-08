@@ -85,6 +85,19 @@ export function parseClock(text: string): number | null {
   return m ? Number(m[1] ?? 0) * 60 + Number(m[2]) : null;
 }
 
+/* ---------- The wait after "when they reply / read / start typing" (kept on this device) ---------- */
+export const MAX_WAIT_SECS = 3600;
+const WAIT_KEY = "quipu.schedWait";
+export function waitPrefs(): Pause {
+  try {
+    const [a, b] = JSON.parse(localStorage.getItem(WAIT_KEY) || "[0,0]") as number[];
+    return Number.isFinite(a) && Number.isFinite(b) && a >= 0 && a <= b && b <= MAX_WAIT_SECS ? [Math.round(a), Math.round(b)] : [0, 0];
+  } catch { return [0, 0]; }
+}
+export function saveWaitPrefs(w: Pause): void { try { localStorage.setItem(WAIT_KEY, JSON.stringify(w)); } catch { /* private mode */ } }
+/** "5 seconds", "5 to 10 seconds", "1 minute to 2 minutes". */
+export const waitLabel = ([a, b]: Pause): string => a === b ? durLabel(a) : a < 60 && b < 60 ? `${a} to ${b} seconds` : `${durLabel(a)} to ${durLabel(b)}`;
+
 /* ---------- Auto: the server works the plan out from the message ---------- */
 export interface AutoPlan { text: string; secs: number; pauses: Pause[]; why: string }
 const AUTO_WAIT_MS = 700;

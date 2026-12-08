@@ -6,6 +6,7 @@
 use crate::store::Store;
 use crate::{App, typing, when};
 use rusqlite::{Result as R, params};
+use std::collections::HashMap;
 
 /// 2100-01-01 UTC. A scheduled row at `FAR + n` waits for trigger `n`.
 const FAR: i64 = 4_102_444_800_000;
@@ -29,6 +30,42 @@ impl Trigger {
 /// The label of a waiting row, by its time; None for a row with a real time.
 pub fn label_of(ts: i64) -> Option<&'static str> { ALL.into_iter().find(|t| t.marker() == ts).map(Trigger::label) }
 
+/* ---------- A wait after it happens: exact, or a random time in a range ---------- */
+
+/// Longest wait after the trigger, in seconds.
+pub const MAX_DELAY: u32 = 3600;
+const DELAYS: &str = "sched_delay";
+
+/// `[min, max]` seconds as the apps send it; None when it is not a range inside the limit.
+pub fn check_delay(d: [u32; 2]) -> Option<[u32; 2]> { (d[0] <= d[1] && d[1] <= MAX_DELAY).then_some(d) }
+
+fn delays(app: &App) -> HashMap<String, [u32; 2]> {
+    app.store().get(DELAYS).ok().flatten().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default()
+}
+fn save_delays(app: &App, d: &HashMap<String, [u32; 2]>) {
+    if let Err(e) = app.store().set(DELAYS, &serde_json::to_string(d).unwrap_or_else(|_| "{}".into())) { tracing::error!("wait delays: {e}") }
+}
+/// Remembers the wait for waiting message `sid`; `[0, 0]` is no wait and is not kept.
+pub fn set_delay(app: &App, sid: &str, d: [u32; 2]) {
+    if d[1] == 0 { return }
+    let mut all = delays(app);
+    all.insert(sid.into(), d);
+    save_delays(app, &all);
+}
+/// The message was cancelled or its moment came: its wait is forgotten. Returns it.
+pub fn take_delay(app: &App, sid: &str) -> Option<[u32; 2]> {
+    let mut all = delays(app);
+    let d = all.remove(sid)?;
+    save_delays(app, &all);
+    Some(d)
+}
+/// A time inside the range, in seconds; `seed` decides which.
+fn pick(d: [u32; 2], seed: u64) -> u32 {
+    let mut x = seed | 1;
+    x ^= x << 13; x ^= x >> 7; x ^= x << 17;
+    d[0] + (x % u64::from(d[1] - d[0] + 1)) as u32
+}
+
 impl Store {
     fn waiting(&self, room: &str, marker: i64) -> R<Vec<String>> {
         self.0.prepare("SELECT id FROM messages WHERE room=?1 AND sched=1 AND ts=?2")?
@@ -50,8 +87,9 @@ pub fn fire(app: &App, room: &str, t: Trigger) {
     if ids.is_empty() { return }
     let now = when::now_ms();
     for id in ids {
-        // With typing first, the message goes out when that show ends.
-        let due = now + i64::from(typing::secs_of(app, &id)) * 1000;
+        // First the wait the owner asked for, then the typing show when there is one, then the message.
+        let wait = take_delay(app, &id).map_or(0, |d| pick(d, now as u64 ^ (id.len() as u64).wrapping_mul(0x9E37_79B9)));
+        let due = now + i64::from(wait + typing::secs_of(app, &id)) * 1000;
         if let Err(e) = app.store().set_due(&id, due) { tracing::warn!("waiting message: {e}"); continue }
         typing::move_due(app, &id, due);
     }
@@ -70,6 +108,18 @@ mod tests {
         assert_eq!(Trigger::parse("when:typing"), Some(Trigger::Typing));
         assert_eq!(Trigger::parse("when:online"), None);
         assert_eq!(Trigger::parse("Tomorrow 09:00"), None);
+    }
+
+    #[test]
+    fn a_wait_is_a_range_inside_the_limit_and_the_pick_stays_in_it() {
+        assert_eq!(check_delay([5, 10]), Some([5, 10]));
+        assert_eq!(check_delay([10, 10]), Some([10, 10]));
+        assert_eq!(check_delay([10, 5]), None);
+        assert_eq!(check_delay([0, MAX_DELAY + 1]), None);
+        let got: Vec<u32> = (1..200u64).map(|s| pick([5, 10], s * 7919)).collect();
+        assert!(got.iter().all(|n| (5..=10).contains(n)));
+        assert!(got.iter().any(|n| *n == 5) && got.iter().any(|n| *n == 10), "both ends can come up");
+        assert!((1..50u64).all(|s| pick([10, 10], s) == 10));
     }
 
     #[test]

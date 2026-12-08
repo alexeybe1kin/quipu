@@ -30,7 +30,8 @@ export interface Backend {
   link(user: string, other: string): Promise<Contact>;
   unlink(account: string): Promise<void>;
   /** `typing`: the other person sees you typing for that long before it goes out. */
-  schedule(chatId: string, text: string, at: string, typing?: TypingAsk): Promise<Message>;
+  /** `delay` [min, max] seconds: only with a `when:` time, a wait after it happens (a range picks a random time). */
+  schedule(chatId: string, text: string, at: string, typing?: TypingAsk, delay?: [number, number]): Promise<Message>;
   /** Cancels a scheduled message before it goes out. */
   unschedule(chatId: string, msgId: string): Promise<void>;
   /** You are writing in this chat (or stopped). Ignored while you appear offline. */

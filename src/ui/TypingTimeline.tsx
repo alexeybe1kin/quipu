@@ -47,7 +47,7 @@ export function TypingBar({ secs, pauses, onChange }: { secs: number; pauses: Pa
 }
 
 /** A time you type: "0:45", "1:30" or plain seconds. Kept when it is a time, put back when it is not. */
-function TimeField({ value, label, onSet }: { value: number; label: string; onSet: (secs: number) => void }) {
+export function TimeField({ value, label, onSet }: { value: number; label: string; onSet: (secs: number) => void }) {
   const [text, setText] = useState<string | null>(null);
   const done = () => { const n = text === null ? null : parseClock(text); setText(null); if (n !== null && n !== value) onSet(n); };
   return <input className="tyl-time" inputMode="numeric" value={text ?? clock(value)} aria-label={label}

@@ -63,11 +63,11 @@ export function pickPf(id: string, pf: Platform): void {
 
 /* ---------- Scheduled messages ---------- */
 /** `at` is what the server reads (an RFC 3339 time or a label like "Tomorrow 09:00"); `label` is what the owner sees. */
-export function schedule(id: string, at: string, label = at, typing?: TypingAsk): void {
+export function schedule(id: string, at: string, label = at, typing?: TypingAsk, delay?: [number, number]): void {
   const text = getState().draft;
   if (!text) { toast("Type a message first"); return; }
   setState({ draft: "", sheet: null });
-  call(b => b.schedule(id, text, at, typing).then(m => updateChat(id, x => appendFresh(x, m))));
+  call(b => b.schedule(id, text, at, typing, delay).then(m => updateChat(id, x => appendFresh(x, m))));
   toast(`Scheduled for ${inSentence(label)}${typing ? `, typing ${durLabel(typing.secs)} first` : ""}`);
 }
 /** Takes the chat's scheduled message off the server's queue, then off the screen. Null when it could not (said in a toast). */

@@ -100,7 +100,7 @@ export function serverBackend(base: string, token?: string): Backend {
     findPerson: q => call<ContactCandidate>("POST", "/people/find", { q }).then(x => ({ ...x, photo: abs(x.photo) })),
     link: (user, other) => call<Contact>("POST", `/people/${id(user)}/link`, { other }).then(fixContact),
     unlink: account => call<void>("POST", `/people/${id(account)}/unlink`),
-    schedule: (chatId, text, at, typing) => call<Message>("POST", `/chats/${id(chatId)}/scheduled`, { text, at, ...(typing ? { typing } : {}) }),
+    schedule: (chatId, text, at, typing, delay) => call<Message>("POST", `/chats/${id(chatId)}/scheduled`, { text, at, ...(typing ? { typing } : {}), ...(delay ? { delay } : {}) }),
     typing: (chatId, on) => call<void>("POST", `/chats/${id(chatId)}/typing`, { on }),
     showTyping: (chatId, ask) => call<{ until: number | null }>("POST", `/chats/${id(chatId)}/typing/show`, ask).then(r => r.until),
     suggestTyping: text => call<TypingPlan>("POST", "/typing/suggest", { text }),

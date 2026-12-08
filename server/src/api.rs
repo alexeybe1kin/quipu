@@ -191,7 +191,7 @@ async fn vote(State(app): State<Arc<App>>, Path((id, mid)): Path<(String, String
 }
 
 #[derive(Deserialize)]
-struct ScheduleBody { text: String, at: String, typing: Option<crate::typing::Ask> }
+struct ScheduleBody { text: String, at: String, typing: Option<crate::typing::Ask>, delay: Option<[u32; 2]> }
 
 static SCHED_SEQ: AtomicU64 = AtomicU64::new(0);
 
@@ -211,8 +211,13 @@ async fn schedule(State(app): State<Arc<App>>, Path(id): Path<String>, Json(b): 
     let label = wait.map_or_else(|| when::due_label(due_ms, now), |t| t.label().to_string());
     let sid = format!("sched-{}-{}", when::now_ms(), SCHED_SEQ.fetch_add(1, Ordering::Relaxed));
     let typing = b.typing.map(crate::typing::Ask::check).transpose()?;
+    let delay = match (wait, b.delay) {
+        (Some(_), Some(d)) => Some(crate::cond::check_delay(d).ok_or_else(|| bad("The wait can be up to an hour, shortest time first"))?),
+        _ => None,
+    };
     app.store().add_message(&id, &sid, due_ms, true, &b.text, true).map_err(internal)?;
     if let Some(ask) = typing { crate::typing::plan(&app, &sid, &id, due_ms, ask) }
+    if let Some(d) = delay { crate::cond::set_delay(&app, &sid, d) }
     Ok(Json(Message { id: sid, at: label, t: b.text, me: true, sched: true, ..Default::default() }))
 }
 
@@ -222,6 +227,7 @@ async fn unschedule(State(app): State<Arc<App>>, Path((id, mid)): Path<(String, 
     let mut gone = false;
     for room in rooms_of(&app, &id)? { gone |= app.store().remove_scheduled(&room, &mid).map_err(internal)? }
     crate::typing::forget(&app, &mid).await;
+    crate::cond::take_delay(&app, &mid);
     if gone { Ok(StatusCode::NO_CONTENT) } else { Err((StatusCode::NOT_FOUND, "That message has already been sent".into())) }
 }
 
