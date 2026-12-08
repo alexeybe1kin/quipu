@@ -150,6 +150,25 @@ impl Bridges {
         }
     }
 
+    /// Tells every bridge that the owner is typing in `room` (or stopped), as the homeserver would
+    /// (an appservice transaction with one m.typing). The bridge that owns the room shows it on the platform.
+    pub async fn forward_typing(&self, room: &str, on: bool) {
+        static SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        let users: Vec<&str> = if on { vec![self.owner.as_str()] } else { Vec::new() };
+        let typing = json!({ "type": "m.typing", "room_id": room, "content": { "user_ids": users } });
+        for b in &self.list {
+            let Some(token) = &b.hs_token else { continue };
+            let n = SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            let url = format!("{}/_matrix/app/v1/transactions/quipu-typing-{}-{n}", b.url, crate::when::now_ms());
+            let res = self.http.put(url).bearer_auth(token).json(&json!({ "events": [], "ephemeral": [typing] })).send().await;
+            match res {
+                Ok(r) if r.status().is_success() => {}
+                Ok(r) => tracing::warn!("{} bridge typing: {}", b.pf, r.status()),
+                Err(e) => tracing::warn!("{} bridge typing: {}", b.pf, e.without_url()),
+            }
+        }
+    }
+
     /// Every configured bridge. A bridge that does not answer counts as down.
     pub async fn status(&self) -> Vec<BridgeStatus> {
         let mut out = Vec::new();

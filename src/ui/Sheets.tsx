@@ -1,4 +1,5 @@
 /* Sheet container (scrim, drag down to close on phones) and the modes, person, row and chat-menu sheets. */
+import { TypingSheet } from "./TypingSheet";
 import { SaveForSheet, SavedListSheet } from "./SavedSheets";
 import { openContact, openPhoto, useFullPhoto } from "../state/contactActions";
 import { TRUST_NOTE, trustOf } from "../state/trustActions";
@@ -44,7 +45,7 @@ export function ModesSheet() {
       {modes.reach !== "all" ? <><div className="sec">For how long</div>
         <div className="chips">{DURS.map(d => <button key={d} className={cx(modes.until === d && "on")} onClick={() => setUntil(d)}>{d}</button>)}</div></> : null}
       <div className="sec">How you appear</div>
-      <SRow icon="user" t="Online" d="People see you online and typing" onClick={() => setOffline(false)} right={<Radio on={!modes.offline} />} />
+      <SRow icon="user" t="Online" d="People see you online, and typing while you write" onClick={() => setOffline(false)} right={<Radio on={!modes.offline} />} />
       <SRow icon="cloud" t="Offline" d="Nobody sees you online, typing or reading" onClick={() => setOffline(true)} right={<Radio on={modes.offline} />} />
       <div className="sec">When a mode ends</div>
       <SRow icon="moon" t="Soft landing" d="Nobody sees you come back until you answer. AI lines up what you missed on Home" onClick={toggleSoft} right={<Toggle on={modes.softLanding} />} />
@@ -119,7 +120,8 @@ function ChatMenuSheet({ c }: { c: ChatView }) {
       <h3>{c.name}</h3>
       <SRow icon="user" t="Person page" d="Priority, label, read receipts, AI" onClick={() => openSheet("person", c.id)} />
       {c.group ? null : <SRow icon="shield" t="Scam check" d="Reads their messages and profile for scam signs, searches the web for their photo" onClick={() => openSheet("check", c.id)} />}
-      <SRow icon="clock" t="Send later" d="Schedule a message" onClick={() => openSheet("sched", c.id)} />
+      <SRow icon="clock" t="Send later" d="Schedule a message, with typing shown first if you like" onClick={() => openSheet("sched", c.id)} />
+      <SRow icon="pencil" t="Show typing" d="They see “typing…” for a while. No message is sent" onClick={() => openSheet("typing", c.id)} />
       <SRow icon="eyeoff" t={peeking ? "Send seen now" : "Peek next time"} d="Read without read receipts" onClick={peeking ? sendSeen : peekNext} />
       {c.suggest ? <SRow icon="wand" t="AI suggestions" d="A suggested reply in grey inside the message field" onClick={() => toggleSug(c.id)} right={<Toggle on={!c.sugOff} />} /> : null}
       <SRow icon="mute" t={c.muted ? "Unmute" : "Mute"} onClick={() => mute(c.id)} />
@@ -155,6 +157,7 @@ function Body({ sh }: { sh: SheetState }) {
     case "row": return <RowSheet c={c} />;
     case "chatmenu": return <ChatMenuSheet c={c} />;
     case "sched": return <SchedSheet c={c} />;
+    case "typing": return <TypingSheet c={c} />;
     case "block": return <BlockSheet c={c} />;
     case "addlist": return <AddToListSheet c={c} />;
     case "info": return sh.msg ? <InfoSheet c={c} msgId={sh.msg} /> : null;

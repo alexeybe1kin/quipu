@@ -117,6 +117,9 @@ export interface Chat {
   msgs: Message[];
 }
 
+/** "Typing…" shown to the other person: for how long, and whether it starts and stops like rewriting. */
+export interface TypingAsk { secs: number; rewrite: boolean }
+
 export interface Modes {
   reach: Reach;
   until: string;       // "1 hour" | "Until 08:00" | "Until I turn it off"

@@ -4,7 +4,11 @@ import { useState } from "react";
 import { schedCancel, schedEdit, schedNow, schedule } from "../state/chatActions";
 import { useStore } from "../state/store";
 import type { ChatView } from "../state/store";
-import { SRow } from "./SRow";
+import { SRow, Toggle } from "./SRow";
+import { Icon } from "./Icons";
+import { BEFORE_SECS, askFor, autoSecs, beforePrefs, durLabel, saveBeforePrefs } from "../state/typing";
+import type { BeforePick, BeforePrefs } from "../state/typing";
+import type { TypingAsk } from "../core/types";
 import { inSentence } from "./format";
 
 const MORNING = 9, EVENING = 21, STEP_MIN = 5;
@@ -13,7 +17,7 @@ const pad = (n: number) => String(n).padStart(2, "0");
 /** Local time as RFC 3339 with its offset, e.g. 2026-12-03T09:00:00+02:00. */
 function rfc3339(d: Date): string {
   const off = -d.getTimezoneOffset(), sign = off >= 0 ? "+" : "-", a = Math.abs(off);
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:00${sign}${pad(Math.floor(a / 60))}:${pad(a % 60)}`;
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}${sign}${pad(Math.floor(a / 60))}:${pad(a % 60)}`;
 }
 const dayStart = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
 const at = (base: Date, days: number, h: number, m = 0) => { const d = dayStart(base); d.setDate(d.getDate() + days); d.setHours(h, m); return d; };
@@ -42,7 +46,7 @@ function quickPicks(now: Date): [string, Date][] {
 
 const dateValue = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 
-function Picker({ c, now }: { c: ChatView; now: Date }) {
+function Picker({ c, now, ask }: { c: ChatView; now: Date; ask?: TypingAsk }) {
   const first = quickPicks(now)[0][1];
   const [date, setDate] = useState(dateValue(first));
   const [time, setTime] = useState(hm(first));
@@ -56,8 +60,29 @@ function Picker({ c, now }: { c: ChatView; now: Date }) {
         <label className="lsname"><span>Time</span>
           <input type="time" value={time} onChange={e => setTime(e.target.value)} aria-label="Time" /></label>
       </div>
-      <button className="done lssave" disabled={!ok} onClick={() => when && schedule(c.id, rfc3339(when), whenLabel(when))}>
+      <button className="done lssave" disabled={!ok} onClick={() => when && schedule(c.id, rfc3339(when), whenLabel(when), ask)}>
         {ok && when ? `Schedule for ${inSentence(whenLabel(when))}` : "Pick a time from now on"}</button>
+    </>
+  );
+}
+
+/** Typing shown before the message goes out: off, a length worked out from the text, or a set length. */
+function TypingFirst({ c, draft, p, set }: { c: ChatView; draft: string; p: BeforePrefs; set: (p: BeforePrefs) => void }) {
+  const ask = askFor(p, draft);
+  const pick = (v: string) => set({ ...p, pick: (v === "off" || v === "auto" ? v : Number(v)) as BeforePick });
+  return (
+    <>
+      <label className="srow typrow">
+        <span className="sq"><Icon n="pencil" /></span>
+        <span><div className="t">Typing first</div>
+          <div className="d">{ask ? `${c.name} sees you typing for ${durLabel(ask.secs)} before it arrives` : "Nothing shows before it arrives"}</div></span>
+        <select value={String(p.pick)} onChange={e => pick(e.target.value)} aria-label="Typing first">
+          <option value="off">Off</option>
+          <option value="auto">Auto{draft ? ` (${durLabel(autoSecs(draft))})` : ""}</option>
+          {BEFORE_SECS.map(n => <option key={n} value={n}>{durLabel(n)}</option>)}
+        </select>
+      </label>
+      {ask ? <SRow icon="reply" t="Start and stop" d="Pauses in between, like deleting and writing again" onClick={() => set({ ...p, rewrite: !p.rewrite })} right={<Toggle on={p.rewrite} />} /> : null}
     </>
   );
 }
@@ -65,6 +90,8 @@ function Picker({ c, now }: { c: ChatView; now: Date }) {
 export function SchedSheet({ c }: { c: ChatView }) {
   const { draft } = useStore();
   const [custom, setCustom] = useState(false);
+  const [typ, setTyp] = useState(beforePrefs);
+  const setTyping = (p: BeforePrefs) => { setTyp(p); saveBeforePrefs(p); };
   const m = c.msgs.find(x => x.sched);
   if (m && !draft) return (
     <>
@@ -75,11 +102,15 @@ export function SchedSheet({ c }: { c: ChatView }) {
     </>
   );
   const now = new Date();
+  const ask = draft ? askFor(typ, draft) : undefined;
+  const after = ask ? new Date(now.getTime() + (ask.secs + 3) * 1000) : null;
   return (
     <>
       <h3>Send later</h3><p className="sd">{draft ? `“${draft}”` : "Type a message first, then pick a time."}</p>
-      {quickPicks(now).map(([t, d]) => <SRow key={t} icon="clock" t={t} d={whenLabel(d, now)} onClick={() => schedule(c.id, rfc3339(d), whenLabel(d, now))} />)}
-      {custom ? <Picker c={c} now={now} />
+      <TypingFirst c={c} draft={draft} p={typ} set={setTyping} />
+      {ask && after ? <SRow icon="send" t="Send after the typing" d={`In ${durLabel(ask.secs)}`} onClick={() => schedule(c.id, rfc3339(after), whenLabel(after, now), ask)} /> : null}
+      {quickPicks(now).map(([t, d]) => <SRow key={t} icon="clock" t={t} d={whenLabel(d, now)} onClick={() => schedule(c.id, rfc3339(d), whenLabel(d, now), ask)} />)}
+      {custom ? <Picker c={c} now={now} ask={ask} />
         : <SRow icon="calendar" t="Pick date and time" onClick={() => setCustom(true)} />}
     </>
   );

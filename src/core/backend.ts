@@ -1,5 +1,5 @@
 import { currentConn } from "./conn";
-import type { SavedSticker, StickerSearch, StickerTagStatus, ScamCheck, GuardResult, CheckState, NewPerson, MatchAsk, RecapState, Saved, BlockScope, Bridge, Chat, ChatListDef, Clip, Contact, MessageInfo, ContactCandidate, LoginStep, Message, Modes, Platform, ServerEvent, Me, AppMe, AiChange, AiConfig, AiTurn, Gif, KeyInfo, ChatFlags, EmergencyEntry, StreakState, StreakConf, StreakChatChange } from "./types";
+import type { TypingAsk, SavedSticker, StickerSearch, StickerTagStatus, ScamCheck, GuardResult, CheckState, NewPerson, MatchAsk, RecapState, Saved, BlockScope, Bridge, Chat, ChatListDef, Clip, Contact, MessageInfo, ContactCandidate, LoginStep, Message, Modes, Platform, ServerEvent, Me, AppMe, AiChange, AiConfig, AiTurn, Gif, KeyInfo, ChatFlags, EmergencyEntry, StreakState, StreakConf, StreakChatChange } from "./types";
 
 /**
  * Everything the UI asks of the outside world goes through this interface.
@@ -29,9 +29,16 @@ export interface Backend {
   findPerson(q: string): Promise<ContactCandidate>;
   link(user: string, other: string): Promise<Contact>;
   unlink(account: string): Promise<void>;
-  schedule(chatId: string, text: string, at: string): Promise<Message>;
+  /** `typing`: the other person sees you typing for that long before it goes out. */
+  schedule(chatId: string, text: string, at: string, typing?: TypingAsk): Promise<Message>;
   /** Cancels a scheduled message before it goes out. */
   unschedule(chatId: string, msgId: string): Promise<void>;
+  /** You are writing in this chat (or stopped). Ignored while you appear offline. */
+  typing(chatId: string, on: boolean): Promise<void>;
+  /** Shows "typing…" with no message; answers when it ends (Unix ms). `typingShow` reads it, null when none runs. */
+  showTyping(chatId: string, ask: TypingAsk): Promise<number | null>;
+  typingShow(chatId: string): Promise<number | null>;
+  stopTyping(chatId: string): Promise<void>;
   markRead(chatId: string, sendReceipt: boolean): Promise<void>;
   setMuted(chatId: string, muted: boolean): Promise<void>;
   setArchived(chatId: string, archived: boolean): Promise<void>;

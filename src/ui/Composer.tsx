@@ -17,6 +17,7 @@ import { StickerHints } from "./StickerHints";
 import { cancelReply, replyTarget } from "../state/msgActions";
 import { KIND_LABEL } from "./format";
 import { savedFor, useSaved } from "../state/savedActions";
+import { noteTyping, stopLive } from "../state/typing";
 
 /** "Replying to …" above the field, with cancel. */
 function ReplyBar({ c }: { c: ChatView }) {
@@ -64,7 +65,8 @@ export function Composer({ c }: { c: ChatView }) {
   const checking = !!guard?.checking;
   const [pop, setPop] = useState<"attach" | "pick" | "poll" | null>(null); // the panel open above the field
   const closePop = useCallback(() => setPop(null), []);
-  useEffect(() => { setPop(null); }, [c.id]);
+  useEffect(() => { setPop(null); return stopLive; }, [c.id]);
+  useEffect(() => { if (!s.draft) stopLive(); }, [s.draft]);
 
   function onKeyDown(e: KeyboardEvent<HTMLInputElement>) {
     if (e.key === "Enter") { void guardedSend(); return; }
@@ -91,7 +93,7 @@ export function Composer({ c }: { c: ChatView }) {
           <button className={cx("ib", pop === "pick" && "on")} onClick={() => setPop(p => (p === "pick" ? null : "pick"))}
             aria-expanded={pop === "pick"} aria-haspopup="dialog" aria-label="Emoji, GIFs and stickers"><Icon n="smile" /></button>
           <input id="msg" placeholder={sug && sugs ? sugs[0] : `Message on ${PF[cur].name}`} value={s.draft} autoComplete="off" aria-label={label}
-            onChange={e => setDraft(e.target.value)} onKeyDown={onKeyDown} />
+            onChange={e => { setDraft(e.target.value); noteTyping(c.id, e.target.value); }} onKeyDown={onKeyDown} onBlur={stopLive} />
           {nextSug && sugs ? (
             <button className="usebtn" onClick={() => applySuggestion(nextSug)} aria-label={sug ? "Use suggested reply" : "Next suggested reply"}>
               <span className="desk">Tab</span><span className="phone">{sug ? "Use" : `Next ${sIx + 2 > sugs.length ? 1 : sIx + 2}/${sugs.length}`}</span>

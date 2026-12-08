@@ -54,7 +54,7 @@ pub fn router(app: Arc<App>, origins: &[String]) -> Router {
         .merge(crate::lists::routes())
         .merge(crate::profile::routes())
         .merge(crate::groups::routes())
-        .merge(crate::gifs::routes()).merge(crate::stickers::routes()).merge(crate::sticker_tags::routes()).merge(crate::translate::routes()).merge(crate::chat_tags::routes())
+        .merge(crate::gifs::routes()).merge(crate::stickers::routes()).merge(crate::sticker_tags::routes()).merge(crate::translate::routes()).merge(crate::chat_tags::routes()).merge(crate::typing::routes())
         .merge(crate::files::routes())
         .merge(crate::poll::routes())
         .merge(crate::forward::routes()).merge(crate::scam::routes()).merge(crate::guard::routes())
@@ -191,7 +191,7 @@ async fn vote(State(app): State<Arc<App>>, Path((id, mid)): Path<(String, String
 }
 
 #[derive(Deserialize)]
-struct ScheduleBody { text: String, at: String }
+struct ScheduleBody { text: String, at: String, typing: Option<crate::typing::Ask> }
 
 static SCHED_SEQ: AtomicU64 = AtomicU64::new(0);
 
@@ -201,7 +201,9 @@ async fn schedule(State(app): State<Arc<App>>, Path(id): Path<String>, Json(b): 
     let now = chrono::Local::now();
     let due = when::parse_due(&b.at, now).ok_or_else(|| bad("Pick a time in the future"))?;
     let sid = format!("sched-{}-{}", when::now_ms(), SCHED_SEQ.fetch_add(1, Ordering::Relaxed));
+    let typing = b.typing.map(crate::typing::Ask::check).transpose()?;
     app.store().add_message(&id, &sid, due.timestamp_millis(), true, &b.text, true).map_err(internal)?;
+    if let Some(ask) = typing { crate::typing::plan(&app, &sid, &id, due.timestamp_millis(), ask) }
     Ok(Json(Message { id: sid, at: when::due_label(due.timestamp_millis(), now), t: b.text, me: true, sched: true, ..Default::default() }))
 }
 
@@ -210,6 +212,7 @@ async fn unschedule(State(app): State<Arc<App>>, Path((id, mid)): Path<(String, 
     known(&app, &id)?;
     let mut gone = false;
     for room in rooms_of(&app, &id)? { gone |= app.store().remove_scheduled(&room, &mid).map_err(internal)? }
+    crate::typing::forget(&app, &mid).await;
     if gone { Ok(StatusCode::NO_CONTENT) } else { Err((StatusCode::NOT_FOUND, "That message has already been sent".into())) }
 }
 

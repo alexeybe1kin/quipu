@@ -258,6 +258,10 @@ export function mockBackend(): Backend {
       return addMessage(chatId, { at: NOW, ts: Date.now(), t: o.t, media: o.media, preview: o.preview, clip: o.clip, me: true, read: false, pf: pf ?? find(chatId).pf });
     },
     schedule: async (chatId, text, at) => addMessage(chatId, { at, t: text, me: true, sched: true }),
+    typing: async () => undefined,
+    showTyping: async (_c, ask) => Date.now() + ask.secs * 1000,
+    typingShow: async () => null,
+    stopTyping: async () => undefined,
     unschedule: async (chatId, msgId) => { chats = chats.map(c => (c.id === chatId ? { ...c, msgs: c.msgs.filter(m => m.id !== msgId) } : c)); },
     markRead: async chatId => { patch(chatId, { unread: 0 }); },
     setMuted: async (chatId, muted) => { patch(chatId, { muted }); },

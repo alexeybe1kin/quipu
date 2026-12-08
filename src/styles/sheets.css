@@ -94,6 +94,9 @@ ol.lnote{padding-left:22px}
 .inote{margin:12px 0 0;color:var(--text-2);font-size:13.5px}
 /* List editor: name field, chat picker, save */
 .lsname{display:flex;flex-direction:column;gap:6px;margin:6px 20px 4px}
+.typrow{cursor:pointer}
+.typrow select{margin-left:auto;flex:none;max-width:44%;height:38px;padding:0 10px;border-radius:12px;background:var(--surf);color:inherit;font:inherit;font-size:15px;border:1px solid transparent;outline:none;color-scheme:dark}
+.typrow select:focus-visible{border-color:var(--text-2)}
 .schedpick{display:flex;gap:10px;margin:0 20px}
 .schedpick .lsname{flex:1;min-width:0;margin:6px 0 4px}
 .schedpick input{color-scheme:dark;width:100%}

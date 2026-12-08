@@ -43,6 +43,7 @@ mod store_msgs;
 mod sync;
 mod tags;
 mod translate;
+mod typing;
 mod chat_tags;
 mod when;
 mod ws;
@@ -64,6 +65,7 @@ pub struct App {
     pub clips: clips::Clips,
     pub refresh: sync::Refresher,
     pub push: push::Pusher,
+    pub typing: typing::Shows,
     tokens: Vec<String>,
     password: String,
 }
@@ -91,12 +93,14 @@ impl App {
 async fn scheduler(app: Arc<App>) {
     loop {
         tokio::time::sleep(SCHEDULE_TICK).await;
+        typing::tick(&app);
         let due = match app.store().due(when::now_ms()) { Ok(d) => d, Err(e) => { tracing::error!("{e}"); continue } };
         for (id, room, text) in due {
             let content = matrix::text_content(&text, None);
             match app.mx.send(&room, "m.room.message", &content).await {
                 Ok(event) => {
                     let _ = app.store().remove_message(&id);
+                    typing::forget(&app, &id).await;
                     if let Err(e) = app.record_sent(&room, &event, &content) { tracing::error!("{e:?}") }
                     let chat = app.store().chat(&room, &app.signer).ok().flatten();
                     if let Some(chat) = chat { app.emit(Event::Chat { chat }) } // drops the "scheduled" bubble
@@ -139,6 +143,7 @@ async fn main() {
         clips: clips::Clips::new(cfg.clips_dir.clone().into(), cfg.ytdlp.clone(), cfg.ytdlp_cookies.clone()),
         refresh: Default::default(),
         push: Default::default(),
+        typing: Default::default(),
         tokens: cfg.tokens.clone(),
         password: cfg.matrix_password.clone(),
     });
