@@ -258,6 +258,10 @@ export function mockBackend(): Backend {
       return addMessage(chatId, { at: NOW, ts: Date.now(), t: o.t, media: o.media, preview: o.preview, clip: o.clip, me: true, read: false, pf: pf ?? find(chatId).pf });
     },
     schedule: async (chatId, text, at) => addMessage(chatId, { at, t: text, me: true, sched: true }),
+    speechConfig: async () => ({ cloud: false, url: "", model: "", hasKey: false, onServer: true, ready: true }),
+    setSpeechConfig: async p => ({ cloud: !!p.cloud, url: p.url ?? "", model: p.model ?? "", hasKey: !!p.key, onServer: true, ready: true }),
+    dictate: async () => ({ text: "This is what you said.", raw: "um this is what you said", tidied: true, lang: "en" }),
+    transcript: async () => ({ text: "Hey, call me when you get this.", lang: "en" }),
     typing: async () => undefined,
     showTyping: async (_c, ask) => Date.now() + ask.secs * 1000,
     typingShow: async () => null,

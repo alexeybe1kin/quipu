@@ -1,5 +1,6 @@
 /* One message: bubble with sender name, reply quote, media, text, link card, time line and reactions.
  * Right-click or long-press opens the message menu; the mouse gets an action button; double-click or a swipe replies. */
+import { VoiceTextRow } from "./VoiceText";
 import { useEffect, useState } from "react";
 import type { MouseEvent } from "react";
 import "../styles/bubbles.css";
@@ -121,6 +122,7 @@ export function Bubble({ c, m, showName, tail }: BubbleProps) {
         {m.fwd ? <div className="fwd"><Icon n="forward" c="s14" />Forwarded</div> : null}
         {m.reply ? <ReplyQuote c={c} m={m} /> : null}
         {md && !clipOn ? <MediaView m={md} me={m.me} from={{ chatId: c.id, msgId: m.id }} over={<>{src}{overlay ? meta("over") : null}</>} /> : null}
+        {md && (md.kind === "voice" || md.kind === "audio") && canAct ? <VoiceTextRow c={c} m={m} /> : null}
         {out ? <div className="fwd"><Icon n="globe" c="s14" />{fromName ? `Translated from ${fromName}` : "Translated"}</div> : null}
         {shown ? <div className={cx("tx", onlyEmoji(shown) && "big", !newest && "old")} dir="auto"><Tagged t={out ? out.text : shown} tags={newest && !out ? m.tags : undefined} />{textLast ? meta() : null}</div>
           : versions ? <div className="tx old">(no text)</div> : null}

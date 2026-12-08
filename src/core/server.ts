@@ -1,6 +1,6 @@
 import type { Backend, FileOpts } from "./backend";
 import { showTestChats } from "./devMode";
-import type { SavedSticker, StickerSearch, StickerTagStatus, BlockScope, Bridge, Chat, ChatListDef, Clip, Contact, MessageInfo, ContactCandidate, LoginStep, AppMe, AiChange, AiConfig, Gif, Me, Message, Modes, Platform, ServerEvent, ScamCheck, GuardResult, NewPerson, MatchAsk, RecapState, Saved, MatchSide, CheckState, KeyInfo, EmergencyEntry, StreakState } from "./types";
+import type { SpeechConfig, Dictated, Heard, SavedSticker, StickerSearch, StickerTagStatus, BlockScope, Bridge, Chat, ChatListDef, Clip, Contact, MessageInfo, ContactCandidate, LoginStep, AppMe, AiChange, AiConfig, Gif, Me, Message, Modes, Platform, ServerEvent, ScamCheck, GuardResult, NewPerson, MatchAsk, RecapState, Saved, MatchSide, CheckState, KeyInfo, EmergencyEntry, StreakState } from "./types";
 
 /**
  * Backend that talks to social-core, the Quipu server on the home machine (Raspberry Pi).
@@ -72,7 +72,20 @@ export function serverBackend(base: string, token?: string): Backend {
     return fixMsg((await res.json()) as Message);
   }
 
+  async function postAudio(audio: Blob, lang?: string): Promise<Dictated> {
+    const res = await fetch(`${root}/v1/speech/dictate${lang ? `?lang=${lang}` : ""}`, {
+      method: "POST", body: audio,
+      headers: { "Content-Type": audio.type || "audio/webm", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    });
+    if (!res.ok) throw new Error(await res.text().catch(() => "") || `POST /speech/dictate failed: ${res.status}`);
+    return (await res.json()) as Dictated;
+  }
+
   return {
+    speechConfig: () => call<SpeechConfig>("GET", "/speech/config"),
+    setSpeechConfig: p => call<SpeechConfig>("PUT", "/speech/config", p),
+    dictate: postAudio,
+    transcript: (chatId, msgId, lang) => call<Heard>("POST", `/chats/${id(chatId)}/messages/${id(msgId)}/transcript${lang ? `?lang=${lang}` : ""}`),
     listChats: () => call<Chat[]>("GET", "/chats").then(visible),
     getChat: chatId => call<Chat>("GET", `/chats/${id(chatId)}`).then(fixChat),
     send: (chatId, text, pf: Platform, replyTo?: string) =>

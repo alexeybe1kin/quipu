@@ -112,6 +112,7 @@ export function Settings() {
       <div className="grp">
         <Row k="ai" sq="ai" t="AI" d={s.aiConf ? s.aiConf.name : "Which model answers Ask AI"} />
         <Row k="keys" sq="key" t="Keys" d="AI, Vision, GIPHY, Telegram" />
+        <Row k="speech" sq="mic" t="Speech" d="Dictation and voice messages as text" />
         <Row k="lang" sq="globe" t="Translation" d={`Into ${langName(lang.to)}${lang.auto ? ", automatic" : ""}`} />
       </div>
       <div className="grp">

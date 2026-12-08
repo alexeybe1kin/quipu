@@ -12,6 +12,7 @@ import { LangPage } from "./LangPage";
 import { ServerPage } from "./ServerPage";
 import { ListSheet } from "./ListSheet";
 import { LockSettings } from "./LockSettings";
+import { SpeechPage } from "./SpeechPage";
 import { EmergencyPage, FoldersPage, PriosPage, PrivacyPage } from "./PeoplePages";
 import { ModesSheet } from "./Sheets";
 import { StreakChatPage, StreakPage } from "./StreakPages";
@@ -19,7 +20,7 @@ import { AppsSheet } from "./SheetsMore";
 
 export const PAGE_TITLE: Record<PageKind, string> = {
   apps: "Connected apps", modes: "Modes", ai: "AI", keys: "Keys", lock: "App lock", prios: "Priorities",
-  folders: "Chat lists", list: "List", privacy: "Privacy", emergency: "Emergencies", streak: "Streaks", streakChat: "Streak", lang: "Translation", server: "Server",
+  folders: "Chat lists", list: "List", privacy: "Privacy", emergency: "Emergencies", streak: "Streaks", streakChat: "Streak", lang: "Translation", speech: "Speech", server: "Server",
 };
 
 function body(p: PageState): ReactNode {
@@ -37,6 +38,7 @@ function body(p: PageState): ReactNode {
     case "streak": return <StreakPage />;
     case "streakChat": return <StreakChatPage id={p.id} />;
     case "lang": return <LangPage />;
+    case "speech": return <SpeechPage />;
     case "server": return <ServerPage />;
   }
 }

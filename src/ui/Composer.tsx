@@ -18,6 +18,7 @@ import { cancelReply, replyTarget } from "../state/msgActions";
 import { KIND_LABEL } from "./format";
 import { savedFor, useSaved } from "../state/savedActions";
 import { noteTyping, stopLive } from "../state/typing";
+import { cancelDictation, startDictation, stopDictation, useDictation } from "../state/dictate";
 
 /** "Replying to …" above the field, with cancel. */
 function ReplyBar({ c }: { c: ChatView }) {
@@ -63,6 +64,8 @@ export function Composer({ c }: { c: ChatView }) {
   const guard = useGuard(c.id, s.draft);
   const saved = savedFor(useSaved(), c.id).length;
   const checking = !!guard?.checking;
+  const dict = useDictation();
+  const micTap = () => (dict === "rec" ? stopDictation() : s.draft ? void guardedSend() : void startDictation(c));
   const [pop, setPop] = useState<"attach" | "pick" | "poll" | null>(null); // the panel open above the field
   const closePop = useCallback(() => setPop(null), []);
   useEffect(() => { setPop(null); return stopLive; }, [c.id]);
@@ -92,16 +95,17 @@ export function Composer({ c }: { c: ChatView }) {
             aria-expanded={pop === "attach"} aria-haspopup="menu" aria-label="Attach"><Icon n="clip" /></button>
           <button className={cx("ib", pop === "pick" && "on")} onClick={() => setPop(p => (p === "pick" ? null : "pick"))}
             aria-expanded={pop === "pick"} aria-haspopup="dialog" aria-label="Emoji, GIFs and stickers"><Icon n="smile" /></button>
-          <input id="msg" placeholder={sug && sugs ? sugs[0] : `Message on ${PF[cur].name}`} value={s.draft} autoComplete="off" aria-label={label}
+          <input id="msg" placeholder={dict === "rec" ? "Listening… tap the button when you are done" : dict === "work" ? "Writing it down…" : sug && sugs ? sugs[0] : `Message on ${PF[cur].name}`} value={s.draft} autoComplete="off" aria-label={label}
             onChange={e => { setDraft(e.target.value); noteTyping(c.id, e.target.value); }} onKeyDown={onKeyDown} onBlur={stopLive} />
           {nextSug && sugs ? (
             <button className="usebtn" onClick={() => applySuggestion(nextSug)} aria-label={sug ? "Use suggested reply" : "Next suggested reply"}>
               <span className="desk">Tab</span><span className="phone">{sug ? "Use" : `Next ${sIx + 2 > sugs.length ? 1 : sIx + 2}/${sugs.length}`}</span>
             </button>
           ) : null}
-          <button className="ib" onClick={() => openSheet("sched", c.id)} aria-label="Send later"><Icon n="clock" /></button>
-          <button className={cx("mic", s.draft && "has", checking && "checking")} onClick={() => void guardedSend()} disabled={checking}
-            aria-busy={checking} aria-label={checking ? "Checking your message" : s.draft ? "Send" : "Record voice"}>
+          {dict === "rec" ? <button className="ib" onClick={cancelDictation} aria-label="Cancel dictation"><Icon n="close" /></button>
+            : <button className="ib" onClick={() => openSheet("sched", c.id)} aria-label="Send later"><Icon n="clock" /></button>}
+          <button className={cx("mic", s.draft && dict !== "rec" && "has", checking && "checking", dict === "rec" && "rec", dict === "work" && "work")} onClick={micTap} disabled={checking || dict === "work"}
+            aria-busy={checking || dict === "work"} aria-label={checking ? "Checking your message" : dict === "rec" ? "Finish dictation" : dict === "work" ? "Writing it down" : s.draft ? "Send" : "Dictate"}>
             <Icon n="mic" c="ic-mic" /><Icon n="send" c="ic-send" /></button>
         </div>
       </div>

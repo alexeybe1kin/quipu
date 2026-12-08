@@ -51,6 +51,20 @@ services:
     profiles: [telegram]                               # once it is set up on the PC: --profile telegram
     <<: *logs
 
+  # Speech to text (and later text to speech) on this machine: nothing leaves the server. Reached only by
+  # `core`, inside the compose network. Models are fetched once: see docs/speech.md.
+  speaches:
+    image: ghcr.io/speaches-ai/speaches:0.9.0-rc.3-cpu
+    restart: unless-stopped
+    volumes: ["./data/speech:/home/ubuntu/.cache/huggingface/hub"]
+    environment:
+      WHISPER__INFERENCE_DEVICE: cpu
+      WHISPER__COMPUTE_TYPE: int8
+      WHISPER__CPU_THREADS: "3"
+      ENABLE_UI: "false"
+    mem_limit: 5g
+    <<: *logs
+
   core:
     build: ../server
     image: quipu-server:local
@@ -65,6 +79,7 @@ services:
       QUIPU_CLIPS_DIR: /data/clips
       QUIPU_YTDLP: yt-dlp
       MATRIX_URL: http://matrix:6167
+      QUIPU_SPEECH_URL: http://speaches:8000/v1
       WA_PROVISION_URL: http://whatsapp:29318
       IG_PROVISION_URL: http://instagram:29330
       TG_PROVISION_URL: http://telegram:29317

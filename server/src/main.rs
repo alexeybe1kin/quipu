@@ -37,6 +37,7 @@ mod push;
 mod recap;
 mod receipts;
 mod saved;
+mod speech;
 mod stickers;
 mod sticker_tags;
 mod store;
