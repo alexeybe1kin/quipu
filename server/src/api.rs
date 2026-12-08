@@ -199,12 +199,21 @@ async fn schedule(State(app): State<Arc<App>>, Path(id): Path<String>, Json(b): 
     known(&app, &id)?;
     check_text(&b.text)?;
     let now = chrono::Local::now();
-    let due = when::parse_due(&b.at, now).ok_or_else(|| bad("Pick a time in the future"))?;
+    // "when:reply" and the like wait for the other person, not for the clock (cond.rs).
+    let wait = crate::cond::Trigger::parse(&b.at);
+    if wait == Some(crate::cond::Trigger::Read) && !app.store().has_unread_sent(&id).map_err(internal)? {
+        return Err(bad("They have read everything you sent. Send a message first"))
+    }
+    let due_ms = match wait {
+        Some(t) => t.marker(),
+        None => when::parse_due(&b.at, now).ok_or_else(|| bad("Pick a time in the future"))?.timestamp_millis(),
+    };
+    let label = wait.map_or_else(|| when::due_label(due_ms, now), |t| t.label().to_string());
     let sid = format!("sched-{}-{}", when::now_ms(), SCHED_SEQ.fetch_add(1, Ordering::Relaxed));
     let typing = b.typing.map(crate::typing::Ask::check).transpose()?;
-    app.store().add_message(&id, &sid, due.timestamp_millis(), true, &b.text, true).map_err(internal)?;
-    if let Some(ask) = typing { crate::typing::plan(&app, &sid, &id, due.timestamp_millis(), ask) }
-    Ok(Json(Message { id: sid, at: when::due_label(due.timestamp_millis(), now), t: b.text, me: true, sched: true, ..Default::default() }))
+    app.store().add_message(&id, &sid, due_ms, true, &b.text, true).map_err(internal)?;
+    if let Some(ask) = typing { crate::typing::plan(&app, &sid, &id, due_ms, ask) }
+    Ok(Json(Message { id: sid, at: label, t: b.text, me: true, sched: true, ..Default::default() }))
 }
 
 /// Cancels a scheduled message (Edit and Send now in the app cancel it first). 404 once it has gone out.

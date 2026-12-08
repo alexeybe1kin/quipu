@@ -130,6 +130,15 @@ pub fn plan(app: &App, sid: &str, room: &str, due: i64, ask: Ask) {
     save(app, &p);
 }
 
+/// How long the show before scheduled message `sid` runs; 0 when it has none.
+pub fn secs_of(app: &App, sid: &str) -> u32 { plans(app).get(sid).map_or(0, |p| p.secs) }
+
+/// The scheduled message got a new time (a waiting message whose moment came).
+pub fn move_due(app: &App, sid: &str, due: i64) {
+    let mut p = plans(app);
+    if let Some(plan) = p.get_mut(sid) { plan.due = due; save(app, &p) }
+}
+
 /// The scheduled message went out or was cancelled: its plan goes, and its show stops.
 pub async fn forget(app: &App, sid: &str) {
     let mut p = plans(app);

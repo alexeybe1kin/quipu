@@ -31,7 +31,7 @@ homeserver and the mautrix bridges. This file is the whole contract: the client 
 | POST | `/chats/{id}/messages` | `{ text, pf, replyTo? }` | `Message` | Sends through the bridge for platform `pf`; `replyTo` = id of the message it answers |
 | POST | `/chats/{id}/messages/{mid}/react` | `{ key }` | 204 | Adds the owner's emoji `key` under the message, or removes it if already there |
 | GET | `/media/{server}/{mediaId}?s=…[&w=&h=]` | – | the file | No device token: `s` is the signature from `Media.src`/`thumb`. Passes `Range` through for video. `w`/`h` = thumbnail |
-| POST | `/chats/{id}/scheduled` | `{ text, at, typing? }` | `Message` (`sched: true`) | social-core sends it at `at`. `typing: { secs, rewrite }` (1 to 900 s): the other person sees "typing…" for that long first; `rewrite` adds pauses |
+| POST | `/chats/{id}/scheduled` | `{ text, at, typing? }` | `Message` (`sched: true`) | social-core sends it at `at`. `at` may be `when:reply`, `when:read` or `when:typing`: it then waits for the other person to do that. `typing: { secs, rewrite }` (1 to 900 s): the other person sees "typing…" for that long first; `rewrite` adds pauses |
 | POST | `/chats/{id}/typing` | `{ on }` | 204 | The owner is writing (or stopped). Nothing goes out while they appear offline or a show runs |
 | POST | `/chats/{id}/typing/show` | `{ secs, rewrite }` | `{ until }` | Shows "typing…" with no message. GET reads it (`until: null` when none), DELETE stops it |
 | POST | `/chats/{id}/read` | `{ receipt }` | 204 | `receipt: false` = mark read only in Quipu, no read receipt to the platform |

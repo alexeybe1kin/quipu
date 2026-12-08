@@ -42,7 +42,7 @@ const THUMB: (u32, u32) = (800, 800);
 const WAVE_BARS: usize = 40;
 
 pub fn build(r: &Row, cx: &Ctx) -> Message {
-    let at = if r.sched { when::due_label(r.ts, cx.now) } else { when::label(r.ts, cx.now) };
+    let at = if r.sched { crate::cond::label_of(r.ts).map_or_else(|| when::due_label(r.ts, cx.now), str::to_string) } else { when::label(r.ts, cx.now) };
     let who = (cx.group && !r.me).then(|| name_of(&r.sender, cx.names));
     let (uid, face) = if cx.group && !r.me {
         (Some(r.sender.clone()), cx.photos.get(&r.sender).and_then(|p| cx.signer.path(p, Some((64, 64)))))

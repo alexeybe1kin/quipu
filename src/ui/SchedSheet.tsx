@@ -6,6 +6,7 @@ import { useStore } from "../state/store";
 import type { ChatView } from "../state/store";
 import { SRow, Toggle } from "./SRow";
 import { Icon } from "./Icons";
+import type { IconName } from "./Icons";
 import { BEFORE_SECS, askFor, autoSecs, beforePrefs, durLabel, saveBeforePrefs } from "../state/typing";
 import type { BeforePick, BeforePrefs } from "../state/typing";
 import type { TypingAsk } from "../core/types";
@@ -31,6 +32,13 @@ export function whenLabel(d: Date, now = new Date()): string {
   if (days < 7) return `${d.toLocaleDateString(undefined, { weekday: "short" })} ${hm(d)}`;
   return `${d.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })}, ${hm(d)}`;
 }
+
+/** Waiting for the other person instead of the clock: what the server reads, the row title, the row's second line. */
+const WAITS: [string, IconName, string, string][] = [
+  ["reply", "reply", "When they reply", "Goes out right after their next message"],
+  ["read", "checks", "When they read your message", "Goes out when they open what you sent"],
+  ["typing", "pencil", "When they start typing", "Goes out as soon as they begin to write"],
+];
 
 /** The one-tap times that make sense right now. */
 function quickPicks(now: Date): [string, Date][] {
@@ -112,6 +120,8 @@ export function SchedSheet({ c }: { c: ChatView }) {
       {quickPicks(now).map(([t, d]) => <SRow key={t} icon="clock" t={t} d={whenLabel(d, now)} onClick={() => schedule(c.id, rfc3339(d), whenLabel(d, now), ask)} />)}
       {custom ? <Picker c={c} now={now} ask={ask} />
         : <SRow icon="calendar" t="Pick date and time" onClick={() => setCustom(true)} />}
+      <p className="sd schedor">Or wait for {c.group ? "someone" : c.name}</p>
+      {WAITS.map(([k, icon, t, d]) => <SRow key={k} icon={icon} t={t} d={ask ? `${d}, after ${durLabel(ask.secs)} of typing` : d} onClick={() => schedule(c.id, `when:${k}`, t, ask)} />)}
     </>
   );
 }

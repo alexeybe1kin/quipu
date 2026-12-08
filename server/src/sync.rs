@@ -136,6 +136,7 @@ async fn handle_room(app: &App, room: &str, data: &Value, live: bool) -> Result<
     for e in ephemeral.iter().filter(|e| e["type"] == "m.typing") {
         let typing = e["content"]["user_ids"].as_array().into_iter().flatten().any(|u| u.as_str() != Some(app.mx.user.as_str()));
         app.emit(Event::Typing { chat_id: room.into(), typing });
+        if typing && live { crate::cond::fire(app, room, crate::cond::Trigger::Typing) }
     }
     for e in events(data, "account_data").iter().filter(|e| e["type"] == "m.tag") { crate::archive::on_tags(app, room, &e["content"]) }
     for e in &timeline { ingest(app, room, e, live) }
@@ -225,7 +226,7 @@ fn ingest(app: &App, room: &str, e: &Value, live: bool) {
     let Some((r, message)) = found else { return };
     // A message that just arrived (not an edit, reaction or report on an older one) also goes to closed apps.
     let fresh = e["origin_server_ts"].as_i64().is_some_and(|ts| when::now_ms() - ts < crate::push::FRESH_MS);
-    if target == id && !me && fresh { crate::push::notify(app, &r, &message) }
+    if target == id && !me && fresh { crate::push::notify(app, &r, &message); crate::cond::fire(app, room, crate::cond::Trigger::Reply) }
     app.emit(Event::Message { chat_id: r, message })
 }
 
@@ -258,6 +259,7 @@ fn receipts(app: &App, room: &str, content: &Value) {
         }
         let by_other = kinds["m.read"].as_object().into_iter().flatten().any(|(u, _)| !is_me(app, &own, u));
         if !by_other { continue }
+        crate::cond::fire(app, room, crate::cond::Trigger::Read);
         let ids = app.store().read_up_to(room, event);
         match ids {
             Ok(ids) => ids.into_iter().for_each(|id| app.emit(Event::Read { chat_id: room.into(), message_id: id })),
