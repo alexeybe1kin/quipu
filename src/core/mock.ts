@@ -1,7 +1,7 @@
 /* Mock backend: the Smart Social mock's sample people, chats and messages, kept in memory, with live events. */
 import type { Backend } from "./backend";
 import { withVote } from "./poll";
-import type { SavedSticker, BlockScope, Bridge, Chat, ChatListDef, Contact, Message, Modes, Platform, Reaction, Gif, ReplyRef, ServerEvent, Me, AiConfig, ScamCheck, GuardResult, KeyInfo, MatchAsk, Recap, Saved, StreakChat, StreakConf, StreakState } from "./types";
+import type { DateNote, SavedSticker, BlockScope, Bridge, Chat, ChatListDef, Contact, Message, Modes, Platform, Reaction, Gif, ReplyRef, ServerEvent, Me, AiConfig, ScamCheck, GuardResult, KeyInfo, MatchAsk, Recap, Saved, StreakChat, StreakConf, StreakState } from "./types";
 
 const SAMPLE_CHECK: ScamCheck = {
   score: 70, level: "high", photo: "searched", ai: true, at: Date.now(), guess: "male model", entities: ["Model", "Portrait photography"],
@@ -170,6 +170,7 @@ export function mockBackend(): Backend {
   const mockRecap: Recap = { at: Date.now() - 40 * 60_000, summary: "A quiet day: two people are waiting for you and the trip plans moved forward.",
     items: chats.slice(0, 3).map((c, i) => ({ chat: c.id, name: c.name, reply: i === 0,
       line: ["Asked if you're free on Friday evening", "Sent the photos from the weekend", "Shared the new trip dates"][i] })) };
+  let dateList: DateNote[] = [{ id: 1, chat: "maya", name: "Maya", what: "Driving exam", day: new Date(Date.now() + 3 * 864e5).toISOString().slice(0, 10), yearly: false, quote: "my driving exam is on Friday, wish me luck", inDays: 3 }];
   let matchList: MatchAsk[] = [{ id: 1, reason: "Same profile photo",
     a: { chat: "sam", name: "Sam", pf: "wa", photo: photo("men/32") }, b: { chat: "tomas", name: "Tomás", pf: "ig", photo: photo("men/32") } }];
   const bridgeList: Bridge[] = [
@@ -379,6 +380,8 @@ export function mockBackend(): Backend {
     saved: async () => [...savedList],
     saveFor: async (chat, url) => { if (!savedList.some(x => x.chat === chat && x.url === url)) savedList = [...savedList, { id: ++savedSeq, chat, url, ts: Date.now() }]; return [...savedList]; },
     removeSaved: async id => { savedList = savedList.filter(x => x.id !== id); return [...savedList]; },
+    dates: async () => dateList.map(d => ({ ...d })),
+    removeDate: async dateId => { dateList = dateList.filter(d => d.id !== dateId); },
     matches: async () => matchList.map(m => ({ ...m, a: { ...m.a }, b: { ...m.b } })),
     answerMatch: async matchId => { matchList = matchList.filter(m => m.id !== matchId); },
     runScamCheck: async chatId => {

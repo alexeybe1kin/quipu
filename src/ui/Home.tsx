@@ -1,9 +1,10 @@
-/* Home: the daily recap, Waiting on you (an emergency, then people whose last message is unanswered), New people (strangers who wrote first, with their
+/* Home: the daily recap, Waiting on you (an emergency, then people whose last message is unanswered), Coming up (dates people mentioned: a birthday, an exam, a flight), New people (strangers who wrote first, with their
    scam check, Trust / Be careful and a close button) and Same person? (accounts on different apps that may be one person; chats always stay separate). One status line says who can reach you and whether every app is connected. */
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { openChat, openPage, openSheet } from "../state/actions";
 import { useNewPeople } from "../state/checkActions";
+import { useDates } from "../state/dateActions";
 import { answerMatch, useMatches } from "../state/matchActions";
 import { REACH, chatById, cx, isEm, last, linkedBridges } from "../state/selectors";
 import { hideFromHome, trustFromHome } from "../state/trustActions";
@@ -13,6 +14,7 @@ import { Avatar } from "./Avatar";
 import { ModePill } from "./Banners";
 import { Icon, PF, Pfb } from "./Icons";
 import { LiveCapsule } from "./LiveCapsule";
+import { DateRow } from "./HomeDates";
 import { RecapCard, WaitingList, waitingOnYou } from "./HomeRecap";
 import { useRecap } from "../state/recapActions";
 import { previewLine } from "./format";
@@ -83,6 +85,7 @@ export function Home({ inPane }: { inPane: boolean }) {
   const [emOpen, setEmOpen] = useState(true);
   const fresh = (useNewPeople() ?? []).filter(p => { const c = chatById(s, p.chat); return !!c && c.trust !== "trusted" && !c.scamHidden; });
   const asks = useMatches() ?? [];
+  const dates = (useDates() ?? []).filter(d => !!chatById(s, d.chat));
   const em = s.chats.find(c => isEm(c, s));
   const recap = useRecap();
   const waiting = waitingOnYou(s, recap, new Set([...(em ? [em.id] : []), ...fresh.map(p => p.chat)]));
@@ -91,7 +94,7 @@ export function Home({ inPane }: { inPane: boolean }) {
   const down = linked.filter(x => !x.up).length;
   const reach = s.modes.reach === "all" ? "Everyone can reach you" : REACH[s.modes.reach].name;
   const apps = !linked.length ? "No apps connected" : down ? `${down} app${down === 1 ? "" : "s"} disconnected` : "All apps connected";
-  const calm = !needs && !fresh.length && !asks.length;
+  const calm = !needs && !fresh.length && !asks.length && !dates.length;
   return (
     <div className="home"><div className="home-pad">
       {inPane ? <h1 className="htitle">Home</h1> : <header className="lt"><h1>Home</h1><ModePill /></header>}
@@ -103,6 +106,11 @@ export function Home({ inPane }: { inPane: boolean }) {
         <Section title="Waiting on you" n={needs}>
           {em ? <LiveCapsule open={emOpen} onToggle={() => setEmOpen(!emOpen)} /> : null}
           <WaitingList list={waiting} />
+        </Section>
+      ) : null}
+      {dates.length ? (
+        <Section title="Coming up" n={dates.length}>
+          {dates.map(d => <DateRow key={d.id} d={d} />)}
         </Section>
       ) : null}
       {fresh.length ? (

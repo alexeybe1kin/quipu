@@ -1,5 +1,5 @@
 import { currentConn } from "./conn";
-import type { TypingAsk, SpeechConfig, SpeechChange, Dictated, Heard, SavedSticker, StickerSearch, StickerTagStatus, ScamCheck, GuardResult, CheckState, NewPerson, MatchAsk, RecapState, Saved, BlockScope, Bridge, Chat, ChatListDef, Clip, Contact, MessageInfo, ContactCandidate, LoginStep, Message, Modes, Platform, ServerEvent, Me, AppMe, AiChange, AiConfig, AiTurn, Gif, KeyInfo, ChatFlags, EmergencyEntry, StreakState, StreakConf, StreakChatChange } from "./types";
+import type { DateNote, TypingAsk, SpeechConfig, SpeechChange, Dictated, Heard, SavedSticker, StickerSearch, StickerTagStatus, ScamCheck, GuardResult, CheckState, NewPerson, MatchAsk, RecapState, Saved, BlockScope, Bridge, Chat, ChatListDef, Clip, Contact, MessageInfo, ContactCandidate, LoginStep, Message, Modes, Platform, ServerEvent, Me, AppMe, AiChange, AiConfig, AiTurn, Gif, KeyInfo, ChatFlags, EmergencyEntry, StreakState, StreakConf, StreakChatChange } from "./types";
 
 /**
  * Everything the UI asks of the outside world goes through this interface.
@@ -128,6 +128,9 @@ export interface Backend {
   newPeople(): Promise<NewPerson[]>;
   /** Accounts on different apps that may be one person (same name, photo, or the AI's guess). For Home. */
   matches(): Promise<MatchAsk[]>;
+  /** Dates people mentioned that come up in the next 30 days, soonest first. */
+  dates(): Promise<DateNote[]>;
+  removeDate(id: number): Promise<void>;
   /** same=true links the two accounts on one contact card (their chats stay separate); false never asks again. */
   answerMatch(id: number, same: boolean): Promise<void>;
   /** Home's daily recap (a new one starts when the last is over 3 h old); refreshRecap makes one now. */

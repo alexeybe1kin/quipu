@@ -151,3 +151,14 @@ do not come through the bridge, so these live only in social-core. A chat can be
   `DELETE /v1/lists/{id}`: each answers with all lists and sends the event `{type:"lists", lists}`.
 - Names are 1 to 40 characters and unique ignoring case (400 with a readable reason); at most 30 lists.
   Unknown or hidden chats are skipped.
+
+## Remembered dates
+
+The server reads fresh incoming messages in one-to-one chats the AI may read (never old history, hidden chats or
+chats with the AI switched off) and keeps dates people mention about their own life: a birthday, an exam, a flight.
+A word check picks the messages worth showing to the AI model, so most messages never reach it. On the morning of
+the day every device gets one notification.
+
+- `GET /v1/dates` → `[{ id, chat, name, what, day, yearly, quote, inDays }]`: what comes up in the next 30 days,
+  soonest first. `day` is the next occurrence (`YYYY-MM-DD`), `quote` the start of the message it came from.
+- `DELETE /v1/dates/{id}` → 204: forgets one date.

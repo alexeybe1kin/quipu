@@ -210,6 +210,8 @@ export interface Recap { at: number; summary: string; items: RecapItem[] }
 export interface RecapState { recap: Recap | null; working: boolean; error?: string; closed: Record<string, number> }
 /** A video put aside for one person while scrolling the Feed, to send when the conversation fits. */
 export interface Saved { id: number; chat: string; url: string; ts: number }
+/** A date someone mentioned about their own life. `day` is its next occurrence, `inDays` counts from today. */
+export interface DateNote { id: number; chat: string; name: string; what: string; day: string; yearly: boolean; quote: string; inDays: number }
 export interface MatchAsk { id: number; a: MatchSide; b: MatchSide; reason: string }
 /** An account that can be linked to a person; `chat` is missing for someone from an address book with no chat yet. */
 export interface ContactCandidate { user: string; pf: Platform; name: string; photo?: string; chat?: string }

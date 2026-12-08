@@ -1,6 +1,6 @@
 import type { Backend, FileOpts } from "./backend";
 import { showTestChats } from "./devMode";
-import type { SpeechConfig, Dictated, Heard, SavedSticker, StickerSearch, StickerTagStatus, BlockScope, Bridge, Chat, ChatListDef, Clip, Contact, MessageInfo, ContactCandidate, LoginStep, AppMe, AiChange, AiConfig, Gif, Me, Message, Modes, Platform, ServerEvent, ScamCheck, GuardResult, NewPerson, MatchAsk, RecapState, Saved, MatchSide, CheckState, KeyInfo, EmergencyEntry, StreakState } from "./types";
+import type { DateNote, SpeechConfig, Dictated, Heard, SavedSticker, StickerSearch, StickerTagStatus, BlockScope, Bridge, Chat, ChatListDef, Clip, Contact, MessageInfo, ContactCandidate, LoginStep, AppMe, AiChange, AiConfig, Gif, Me, Message, Modes, Platform, ServerEvent, ScamCheck, GuardResult, NewPerson, MatchAsk, RecapState, Saved, MatchSide, CheckState, KeyInfo, EmergencyEntry, StreakState } from "./types";
 
 /**
  * Backend that talks to social-core, the Quipu server on the home machine (Raspberry Pi).
@@ -171,6 +171,8 @@ export function serverBackend(base: string, token?: string): Backend {
     saved: () => call<Saved[]>("GET", "/saved"),
     saveFor: (chatId, url) => call<Saved[]>("POST", "/saved", { chat: chatId, url }),
     removeSaved: id => call<Saved[]>("DELETE", `/saved/${id}`),
+    dates: () => call<DateNote[]>("GET", "/dates"),
+    removeDate: dateId => call<void>("DELETE", `/dates/${dateId}`),
     matches: () => call<MatchAsk[]>("GET", "/matches")
       .then(l => l.filter(m => !hidden.has(m.a.chat) && !hidden.has(m.b.chat)).map(m => ({ ...m, a: fixSide(m.a), b: fixSide(m.b) }))),
     answerMatch: (matchId, same) => call<void>("POST", `/matches/${matchId}`, { same }),

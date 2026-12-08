@@ -116,6 +116,13 @@ pub fn notify_emergency(app: &App, chat_id: &str, id: &str, title: &str, body: &
     app.emit(crate::model::Event::Notify { chat_id: chat_id.into(), id: id.into(), title: title.into(), body });
 }
 
+/// A reminder from Quipu itself (a remembered date). Not marked as an emergency.
+pub fn notify_note(app: &App, chat_id: &str, id: &str, title: &str, body: &str) {
+    let v = json!({ "chatId": chat_id, "id": id, "title": title, "body": body });
+    let _ = app.push.tx.send(v.to_string());
+    app.emit(crate::model::Event::Notify { chat_id: chat_id.into(), id: id.into(), title: title.into(), body: body.into() });
+}
+
 /// Sends queued notifications, one at a time.
 pub async fn run(app: Arc<App>) {
     let Some(mut rx) = app.push.rx.lock().ok().and_then(|mut r| r.take()) else { return };

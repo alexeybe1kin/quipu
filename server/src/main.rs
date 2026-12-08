@@ -26,6 +26,7 @@ mod clips;
 mod cond;
 mod config;
 mod contacts;
+mod dates;
 mod matrix;
 mod media;
 mod merge;
@@ -160,6 +161,7 @@ async fn main() {
     tokio::spawn(emergency::run(app.clone()));
     tokio::spawn(matches::run(app.clone()));
     tokio::spawn(streak::run(app.clone()));
+    tokio::spawn(dates::run(app.clone()));
 
     let listener = match tokio::net::TcpListener::bind(cfg.listen).await { Ok(l) => l, Err(e) => { eprintln!("listen {}: {e}", cfg.listen); std::process::exit(1) } };
     tracing::info!("social-core listening on {}", cfg.listen);
