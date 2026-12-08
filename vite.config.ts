@@ -5,8 +5,14 @@ import process from "node:process";
 const host = process.env.TAURI_DEV_HOST;
 
 // https://vite.dev/config/
+// QUIPU_PUBLIC=1: the build for other people. It reads no .env file and carries no server address or key,
+// so the app opens on "Connect to your server".
+const forPublic = process.env.QUIPU_PUBLIC === "1";
+
 export default defineConfig(() => ({
   plugins: [react()],
+  envDir: forPublic ? "env-public" : undefined, // a folder that does not exist: no .env file is read
+  define: forPublic ? { "import.meta.env.VITE_QUIPU_SERVER": '""', "import.meta.env.VITE_QUIPU_TOKEN": '""' } : undefined,
 
   // Vite options tailored for Tauri development and only applied in `tauri dev` or `tauri build`
   //
