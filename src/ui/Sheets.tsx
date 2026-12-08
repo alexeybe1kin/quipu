@@ -3,11 +3,12 @@ import { SaveForSheet, SavedListSheet } from "./SavedSheets";
 import { openContact, openPhoto, useFullPhoto } from "../state/contactActions";
 import { TRUST_NOTE, trustOf } from "../state/trustActions";
 import { TrustPicker } from "./TrustPicker";
+import { TagEditor } from "./TagEditor";
 import { ContactSheet } from "./ContactSheet";
 import { useRef } from "react";
 import type { PointerEvent as RPointerEvent } from "react";
 import { closeSheet, endModes, openChat, openPage, openSheet, peek, peekNext, sendSeen, setOffline, setReach, setUntil, toggleSoft } from "../state/actions";
-import { archive, hidePerson, markRead, mute, pin, setLabel, setPrio, toggleAi, toggleDndPass, toggleReceipts, toggleSug } from "../state/chatActions";
+import { archive, hidePerson, markRead, mute, pin, setPrio, toggleAi, toggleDndPass, toggleReceipts, toggleSug } from "../state/chatActions";
 import { DURS, REACH, REACH_KEYS, chatById, cx, held, noReceipts, pfsOf } from "../state/selectors";
 import { streakStatus, useStreak } from "../state/streakActions";
 import { useStore } from "../state/store";
@@ -64,11 +65,12 @@ function StreakRow({ c }: { c: ChatView }) {
 
 function PersonSheet({ c }: { c: ChatView }) {
   const full = useFullPhoto(c.group ? undefined : c.peer);
+  const tags = useStore().chatTags[c.id] ?? [];
   return (
     <>
       <div className="phead">{c.photo
         ? <button className="ph-photo" onClick={() => openPhoto(full, c.photo)} aria-label={`See ${c.name}'s photo`}><Avatar c={c} cls="lg" /></button>
-        : <Avatar c={c} cls="lg" />}<b>{c.name}</b><span>{c.label || "No label"}</span>
+        : <Avatar c={c} cls="lg" />}<b>{c.name}</b><span>{tags.length ? tags.map(t => `#${t}`).join(" ") : "No tags yet"}</span>
         <div className="apps" style={{ marginTop: 6 }}>{pfsOf(c).map(p => <Pfb key={p} pf={p} size={28} />)}</div></div>
       <div className="ptiles">
         <button onClick={() => openChat(c.id)}><Icon n="chats" c="s20" />Message</button>
@@ -77,9 +79,8 @@ function PersonSheet({ c }: { c: ChatView }) {
       {c.peer ? <SRow icon="user" t="Contact and linked accounts" d="Their other apps, mute per app" onClick={() => openContact(c.peer!)} /> : null}
       <div className="sec">Priority</div>
       <div className="p5">{[1, 2, 3, 4, 5].map(n => <button key={n} className={cx(c.prio === n && "on")} onClick={() => setPrio(c.id, n)}><Icon n="star" c="s14" />{n}</button>)}</div>
-      <div className="sec">Label</div>
-      <div className="chips">{["Family", "Friends", "Work", ""].map(l =>
-        <button key={l || "none"} className={cx((c.label || "") === l && "on")} onClick={() => setLabel(c.id, l)}>{l || "None"}</button>)}</div>
+      <div className="sec">Tags</div>
+      <TagEditor c={c} />
       <div className="sec">With {c.name}</div>
       <SRow icon="checks" t="Send read receipts" d="Off: they never see that you read" onClick={() => toggleReceipts(c.id)} right={<Toggle on={!noReceipts(c)} />} />
       <SRow icon="moon" t="Can reach you in Do not disturb" d="Their messages come through when a mode is on" onClick={() => toggleDndPass(c.id)} right={<Toggle on={!!c.dndPass} />} />

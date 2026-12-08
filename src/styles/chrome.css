@@ -16,7 +16,7 @@
 .grp h4{margin:10px 14px 2px;color:var(--text-2);font:500 14.5px/1.2 var(--font)}
 .srow{display:flex;align-items:center;gap:14px;padding:7px 14px;width:100%;text-align:left;min-height:52px}
 button.srow:hover{background:rgba(255,255,255,.035)}
-.srow>span:not(.sq):not(.tg):not(.ck):not(.pfb):not(.lgs):not(.emgo){flex:1;min-width:0}
+.srow>span:not(.sq):not(.tg):not(.ck):not(.pfb):not(.lgs):not(.emgo):not(.lng-val){flex:1;min-width:0}
 .sq{width:32px;height:32px;border-radius:9px;display:grid;place-items:center;color:#fff;flex:none;background:var(--surf-3)}
 .sq svg{width:19px;height:19px;stroke-width:2}
 .srow .t{font-size:16px}

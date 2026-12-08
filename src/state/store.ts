@@ -30,6 +30,8 @@ export interface MsgMenuState { chatId: string; msgId: string; x: number; y: num
 
 export interface AppState {
   ready: boolean;
+  q: string;            // what is typed in "Search chats"
+  chatTags: Record<string, string[]>; // the owner's tags, by chat id
   tab: Tab;
   pane: Pane;
   open: string | null;
@@ -61,7 +63,7 @@ export interface AppState {
 }
 
 let state: AppState = {
-  ready: false, tab: "chats", pane: "home", open: null, folder: "all", pfOff: [], list: null, sheet: null, page: null,
+  ready: false, q: "", chatTags: {}, tab: "chats", pane: "home", open: null, folder: "all", pfOff: [], list: null, sheet: null, page: null,
   modes: { reach: "all", until: "Until I turn it off", offline: false, softLanding: true },
   bridges: [], handled: false, draft: "", peek: null, sort: "importance", summary: false, emOpen: false,
   newPf: "wa", pfMenu: false, chats: [], lists: [], me: { name: "You" }, order: [], toast: null,

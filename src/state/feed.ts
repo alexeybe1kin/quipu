@@ -55,6 +55,12 @@ export function lastLimitMin(): number {
   try { const n = Number(localStorage.getItem(LAST_KEY)); return FEED_CHOICES_MIN.includes(n) ? n : DEFAULT_MIN; } catch { return DEFAULT_MIN; }
 }
 
+/** The limit offered first when the feed opens (set in the first-run setup). */
+export function setDefaultLimit(min: number): void {
+  if (!FEED_CHOICES_MIN.includes(min)) return;
+  try { localStorage.setItem(LAST_KEY, String(min)); } catch { /* not remembered */ }
+}
+
 /** Sets today's limit. Refused (false) once today's limit is used up: it stays closed until tomorrow. */
 export function setLimitToday(min: number): boolean {
   const d = read();

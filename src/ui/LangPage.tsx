@@ -1,34 +1,64 @@
-/* Settings > Translation (page body): the language to translate into, other languages you read, and the two
-   switches (translate what arrives by itself; offer to translate what you write). */
+/* Settings > Translation (page body): the language to translate into, the other languages you read, and the two
+   switches. Languages are picked from a list with a search field, as in a phone's own language settings. */
+import { useState } from "react";
 import { LANGS, langName, setLangPrefs, useLang } from "../state/lang";
-import { cx } from "../state/selectors";
-import { SRow, Toggle } from "./SRow";
+import { Icon } from "./Icons";
+import { Radio, SRow, Toggle } from "./SRow";
 import "../styles/lang.css";
+
+/** A searchable list of languages; `on` is ticked, `skip` is left out. */
+export function LangList({ on, skip = [], onPick }: { on?: string; skip?: string[]; onPick: (code: string) => void }) {
+  const [q, setQ] = useState("");
+  const want = q.trim().toLowerCase();
+  const list = LANGS.filter(l => !skip.includes(l.code) && l.name.toLowerCase().includes(want));
+  return (
+    <>
+      <label className="srch lng-srch"><Icon n="search" c="s20" />
+        <input placeholder="Search languages" aria-label="Search languages" value={q} onChange={e => setQ(e.target.value)} /></label>
+      <div className="grp lng-list" role="listbox" aria-label="Languages">
+        {list.map(l => (
+          <button key={l.code} role="option" aria-selected={on === l.code} className="lng-row" onClick={() => onPick(l.code)}>
+            <span>{l.name}</span><Radio on={on === l.code} />
+          </button>
+        ))}
+        {list.length ? null : <p className="emnote">No language with that name</p>}
+      </div>
+    </>
+  );
+}
 
 export function LangPage() {
   const p = useLang();
-  const flipRead = (code: string) =>
-    setLangPrefs({ read: p.read.includes(code) ? p.read.filter(c => c !== code) : [...p.read, code] });
+  const [pick, setPick] = useState<"to" | "read" | null>(null);
+
+  if (pick) {
+    const done = (code: string) => {
+      setLangPrefs(pick === "to" ? { to: code } : { read: [...p.read, code] });
+      setPick(null);
+    };
+    return (
+      <>
+        <button className="lng-back" onClick={() => setPick(null)}><Icon n="back" c="s18" />{pick === "to" ? "Translate into" : "Add a language you read"}</button>
+        <LangList on={pick === "to" ? p.to : undefined} skip={pick === "read" ? [p.to, ...p.read] : []} onPick={done} />
+      </>
+    );
+  }
   return (
     <>
       <div className="grp">
-        <h4 id="lg-to">Translate into</h4>
-        <div className="lgs-pick" role="radiogroup" aria-labelledby="lg-to">
-          {LANGS.map(l => (
-            <button key={l.code} role="radio" aria-checked={p.to === l.code} className={cx(p.to === l.code && "on")}
-              onClick={() => setLangPrefs({ to: l.code })}>{l.name}</button>
-          ))}
-        </div>
+        <SRow icon="globe" t="Translate into" d="Messages are translated into this language" onClick={() => setPick("to")}
+          right={<><span className="lng-val">{langName(p.to)}</span><Icon n="chev" c="s18 chev" /></>} />
       </div>
       <div className="grp">
-        <h4 id="lg-read">I also read</h4>
-        <div className="lgs-pick" role="group" aria-labelledby="lg-read">
-          {LANGS.filter(l => l.code !== p.to).map(l => (
-            <button key={l.code} aria-pressed={p.read.includes(l.code)} className={cx(p.read.includes(l.code) && "on")}
-              onClick={() => flipRead(l.code)}>{l.name}</button>
-          ))}
-        </div>
-        <p className="emnote">Messages in any other language get a Translate button.</p>
+        <h4>Languages I also read</h4>
+        {p.read.map(code => (
+          <div key={code} className="lng-row">
+            <span>{langName(code)}</span>
+            <button className="lng-x" aria-label={`Remove ${langName(code)}`} onClick={() => setLangPrefs({ read: p.read.filter(c => c !== code) })}><Icon n="close" c="s18" /></button>
+          </div>
+        ))}
+        <SRow icon="plus" t="Add a language" onClick={() => setPick("read")} />
+        <p className="emnote">Messages in these languages are left as they are. Any other language gets a Translate button.</p>
       </div>
       <div className="grp">
         <SRow icon="globe" t="Translate automatically" d={`Messages in other languages open in ${langName(p.to)}. One tap shows the original`}

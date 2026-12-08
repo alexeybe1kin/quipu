@@ -94,6 +94,7 @@ export async function init(): Promise<void> {
     setState({ ready: true, chats: chats.map(c => fromServer(c)), order: chats.map(c => c.id), modes, bridges });
     b.subscribe(onEvent);
     b.lists().then(setLists, () => toast("Couldn't load your lists"));
+    b.chatTags().then(chatTags => setState({ chatTags }), () => { /* search works by name only */ });
     b.me().then(me => setState({ me }), () => { /* keeps "You" with an initial */ });
     document.addEventListener("visibilitychange", onVisible);
     startNotify();

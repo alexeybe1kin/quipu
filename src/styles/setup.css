@@ -1,0 +1,23 @@
+/* First-run setup: one card over the whole app, a step at a time. */
+.setup{position:fixed;inset:0;z-index:900;display:grid;place-items:center;background:var(--bg);color:var(--text);padding:16px;
+  padding-top:max(16px,env(safe-area-inset-top));padding-bottom:max(16px,env(safe-area-inset-bottom))}
+.su-card{display:flex;flex-direction:column;width:100%;max-width:440px;max-height:100%;min-height:min(560px,100%)}
+.su-top{display:flex;align-items:center;gap:12px;margin-bottom:20px}
+.su-step{display:flex;gap:6px;flex:1;justify-content:center}
+.su-step i{width:22px;height:4px;border-radius:2px;background:var(--surf-3)}
+.su-step i.on{background:var(--text)}
+.su-skip,.su-back{min-height:44px;padding:0 12px;border-radius:22px;color:var(--text-2);font-size:15px;font-weight:500}
+.su-skip:hover,.su-back:hover{color:#fff;background:var(--surf-2)}
+.setup h1{margin:0 0 6px;font:600 26px/1.2 var(--font)}
+.su-note{margin:0 0 18px;color:var(--text-2);font-size:15px;line-height:1.4}
+.su-body{flex:1;min-height:0;overflow-y:auto;margin:0 -4px;padding:0 4px}
+.su-body .lng-list{max-height:none}
+.su-name{margin:0}
+.su-name span{font-size:14px;color:var(--text-2)}
+.su-name input{height:52px;padding:0 16px;border-radius:14px;background:var(--surf);font-size:17px;color:var(--text);outline:none}
+.su-name input:focus-visible{box-shadow:0 0 0 2px #8fc2ff}
+.su-name small{color:var(--text-2);font-size:13px;line-height:1.4}
+.su-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:16px}
+.su-next{min-width:128px;height:48px;padding:0 24px;border-radius:24px;background:var(--text);color:#000;font-size:16px;font-weight:600}
+.su-next:disabled{opacity:.5}
+.su-next:focus-visible,.su-skip:focus-visible,.su-back:focus-visible{outline:2px solid #8fc2ff;outline-offset:2px}

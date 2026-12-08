@@ -32,13 +32,22 @@ export const currentList = (s: AppState) => (s.list ? s.lists.find(l => l.id ===
 /** Passes the app switches: a chat on several apps passes when any of its apps is on. */
 export const appsOn = (s: AppState, c: ChatView): boolean => !s.pfOff.length || pfsOf(c).some(p => !s.pfOff.includes(p));
 
+/** What to look for: lower case, without the "#" people type before a tag. */
+export const searchText = (q: string): string => q.trim().toLowerCase().replace(/^#/, "");
+const found = (c: ChatView, tags: string[] | undefined, q: string): boolean =>
+  c.name.toLowerCase().includes(q) || !!tags?.some(t => t.includes(q));
+
 export function visibleChats(s: AppState): ChatView[] {
   /* Archived chats live only in the Archived list, as in WhatsApp. */
   /* The three filter rows combine: apps switched on, then All / Unread / Groups, then the chosen list. */
-  let list = s.folder === "archived" ? s.chats.filter(c => c.archived) : s.chats.filter(c => !c.archived && appsOn(s, c));
-  if (s.folder === "unread") list = list.filter(c => c.unread);
+  /* A search looks through every chat, archived ones too, by name and by the owner's tags. */
+  const q = searchText(s.q);
+  let list = q ? s.chats.filter(c => found(c, s.chatTags[c.id], q))
+    : s.folder === "archived" ? s.chats.filter(c => c.archived) : s.chats.filter(c => !c.archived && appsOn(s, c));
+  if (q) { /* no other filter */ }
+  else if (s.folder === "unread") list = list.filter(c => c.unread);
   else if (s.folder === "groups") list = list.filter(c => c.group);
-  const chosen = s.folder === "archived" ? undefined : currentList(s);
+  const chosen = q || s.folder === "archived" ? undefined : currentList(s);
   if (chosen) { const ids = new Set(chosen.chats); list = list.filter(c => ids.has(c.id)); }
   const by = {
     importance: (a: ChatView, b: ChatView) => (b.prio || 0) - (a.prio || 0),

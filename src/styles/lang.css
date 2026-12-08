@@ -1,7 +1,13 @@
-/* Settings > Translation: language chips. Message and composer parts of translation live in bubbles.css and chrome.css. */
-.lgs-pick{display:flex;flex-wrap:wrap;gap:8px;padding:8px 14px 12px}
-.lgs-pick button{min-height:36px;padding:0 14px;border-radius:18px;background:var(--surf-2);color:var(--text);font-size:14.5px}
-.lgs-pick button:hover{background:rgba(255,255,255,.14)}
-.lgs-pick button.on,.lgs-pick button.on:hover{background:var(--text);color:#000}
-.lgs-pick button:focus-visible{outline:2px solid #8fc2ff;outline-offset:2px}
-@media (pointer:coarse){.lgs-pick button{min-height:44px;padding:0 16px}}
+/* Settings > Translation: the language rows and the picker list. Message and composer parts of translation live
+   in bubbles.css and chrome.css. */
+.lng-row{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:48px;padding:0 16px;font-size:16px;text-align:left}
+button.lng-row:hover{background:rgba(255,255,255,.05)}
+button.lng-row:focus-visible,.lng-x:focus-visible,.lng-back:focus-visible{outline:2px solid #8fc2ff;outline-offset:-2px}
+.lng-row .ck{display:flex;flex:none}
+.lng-x{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;color:var(--text-2);position:relative}
+.lng-x::before{content:"";position:absolute;inset:-4px}
+.lng-x:hover{background:var(--surf-2);color:#fff}
+.lng-val{color:var(--text-2);font-size:15px;flex:none}
+.lng-back{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 6px;margin:0 0 6px;color:var(--text);font-size:16px;font-weight:500}
+.lng-srch{margin:0 0 10px}
+.lng-list{max-height:min(56vh,520px);overflow-y:auto}

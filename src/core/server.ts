@@ -118,6 +118,8 @@ export function serverBackend(base: string, token?: string): Backend {
     gifFavorites: () => call<Gif[]>("GET", "/gifs/favorites"),
     addGifFavorite: g => call<Gif[]>("POST", "/gifs/favorites", g),
     removeGifFavorite: gif => call<Gif[]>("DELETE", `/gifs/favorites/${id(gif)}`),
+    chatTags: () => call<Record<string, string[]>>("GET", "/chat-tags"),
+    setChatTags: (chatId, tags) => call<string[]>("PUT", `/chat-tags/${id(chatId)}`, { tags }),
     translate: (text, to) => call<{ text: string; from: string }>("POST", "/translate", { text, to }),
     seenStickers: () => call<SavedSticker[]>("GET", "/stickers/seen").then(fixStickers),
     sendSeenSticker: (chatId, msgId, pf) => call<Message>("POST", `/chats/${id(chatId)}/sticker`, { msg: msgId, ...(pf ? { pf } : {}) }).then(fixMsg),

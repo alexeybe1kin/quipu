@@ -2,8 +2,8 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { goTab, openSheet, setFolder, setList, toggleEm } from "../state/actions";
-import { appsOn, cx, visibleChats } from "../state/selectors";
-import { useStore } from "../state/store";
+import { appsOn, cx, searchText, visibleChats } from "../state/selectors";
+import { setState, useStore } from "../state/store";
 import type { ChatView, Folder } from "../state/store";
 import type { ChatListDef } from "../core/types";
 import { MyPhoto } from "./Avatar";
@@ -99,7 +99,9 @@ function ArchivedList() {
 export function ChatList() {
   const s = useStore();
   const waiting = s.chats.filter(c => c.flag && WAITING.has(c.flag) && !c.archived);
-  if (s.folder === "archived") return <ArchivedList />;
+  const q = searchText(s.q);
+  const shown = visibleChats(s);
+  if (s.folder === "archived" && !q) return <ArchivedList />;
   return (
     <div className="scroll" id="list">
       <div className="top">
@@ -109,17 +111,18 @@ export function ChatList() {
           <AppsMenu />
           <button className="gc glass press" onClick={() => openSheet("new")} aria-label="New message"><Icon n="plus" /></button>
         </header>
-        <label className="srch"><Icon n="search" c="s20" /><input placeholder="Search chats" aria-label="Search chats" />
+        <label className="srch"><Icon n="search" c="s20" /><input placeholder="Search chats and tags" aria-label="Search chats and tags" value={s.q} onChange={e => setState({ q: e.target.value })} />
+          {s.q ? <button className="sortb" onClick={e => { e.preventDefault(); setState({ q: "" }); }} aria-label="Clear search"><Icon n="close" c="s20" /></button> : null}
           <button className="sortb" onClick={e => { e.preventDefault(); openSheet("sort"); }} aria-label="Sort"><Icon n="sort" c="s20" /></button></label>
         <Segments />
       </div>
       <LiveCapsule open={s.emOpen} onToggle={toggleEm} />
       <ModeBanner /><BridgeBanner />
-      {waiting.length ? <button className="waitline" onClick={() => openSheet("attn")}><Icon n="clock" c="s18" />
+      {!q && waiting.length ? <button className="waitline" onClick={() => openSheet("attn")}><Icon n="clock" c="s18" />
         <span><b>{waiting.length} waiting on you</b> · {waiting.map(c => c.name).join(", ")}</span><Icon n="chev" c="s18 rot" /></button> : null}
-      {s.folder === "all" && !s.list && !s.pfOff.length ? <ArchivedRow /> : null}
-      {visibleChats(s).map(c => <ChatRow key={c.id} c={c} />)}
-      <p className="hint">Swipe a chat to mark read or mute. Hold it for more</p>
+      {!q && s.folder === "all" && !s.list && !s.pfOff.length ? <ArchivedRow /> : null}
+      {shown.map(c => <ChatRow key={c.id} c={c} />)}
+      <p className="hint">{q ? (shown.length ? "Found by name or tag" : "No chat with that name or tag") : "Swipe a chat to mark read or mute. Hold it for more"}</p>
     </div>
   );
 }

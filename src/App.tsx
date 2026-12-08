@@ -1,5 +1,5 @@
 /* Quipu app shell: left pane (tab screen + tab bar), right pane (open chat, else Home or AI on wide screens), sheets and toast. */
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { init } from "./state/actions";
 import { chatById, cx } from "./state/selectors";
 import { setState, useStore } from "./state/store";
@@ -15,6 +15,7 @@ import { Profile } from "./ui/Profile";
 import { Settings } from "./ui/Settings";
 import { SettingsPage } from "./ui/SettingsPage";
 import { LockScreen } from "./ui/LockScreen";
+import { Setup, markSetupDone, setupDone } from "./ui/Setup";
 import { Sheets } from "./ui/Sheets";
 import { TabBar } from "./ui/TabBar";
 import { Toast } from "./ui/Toast";
@@ -24,6 +25,7 @@ import { useEscape, useGlassLight, useWide } from "./ui/hooks";
 export default function App() {
   const s = useStore();
   const wide = useWide();
+  const [setup, setSetup] = useState(() => !setupDone());
   useGlassLight();
   useEscape();
   useEffect(() => { void init(); void listenForSaves(); }, []);
@@ -44,6 +46,7 @@ export default function App() {
       </div>
       <div id="layer"><Sheets wide={wide} /><Toast /></div>
       <Viewer />
+      {setup ? <Setup onDone={() => { markSetupDone(); setSetup(false); }} /> : null}
       <LockScreen />
     </>
   );
