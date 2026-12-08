@@ -15,6 +15,8 @@ import { Profile } from "./ui/Profile";
 import { Settings } from "./ui/Settings";
 import { SettingsPage } from "./ui/SettingsPage";
 import { LockScreen } from "./ui/LockScreen";
+import { connState, pickDemo } from "./core/conn";
+import { ServerGate } from "./ui/ServerForm";
 import { Setup, markSetupDone, setupDone } from "./ui/Setup";
 import { Sheets } from "./ui/Sheets";
 import { TabBar } from "./ui/TabBar";
@@ -28,12 +30,14 @@ export default function App() {
   const [setup, setSetup] = useState(() => !setupDone());
   useGlassLight();
   useEscape();
-  useEffect(() => { void init(); void listenForSaves(); }, []);
+  const [conn, setConn] = useState(() => connState().k !== "ask"); // false: no server yet, the connect screen shows
+  useEffect(() => { if (conn) { void init(); void listenForSaves(); } }, [conn]);
   /* Wide: Home and AI live in the right pane, not in the tab bar (e.g. after the window grows from phone width). */
   useEffect(() => { if (wide && (s.tab === "home" || s.tab === "ai")) setState({ pane: s.tab, tab: "chats" }); }, [wide, s.tab]);
 
   const tab = wide && (s.tab === "home" || s.tab === "ai") ? "chats" : s.tab;
   const c = chatById(s, s.open);
+  if (!conn) return <ServerGate onDone={() => setConn(true)} onDemo={() => { pickDemo(); setConn(true); }} />;
   if (!s.ready) return <div className="boot" role="status" aria-label="Opening Quipu"><Logo size={72} /></div>;
   const screen = tab === "chats" ? <ChatList /> : tab === "home" ? <Home inPane={false} /> : tab === "ai" ? <AiScreen inPane={false} />
     : tab === "settings" ? (s.page && !wide ? <SettingsPage wide={false} /> : <Settings />) : <Profile />;

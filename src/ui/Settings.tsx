@@ -17,6 +17,7 @@ import { Logo } from "./Logo";
 import { Icon, PF, Pfb } from "./Icons";
 import type { IconName } from "./Icons";
 import { Toggle } from "./SRow";
+import { serverLabel } from "./ServerPage";
 
 const NOTIFY_LABEL: Record<NotifyState, string> = {
   on: "On. They follow your Modes",
@@ -98,6 +99,7 @@ export function Settings() {
       <div className="grp"><button className="mycard" onClick={() => goTab("profile")}><MyPhoto />
         <span><b>{s.me.name}</b><span>{s.me.about || `${s.modes.offline ? "appear offline" : "online"} · ${r.name}`}</span></span></button></div>
       <div className="grp">
+        <Row k="server" sq="home" t="Server" d={serverLabel()} />
         <Row k="apps" sq="link" t="Connected apps" d={apps}
           extra={<span className="lgs">{linked.map(b => <Pfb key={b.pf} pf={b.pf} size={22} cls={isDown(s, b.pf) ? "off" : ""} />)}</span>} />
         <button className="srow" onClick={() => void toggleNotify()} disabled={notify === "unsupported" || notify === "blocked"}>

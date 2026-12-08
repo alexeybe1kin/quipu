@@ -21,3 +21,8 @@
 .su-next{min-width:128px;height:48px;padding:0 24px;border-radius:24px;background:var(--text);color:#000;font-size:16px;font-weight:600}
 .su-next:disabled{opacity:.5}
 .su-next:focus-visible,.su-skip:focus-visible,.su-back:focus-visible{outline:2px solid #8fc2ff;outline-offset:2px}
+/* Server address and key (connect screen, Settings > Server) */
+.srv{display:flex;flex-direction:column;gap:14px}
+.spage-body .srv{margin:4px 16px}
+.srv .su-next{align-self:flex-start;margin-top:4px}
+.srv-err{margin:0;color:var(--red-t);font-size:14px;line-height:1.4}

@@ -5,6 +5,7 @@
    or in the background. With the web app closed, social-core pushes through the browser's push service
    (public/sw.js shows it); the desktop app keeps running in the tray instead; the Android app keeps a
    connection to the server in a small service (QuipuConnection.kt) that shows the server's notifications. */
+import { currentConn } from "../core/conn";
 import type { Message } from "../core/types";
 import { getBackend } from "../core/backend";
 import { KIND_LABEL } from "../ui/format";
@@ -21,8 +22,8 @@ const onAndroid = () => inTauri() && /Android/.test(navigator.userAgent);
 async function androidService(on: boolean): Promise<void> {
   if (!onAndroid()) return;
   const { invoke } = await import("@tauri-apps/api/core");
-  const env = import.meta.env;
-  await invoke("push_service", { on, url: (env.VITE_QUIPU_SERVER as string | undefined) ?? "", token: (env.VITE_QUIPU_TOKEN as string | undefined) ?? "" })
+  const conn = currentConn();
+  await invoke("push_service", { on, url: conn?.url ?? "", token: conn?.token ?? "" })
     .catch(() => { /* the app still notifies while open */ });
 }
 

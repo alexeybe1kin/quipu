@@ -21,7 +21,7 @@ export type Folder = "all" | "unread" | "groups" | "archived";
 export type SortKey = "importance" | "recent" | "unread";
 export type SheetKind = "modes" | "person" | "contact" | "row" | "chatmenu" | "sched" | "block" | "sort" | "attn" | "apps" | "prios" | "new" | "info" | "list" | "addlist" | "editme" | "memenu" | "group" | "ai" | "fwd" | "check" | "savefor" | "saved";
 /** A Settings page: full screen on phones, the right pane on wide screens. `back` is the page Back returns to. */
-export type PageKind = "apps" | "modes" | "ai" | "keys" | "lock" | "prios" | "folders" | "list" | "privacy" | "emergency" | "streak" | "streakChat" | "lang";
+export type PageKind = "apps" | "modes" | "ai" | "keys" | "lock" | "prios" | "folders" | "list" | "privacy" | "emergency" | "streak" | "streakChat" | "lang" | "server";
 export interface PageState { k: PageKind; id?: string; back?: PageKind }
 export interface SheetState { k: SheetKind; id?: string; msg?: string }
 export interface ToastState { id: number; text: string; undo: boolean }

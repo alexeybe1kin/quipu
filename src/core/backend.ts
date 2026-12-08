@@ -1,3 +1,4 @@
+import { currentConn } from "./conn";
 import type { SavedSticker, ScamCheck, GuardResult, CheckState, NewPerson, MatchAsk, RecapState, Saved, BlockScope, Bridge, Chat, ChatListDef, Clip, Contact, MessageInfo, ContactCandidate, LoginStep, Message, Modes, Platform, ServerEvent, Me, AppMe, AiChange, AiConfig, AiTurn, Gif, KeyInfo, ChatFlags, EmergencyEntry, StreakState, StreakConf, StreakChatChange } from "./types";
 
 /**
@@ -141,15 +142,15 @@ export interface Backend {
 
 let current: Backend | null = null;
 
-/** VITE_QUIPU_SERVER set (e.g. http://quipu-home:8787) -> server backend, otherwise the mock. */
+/** A server (typed on this device, or the one this build came with: core/conn.ts) -> server backend, otherwise the mock. */
 /** What goes with a sent file: its name, a caption, a picture's size, and the app to send through. */
 export interface FileOpts { name: string; text?: string; w?: number; h?: number; pf?: Platform }
 
 export async function getBackend(): Promise<Backend> {
   if (current) return current;
-  const url = import.meta.env.VITE_QUIPU_SERVER as string | undefined;
-  current = url
-    ? (await import("./server")).serverBackend(url, import.meta.env.VITE_QUIPU_TOKEN as string | undefined)
+  const conn = currentConn();
+  current = conn
+    ? (await import("./server")).serverBackend(conn.url, conn.token || undefined)
     : (await import("./mock")).mockBackend();
   return current;
 }
