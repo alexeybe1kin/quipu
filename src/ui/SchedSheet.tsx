@@ -4,11 +4,13 @@ import { useState } from "react";
 import { schedCancel, schedEdit, schedNow, schedule, setDraft } from "../state/chatActions";
 import { useStore } from "../state/store";
 import type { ChatView } from "../state/store";
-import { SRow, Toggle } from "./SRow";
+import { SRow } from "./SRow";
+import { Icon } from "./Icons";
 import type { IconName } from "./Icons";
-import { askFor, beforePrefs, durLabel, saveBeforePrefs } from "../state/typing";
-import type { BeforePrefs } from "../state/typing";
-import { TypingTimeline } from "./TypingTimeline";
+import { askFor, beforePrefs, durLabel, saveBeforePrefs, useAutoPlan } from "../state/typing";
+import type { BeforePrefs, TypingMode } from "../state/typing";
+import { TypingAuto, TypingCustom } from "./TypingTimeline";
+import { cx } from "../state/selectors";
 import type { TypingAsk } from "../core/types";
 import { inSentence } from "./format";
 
@@ -61,10 +63,13 @@ function Picker({ c, now, ask }: { c: ChatView; now: Date; ask?: TypingAsk }) {
   );
 }
 
+const MODES: [TypingMode, string][] = [["off", "Off"], ["auto", "Auto"], ["custom", "Custom"]];
+
 export function SchedSheet({ c }: { c: ChatView }) {
   const { draft } = useStore();
   const [typ, setTyp] = useState(beforePrefs);
   const setTyping = (p: BeforePrefs) => { setTyp(p); saveBeforePrefs(p); };
+  const auto = useAutoPlan(draft, typ.mode === "auto");
   const m = c.msgs.find(x => x.sched);
   if (m && !draft) return (
     <>
@@ -75,7 +80,7 @@ export function SchedSheet({ c }: { c: ChatView }) {
     </>
   );
   const now = new Date();
-  const ask = askFor(typ);
+  const ask = draft.trim() || typ.mode === "custom" ? askFor(typ, draft, auto.plan) : undefined;
   const after = ask ? new Date(now.getTime() + (ask.secs + 3) * 1000) : null;
   return (
     <>
@@ -83,9 +88,14 @@ export function SchedSheet({ c }: { c: ChatView }) {
       <label className="lsname schedmsg"><span>Message to {c.name}</span>
         <textarea value={draft} rows={3} dir="auto" placeholder="Write the message here" autoFocus={!draft} onChange={e => setDraft(e.target.value)} aria-label="Message" /></label>
       <Picker c={c} now={now} ask={ask} />
-      <SRow icon="pencil" t="Show typing first" d={ask ? `For ${durLabel(ask.secs)} before it arrives` : "Nothing shows before it arrives"}
-        onClick={() => setTyping({ ...typ, on: !typ.on })} right={<Toggle on={typ.on} />} />
-      {typ.on ? <TypingTimeline name={c.name} draft={draft} p={typ} set={setTyping} /> : null}
+      <div className="tymode"><span className="sq"><Icon n="pencil" /></span>
+        <span><div className="t">Typing mode</div>
+          <div className="d">{ask ? `${c.name} sees you typing for ${durLabel(ask.secs)}, then it arrives` : typ.mode === "off" ? "The message just arrives" : "Write the message to see the plan"}</div></span>
+        <div className="seg" role="radiogroup" aria-label="Typing mode">
+          {MODES.map(([k, t]) => <button key={k} role="radio" aria-checked={typ.mode === k} className={cx(typ.mode === k && "on")} onClick={() => setTyping({ ...typ, mode: k })}>{t}</button>)}</div>
+      </div>
+      {typ.mode === "auto" ? <TypingAuto secs={ask?.secs ?? 0} pauses={ask?.pauses ?? []} why={auto.plan?.why ?? ""} loading={auto.loading} empty={!draft.trim()} /> : null}
+      {typ.mode === "custom" ? <TypingCustom p={typ} set={setTyping} /> : null}
       {ask && after ? <SRow icon="send" t="Start typing now" d={`The message goes out in ${durLabel(ask.secs)}`} onClick={() => schedule(c.id, rfc3339(after), whenLabel(after, now), ask)} /> : null}
       <p className="sd schedor">Or wait for {c.group ? "someone" : c.name}</p>
       {WAITS.map(([k, icon, t, d]) => <SRow key={k} icon={icon} t={t} d={ask ? `${d}, after ${durLabel(ask.secs)} of typing` : d} onClick={() => schedule(c.id, `when:${k}`, t, ask)} />)}

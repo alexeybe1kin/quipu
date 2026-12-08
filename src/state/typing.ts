@@ -1,6 +1,6 @@
 /* "Typing…" shown to the other person: live while you really write (only when you appear online), a show
    you start by hand, and the show that plays before a scheduled message. The server does the showing. */
-import { useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { getBackend } from "../core/backend";
 import type { TypingAsk } from "../core/types";
 import { toast } from "./actions";
@@ -46,11 +46,12 @@ export function durLabel(secs: number): string {
 
 /* ---------- What you chose for scheduled messages (kept on this device) ---------- */
 export type Pause = [number, number];
-/** Typing before a scheduled message: on or off, how long overall, and where it stops in between. */
-export interface BeforePrefs { on: boolean; secs: number; pauses: Pause[] }
-/** The lengths the slider stops at, in seconds. */
-export const LENGTHS = [10, 15, 20, 30, 45, 60, 90, 120, 180, 240, 300, 420, 600];
-const KEY = "quipu.schedTyping2", MIN_PAUSE = 1;
+export type TypingMode = "off" | "auto" | "custom";
+/** Typing before a scheduled message. `secs` and `pauses` are the Custom plan; Auto asks the server. */
+export interface BeforePrefs { mode: TypingMode; secs: number; pauses: Pause[] }
+export const MAX_TYPING_SECS = 15 * 60;
+const KEY = "quipu.schedTyping3", MIN_PAUSE = 1;
+const MODES: TypingMode[] = ["off", "auto", "custom"];
 
 /** Pauses in order, inside the show (a second of typing stays at each end), joined where they touch. */
 export function tidyPauses(list: Pause[], secs: number): Pause[] {
@@ -67,34 +68,55 @@ export function tidyPauses(list: Pause[], secs: number): Pause[] {
 /** The same shape at another length. */
 export const scalePauses = (list: Pause[], from: number, to: number): Pause[] => tidyPauses(list.map(([a, b]): Pause => [a * to / from, b * to / from]), to);
 
-/** Believable pauses for a length: one every 10 to 25 seconds, the way someone deletes and writes again. */
-export function suggestPauses(secs: number): Pause[] {
-  const out: Pause[] = [];
-  const unit = Math.max(1, secs / 20);
-  for (let t = unit * (4 + Math.random() * 3); t < secs - unit * 4; t += unit * (5 + Math.random() * 4)) {
-    const len = unit * (1.5 + Math.random() * 2);
-    out.push([t, t + len]);
-    t += len;
-  }
-  return tidyPauses(out, secs);
-}
-
 export function beforePrefs(): BeforePrefs {
   try {
     const p = JSON.parse(localStorage.getItem(KEY) || "{}") as Partial<BeforePrefs>;
-    const secs = typeof p.secs === "number" && LENGTHS.includes(p.secs) ? p.secs : 20;
-    return { on: p.on === true, secs, pauses: tidyPauses(Array.isArray(p.pauses) ? p.pauses : [], secs) };
-  } catch { return { on: false, secs: 20, pauses: [] }; }
+    const secs = typeof p.secs === "number" && p.secs >= 5 && p.secs <= MAX_TYPING_SECS ? Math.round(p.secs) : 30;
+    return { mode: MODES.includes(p.mode as TypingMode) ? p.mode as TypingMode : "off", secs, pauses: tidyPauses(Array.isArray(p.pauses) ? p.pauses : [], secs) };
+  } catch { return { mode: "off", secs: 30, pauses: [] }; }
 }
 export function saveBeforePrefs(p: BeforePrefs): void { try { localStorage.setItem(KEY, JSON.stringify(p)); } catch { /* private mode */ } }
 
-/** The show to ask the server for, or undefined when typing is off. */
-export function askFor(p: BeforePrefs): TypingAsk | undefined {
-  return p.on ? { secs: p.secs, rewrite: false, pauses: p.pauses } : undefined;
-}
-
 /** 75 → "1:15". */
 export const clock = (secs: number): string => `${Math.floor(secs / 60)}:${String(Math.round(secs) % 60).padStart(2, "0")}`;
+/** "1:15", "75" or "1m 15" → 75; null when it is not a time. */
+export function parseClock(text: string): number | null {
+  const m = /^\s*(?:(\d{1,2})\s*[:.m]\s*)?(\d{1,3})\s*s?\s*$/.exec(text);
+  return m ? Number(m[1] ?? 0) * 60 + Number(m[2]) : null;
+}
+
+/* ---------- Auto: the server works the plan out from the message ---------- */
+export interface AutoPlan { text: string; secs: number; pauses: Pause[]; why: string }
+const AUTO_WAIT_MS = 700;
+
+/** The plan when the server cannot be asked: from the length alone, steady. */
+const localPlan = (text: string): AutoPlan => ({ text, secs: Math.min(600, Math.max(8, Math.round(8 + text.length / 2))), pauses: [], why: "From the length of the message" });
+
+/** The Auto plan for the text being written: asked a moment after the last key. `loading` while the answer is on its way. */
+export function useAutoPlan(text: string, on: boolean): { plan: AutoPlan | null; loading: boolean } {
+  const [plan, setPlan] = useState<AutoPlan | null>(null);
+  const t = text.trim();
+  useEffect(() => {
+    if (!on || !t) return;
+    let live = true;
+    const timer = window.setTimeout(() => {
+      getBackend().then(b => b.suggestTyping(t))
+        .then(r => { if (live) setPlan({ text: t, secs: r.secs, pauses: tidyPauses(r.pauses, r.secs), why: r.why }); })
+        .catch(() => { if (live) setPlan(localPlan(t)); });
+    }, AUTO_WAIT_MS);
+    return () => { live = false; window.clearTimeout(timer); };
+  }, [t, on]);
+  const fresh = on && plan?.text === t ? plan : null;
+  return { plan: fresh, loading: on && !!t && !fresh };
+}
+
+/** The show to ask the server for, or undefined when typing is off. Auto with no answer yet goes by the length. */
+export function askFor(p: BeforePrefs, text: string, auto: AutoPlan | null): TypingAsk | undefined {
+  if (p.mode === "off") return undefined;
+  if (p.mode === "custom") return { secs: p.secs, rewrite: false, pauses: p.pauses };
+  const plan = auto ?? localPlan(text.trim());
+  return { secs: plan.secs, rewrite: false, pauses: plan.pauses };
+}
 
 /* ---------- A show started by hand ---------- */
 let shows: Record<string, number> = {};

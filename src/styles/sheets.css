@@ -162,17 +162,27 @@ ol.lnote{padding-left:22px}
 .tags-more button:hover{background:rgba(255,255,255,.08);color:#fff}
 .tags-note{margin:8px 0 0;color:var(--text-2);font-size:13px}
 @media (pointer:coarse){.tags-more button{height:40px}}
-/* Typing timeline (Send later) */
-.tyl{margin:2px 20px 10px;padding:14px;border-radius:18px;background:var(--surf)}
-.tyl-top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:15px;color:var(--text-2)}
-.tyl-top b{color:var(--text);font-weight:500}
-.tyl-len{width:100%;margin:10px 0 14px;accent-color:#fff}
-.tyl-bar{position:relative;height:44px;border-radius:12px;background:rgba(255,255,255,.88);overflow:hidden;cursor:crosshair;touch-action:none;user-select:none}
-.tyl-off{position:absolute;top:0;bottom:0;min-width:3px;background:repeating-linear-gradient(135deg,#1e1e21 0 6px,#2a2a2e 6px 12px);box-shadow:inset 1px 0 0 #000,inset -1px 0 0 #000}
-.tyl-off.live{opacity:.75}
-.tyl-end{position:absolute;right:0;top:0;bottom:0;width:30px;display:grid;place-items:center;color:#000;pointer-events:none}
-.tyl-axis{display:flex;justify-content:space-between;margin-top:5px;font-size:12px;color:var(--text-2);font-variant-numeric:tabular-nums}
-.tyl-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
-.tyl-chip{display:inline-flex;align-items:center;gap:4px;height:32px;padding:0 8px 0 11px;border-radius:16px;background:var(--surf-2);font-size:13.5px;font-variant-numeric:tabular-nums}
-.tyl-chip svg{color:var(--text-2)}
-.tyl-note{margin-top:10px;font-size:13px;line-height:1.35;color:var(--text-2)}
+/* Typing mode and its timeline (Send later) */
+.tymode{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:6px 0 2px;padding:8px 20px}
+.tymode>span:nth-child(2){flex:1 1 150px;min-width:0}
+.tymode .t{font-size:16px}
+.tymode .d{font-size:13.5px;color:var(--text-2)}
+.tymode .seg{flex:none;margin-left:auto;background:var(--surf)}
+.tymode .seg button{height:34px;font-size:14px;padding:0 12px}
+.tyl{margin:2px 20px 10px;padding:12px 14px 14px;border-radius:18px;background:var(--surf);display:flex;flex-direction:column;gap:10px}
+.tyl.wait .tyl-wrap{opacity:.4}
+.tyl-row{display:flex;align-items:center;gap:8px;min-height:36px;font-size:15px}
+.tyl-row>span{flex:1;min-width:0;color:var(--text-2)}
+.tyl-row b{font-weight:500;font-size:17px;font-variant-numeric:tabular-nums}
+.tyl-row em,.tyl-row i{font-style:normal;font-size:13px;color:var(--text-2)}
+.tyl-time{width:64px;height:36px;border-radius:10px;background:var(--surf-2);color:inherit;font:inherit;font-size:16px;font-variant-numeric:tabular-nums;text-align:center;border:1px solid transparent;outline:none}
+.tyl-time:focus-visible{border-color:var(--text-2)}
+.tyl-x{width:32px;height:32px;color:var(--text-2)}
+.tyl-wrap{display:flex;align-items:center;gap:8px;transition:opacity .2s}
+.tyl-bar{position:relative;flex:1;height:26px;border-radius:13px;background:var(--surf-2)}
+.tyl-bar.edit{cursor:crosshair;touch-action:none;user-select:none}
+.tyl-on{position:absolute;top:5px;bottom:5px;min-width:4px;border-radius:8px;background:#fff;margin:0 1px;transition:left .2s,width .2s}
+.tyl-bar.edit:active .tyl-on{transition:none}
+.tyl-end{flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:#fff;color:#000}
+.tyl-add{align-self:flex-start;display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 14px 0 10px;border-radius:18px;background:var(--surf-2);font-size:14.5px;font-weight:500}
+.tyl-note{font-size:13px;line-height:1.35;color:var(--text-2)}

@@ -250,8 +250,62 @@ async fn stop(State(app): State<Arc<App>>, Path(id): Path<String>) -> Res<Json<S
     Ok(Json(ShowState { until: None }))
 }
 
+/* ---------- Automatic: a plan worked out from the message ---------- */
+
+const SUGGEST: &str = "Someone is about to send this chat message. Decide how long a real person would spend writing it and how much they would stop and start (delete, think, write again). A quick casual line takes 5 to 20 seconds with no stops. A normal message takes about half a second per character. Heavy messages (an apology, a confession, bad news, a breakup, asking for something hard) take much longer than their length, up to 10 minutes, with many stops. The message can be in any language. Answer with JSON only: {\"secs\": <5 to 900>, \"stops\": <0 none, 1 a few, 2 some, 3 many>, \"why\": \"<at most 8 plain English words, like: An apology, written slowly>\"}";
+const MAX_SUGGEST_TEXT: usize = 2000;
+
+/// How long writing a text takes when no model can say: about half a second a character.
+fn plain_secs(text: &str) -> u32 { (8 + text.chars().count() as u32 / 2).clamp(8, 600) }
+
+/// Pauses for a show: `stops` 0 none … 3 many. Each lies inside the show with typing around it.
+pub fn spread(secs: u32, stops: u32, seed: u64) -> Vec<[u32; 2]> {
+    if stops == 0 || secs < 12 { return Vec::new() }
+    let mut x = seed | 1;
+    let mut pick = |lo: u32, hi: u32| { x ^= x << 13; x ^= x >> 7; x ^= x << 17; lo + (x % u64::from(hi - lo + 1)) as u32 };
+    // The gap between pauses: shorter with more stops, and never so short that a long show has too many.
+    let gap = [22u32, 14, 9][(stops.min(3) - 1) as usize].max(secs / 20);
+    let (mut out, mut t) = (Vec::new(), pick(gap / 2, gap));
+    loop {
+        let len = pick(2, 2 + stops.min(3) * 2).max(secs / 60);
+        if t + len + 4 > secs || out.len() >= MAX_PAUSES { break }
+        out.push([t, t + len]);
+        t += len + pick(gap * 2 / 3, gap * 4 / 3);
+    }
+    out
+}
+
+#[derive(Deserialize)]
+struct SuggestBody { text: String }
+#[derive(Serialize)]
+struct Suggested { secs: u32, pauses: Vec<[u32; 2]>, why: String, ai: bool }
+
+/// Reads the model's answer: (seconds, stops, why).
+fn read_plan(reply: &str) -> Option<(u32, u32, String)> {
+    let v: serde_json::Value = serde_json::from_str(crate::emergency::first_object(reply)?).ok()?;
+    let secs = u32::try_from(v["secs"].as_u64()?).ok()?.clamp(5, MAX_SECS);
+    let stops = v["stops"].as_u64().unwrap_or(1).min(3) as u32;
+    Some((secs, stops, v["why"].as_str().unwrap_or_default().trim().chars().take(60).collect()))
+}
+
+/// `POST /v1/typing/suggest {text}`: how long to show typing for this message, and where to pause.
+async fn suggest(State(app): State<Arc<App>>, Json(b): Json<SuggestBody>) -> Res<Json<Suggested>> {
+    let text: String = b.text.trim().chars().take(MAX_SUGGEST_TEXT).collect();
+    if text.is_empty() { return Err(bad("Write the message first")) }
+    let seed = when::now_ms() as u64;
+    let conf = crate::ai_model::load(&app);
+    let plan = if conf.ready() {
+        match crate::emergency::ask_model(&conf, SUGGEST, &text).await { Ok(r) => read_plan(&r), Err(e) => { tracing::warn!("typing suggest: {e}"); None } }
+    } else { None };
+    Ok(Json(match plan {
+        Some((secs, stops, why)) => Suggested { secs, pauses: spread(secs, stops, seed), why, ai: true },
+        None => { let secs = plain_secs(&text); Suggested { secs, pauses: spread(secs, 1, seed), why: "From the length of the message".into(), ai: false } }
+    }))
+}
+
 pub fn routes() -> Router<Arc<App>> {
     Router::new()
+        .route("/v1/typing/suggest", post(suggest))
         .route("/v1/chats/{id}/typing", post(live))
         .route("/v1/chats/{id}/typing/show", post(show).get(show_state).delete(stop))
 }
@@ -280,6 +334,29 @@ mod tests {
         }
         assert!(pattern(600, true, 5).iter().filter(|s| !s.0).count() >= 3, "a long show has several pauses");
         assert!(pattern(600, true, 5).iter().any(|s| !s.0 && s.1 >= 15), "and a long one among them");
+    }
+
+    #[test]
+    fn spread_pauses_fit_the_show() {
+        assert!(spread(300, 0, 1).is_empty());
+        assert!(spread(8, 3, 1).is_empty());
+        for secs in [12, 20, 60, 300, 900] { for stops in 1..=3 { for seed in [1u64, 77, 123_456] {
+            let ps = spread(secs, stops, seed);
+            assert!(ps.len() <= MAX_PAUSES);
+            assert!(ps.iter().all(|p| p[0] >= 1 && p[0] < p[1] && p[1] + 4 <= secs), "{secs}s {stops} {ps:?}");
+            assert!(ps.windows(2).all(|w| w[0][1] < w[1][0]), "in order, apart");
+            assert!(Ask { secs, rewrite: false, pauses: ps }.check().is_ok());
+        } } }
+        assert!(spread(120, 3, 5).len() > spread(120, 1, 5).len());
+    }
+
+    #[test]
+    fn reads_a_plan_and_keeps_it_in_range() {
+        assert_eq!(read_plan("ok {\"secs\": 240, \"stops\": 3, \"why\": \"An apology\"}"), Some((240, 3, "An apology".into())));
+        assert_eq!(read_plan("{\"secs\": 99999, \"stops\": 9}"), Some((MAX_SECS, 3, String::new())));
+        assert_eq!(read_plan("{\"secs\": 1}").unwrap().0, 5);
+        assert_eq!(read_plan("no"), None);
+        assert_eq!(plain_secs("hey"), 9);
     }
 
     #[test]

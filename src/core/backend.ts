@@ -1,5 +1,5 @@
 import { currentConn } from "./conn";
-import type { DateNote, TypingAsk, SpeechConfig, SpeechChange, Dictated, Heard, SavedSticker, StickerSearch, StickerTagStatus, ScamCheck, GuardResult, CheckState, NewPerson, MatchAsk, RecapState, Saved, BlockScope, Bridge, Chat, ChatListDef, Clip, Contact, MessageInfo, ContactCandidate, LoginStep, Message, Modes, Platform, ServerEvent, Me, AppMe, AiChange, AiConfig, AiTurn, Gif, KeyInfo, ChatFlags, EmergencyEntry, StreakState, StreakConf, StreakChatChange } from "./types";
+import type { DateNote, TypingAsk, TypingPlan, SpeechConfig, SpeechChange, Dictated, Heard, SavedSticker, StickerSearch, StickerTagStatus, ScamCheck, GuardResult, CheckState, NewPerson, MatchAsk, RecapState, Saved, BlockScope, Bridge, Chat, ChatListDef, Clip, Contact, MessageInfo, ContactCandidate, LoginStep, Message, Modes, Platform, ServerEvent, Me, AppMe, AiChange, AiConfig, AiTurn, Gif, KeyInfo, ChatFlags, EmergencyEntry, StreakState, StreakConf, StreakChatChange } from "./types";
 
 /**
  * Everything the UI asks of the outside world goes through this interface.
@@ -38,6 +38,8 @@ export interface Backend {
   /** Shows "typing…" with no message; answers when it ends (Unix ms). `typingShow` reads it, null when none runs. */
   showTyping(chatId: string, ask: TypingAsk): Promise<number | null>;
   typingShow(chatId: string): Promise<number | null>;
+  /** How long typing should show for this message and where it pauses, judged from its length and what it says. */
+  suggestTyping(text: string): Promise<TypingPlan>;
   stopTyping(chatId: string): Promise<void>;
   /** Speech to text: its settings, a dictated recording made into clean text, the words of a voice message. */
   speechConfig(): Promise<SpeechConfig>;

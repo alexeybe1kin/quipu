@@ -1,70 +1,93 @@
-/* Typing before a scheduled message, drawn as a timeline: the bright parts are "typing…", the striped parts are
-   pauses. Drag on the bar to draw a pause, tap a pause to take it out. The slider sets the whole length. */
+/* Typing before a scheduled message, as a timeline: bright blocks are "typing…", the gaps between them are pauses,
+   and the arrow at the end is the message going out. In Custom you set the whole time and each pause exactly, or
+   drag on the bar to draw a pause; in Auto the bar only shows what the server worked out. */
 import { useRef, useState } from "react";
 import type { PointerEvent } from "react";
-import { LENGTHS, autoSecs, clock, durLabel, scalePauses, suggestPauses, tidyPauses } from "../state/typing";
+import { MAX_TYPING_SECS, clock, durLabel, parseClock, scalePauses, tidyPauses } from "../state/typing";
 import type { BeforePrefs, Pause } from "../state/typing";
 import { Icon } from "./Icons";
 
 const TAP_PX = 6;
-const nearest = (secs: number) => LENGTHS.reduce((best, n) => Math.abs(n - secs) < Math.abs(best - secs) ? n : best, LENGTHS[0]);
 
-export function TypingTimeline({ name, draft, p, set }: { name: string; draft: string; p: BeforePrefs; set: (p: BeforePrefs) => void }) {
+/** The bar. With `onDraw` it takes a drag (a new pause) and a tap on a pause (removes it). */
+export function TypingBar({ secs, pauses, onChange }: { secs: number; pauses: Pause[]; onChange?: (p: Pause[]) => void }) {
   const bar = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<{ x0: number; a: number; b: number } | null>(null);
-  const { secs, pauses } = p;
   const pct = (t: number) => `${(t / secs) * 100}%`;
   const secAt = (x: number) => {
     const r = bar.current?.getBoundingClientRect();
     return r ? Math.min(secs, Math.max(0, ((x - r.left) / r.width) * secs)) : 0;
   };
-  const setSecs = (n: number) => set({ ...p, secs: n, pauses: scalePauses(pauses, secs, n) });
-  const setPauses = (list: Pause[]) => set({ ...p, pauses: tidyPauses(list, secs) });
-
   const down = (e: PointerEvent<HTMLDivElement>) => {
     e.currentTarget.setPointerCapture(e.pointerId);
     const t = secAt(e.clientX);
     setDrag({ x0: e.clientX, a: t, b: t });
   };
-  const move = (e: PointerEvent<HTMLDivElement>) => { if (drag) setDrag({ ...drag, b: secAt(e.clientX) }); };
   const up = (e: PointerEvent<HTMLDivElement>) => {
-    if (!drag) return;
+    if (!drag || !onChange) return;
     setDrag(null);
     const t = secAt(e.clientX);
-    if (Math.abs(e.clientX - drag.x0) >= TAP_PX) { setPauses([...pauses, [drag.a, t]]); return; }
+    if (Math.abs(e.clientX - drag.x0) >= TAP_PX) { onChange(tidyPauses([...pauses, [drag.a, t]], secs)); return; }
     const hit = pauses.find(([a, b]) => t >= a && t <= b);
-    if (hit) { setPauses(pauses.filter(x => x !== hit)); return; }
-    const half = Math.max(0.5, secs / 16);
-    setPauses([...pauses, [t - half, t + half]]);
+    if (hit) onChange(pauses.filter(x => x !== hit));
   };
+  const shown = drag && Math.abs(drag.b - drag.a) >= 1 ? tidyPauses([...pauses, [drag.a, drag.b]], secs) : pauses;
+  const edges = [0, ...shown.flat(), secs];
+  const blocks = edges.reduce<Pause[]>((out, t, i) => (i % 2 ? [...out, [edges[i - 1], t]] : out), []);
+  const handlers = onChange ? { onPointerDown: down, onPointerMove: (e: PointerEvent<HTMLDivElement>) => { if (drag) setDrag({ ...drag, b: secAt(e.clientX) }); }, onPointerUp: up, onPointerCancel: () => setDrag(null) } : {};
+  return (
+    <div className="tyl-wrap">
+      <div className={onChange ? "tyl-bar edit" : "tyl-bar"} ref={bar} {...handlers} role="img"
+        aria-label={`Typing for ${durLabel(secs)} with ${pauses.length} ${pauses.length === 1 ? "pause" : "pauses"}`}>
+        {blocks.map(([a, b]) => <span key={a} className="tyl-on" style={{ left: pct(a), width: pct(b - a) }} />)}
+      </div>
+      <span className="tyl-end"><Icon n="send" c="s16" /></span>
+    </div>
+  );
+}
 
-  const live = drag && Math.abs(drag.b - drag.a) > 0 ? tidyPauses([[drag.a, drag.b]], secs)[0] : null;
-  const typed = secs - pauses.reduce((n, [a, b]) => n + b - a, 0);
-  const auto = nearest(autoSecs(draft));
+/** A time you type: "0:45", "1:30" or plain seconds. Kept when it is a time, put back when it is not. */
+function TimeField({ value, label, onSet }: { value: number; label: string; onSet: (secs: number) => void }) {
+  const [text, setText] = useState<string | null>(null);
+  const done = () => { const n = text === null ? null : parseClock(text); setText(null); if (n !== null && n !== value) onSet(n); };
+  return <input className="tyl-time" inputMode="numeric" value={text ?? clock(value)} aria-label={label}
+    onFocus={e => e.target.select()} onChange={e => setText(e.target.value)} onBlur={done} onKeyDown={e => { if (e.key === "Enter") e.currentTarget.blur(); }} />;
+}
+
+export function TypingCustom({ p, set }: { p: BeforePrefs; set: (p: BeforePrefs) => void }) {
+  const { secs, pauses } = p;
+  const setSecs = (n: number) => { const to = Math.min(MAX_TYPING_SECS, Math.max(5, n)); set({ ...p, secs: to, pauses: scalePauses(pauses, secs, to) }); };
+  const setPauses = (list: Pause[]) => set({ ...p, pauses: tidyPauses(list, secs) });
+  const edit = (i: number, side: 0 | 1, n: number) => setPauses(pauses.map((x, k): Pause => k !== i ? x : side === 0 ? [n, Math.max(n + 1, x[1])] : [Math.min(x[0], n - 1), n]));
+  const add = () => {
+    const from = pauses.length ? pauses[pauses.length - 1][1] + Math.max(2, Math.round(secs / 10)) : Math.round(secs / 3);
+    const len = Math.max(2, Math.round(secs / 12));
+    setPauses([...pauses, from + len < secs ? [from, from + len] : [Math.round(secs / 2), Math.round(secs / 2) + len]]);
+  };
   return (
     <div className="tyl">
-      <div className="tyl-top"><span>Typing for <b>{durLabel(secs)}</b></span>
-        {draft && auto !== secs ? <button className="mini" onClick={() => setSecs(auto)}>Fit the message ({durLabel(auto)})</button> : null}</div>
-      <input className="tyl-len" type="range" min={0} max={LENGTHS.length - 1} step={1} value={LENGTHS.indexOf(secs)}
-        onChange={e => setSecs(LENGTHS[Number(e.target.value)])} aria-label="How long typing shows" aria-valuetext={durLabel(secs)} />
-      <div className="tyl-bar" ref={bar} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => setDrag(null)}
-        role="img" aria-label={`Typing for ${durLabel(secs)} with ${pauses.length} ${pauses.length === 1 ? "pause" : "pauses"}`}>
-        {pauses.map(([a, b]) => <span key={a} className="tyl-off" style={{ left: pct(a), width: pct(b - a) }} />)}
-        {live ? <span className="tyl-off live" style={{ left: pct(live[0]), width: pct(live[1] - live[0]) }} /> : null}
-        <span className="tyl-end"><Icon n="send" c="s16" /></span>
-      </div>
-      <div className="tyl-axis"><span>0:00</span><span>{clock(secs / 2)}</span><span>{clock(secs)}</span></div>
-      <div className="tyl-chips">
-        {pauses.map(([a, b]) => (
-          <button key={a} className="tyl-chip" onClick={() => setPauses(pauses.filter(x => x[0] !== a))} aria-label={`Remove the pause from ${clock(a)} to ${clock(b)}`}>
-            {clock(a)}–{clock(b)}<Icon n="close" c="s16" /></button>
-        ))}
-        <button className="mini" onClick={() => setPauses(suggestPauses(secs))}>{pauses.length ? "Shuffle pauses" : "Add pauses for me"}</button>
-        {pauses.length ? <button className="mini" onClick={() => setPauses([])}>Clear</button> : null}
-      </div>
-      <p className="tyl-note">{pauses.length
-        ? `${name} sees typing start and stop ${pauses.length} ${pauses.length === 1 ? "time" : "times"} (${durLabel(Math.round(typed))} of typing), then the message arrives.`
-        : `${name} sees steady typing, then the message arrives. Drag on the bar to add a pause, tap a pause to remove it.`}</p>
+      <label className="tyl-row"><span>Typing time</span><TimeField value={secs} label="Typing time" onSet={setSecs} /><em>up to 15:00</em></label>
+      <TypingBar secs={secs} pauses={pauses} onChange={setPauses} />
+      {pauses.map(([a, b], i) => (
+        <div key={a} className="tyl-row"><span>Pause {i + 1}</span>
+          <TimeField value={a} label={`Pause ${i + 1} starts`} onSet={n => edit(i, 0, n)} /><i>to</i>
+          <TimeField value={b} label={`Pause ${i + 1} ends`} onSet={n => edit(i, 1, n)} />
+          <button className="ib tyl-x" onClick={() => setPauses(pauses.filter((_, k) => k !== i))} aria-label={`Remove pause ${i + 1}`}><Icon n="close" c="s18" /></button>
+        </div>
+      ))}
+      <button className="tyl-add" onClick={add}><Icon n="plus" c="s18" />Add a pause</button>
+      <p className="tyl-note">Type the times, or drag on the bar to draw a pause and tap a pause to remove it.</p>
+    </div>
+  );
+}
+
+export function TypingAuto({ secs, pauses, why, loading, empty }: { secs: number; pauses: Pause[]; why: string; loading: boolean; empty: boolean }) {
+  if (empty) return <div className="tyl"><p className="tyl-note">Write the message and Quipu works out how long typing shows and where it stops.</p></div>;
+  return (
+    <div className={loading ? "tyl wait" : "tyl"}>
+      <div className="tyl-row"><span>{loading ? "Reading the message…" : why || "Worked out from the message"}</span>
+        <b>{clock(secs)}</b><em>{pauses.length ? `${pauses.length} ${pauses.length === 1 ? "pause" : "pauses"}` : "no pauses"}</em></div>
+      <TypingBar secs={secs} pauses={pauses} />
     </div>
   );
 }

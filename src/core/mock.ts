@@ -266,6 +266,7 @@ export function mockBackend(): Backend {
     typing: async () => undefined,
     showTyping: async (_c, ask) => Date.now() + ask.secs * 1000,
     typingShow: async () => null,
+    suggestTyping: async text => { const secs = Math.min(600, 8 + Math.round(text.length / 2)); return { secs, pauses: secs > 20 ? [[Math.round(secs * 0.3), Math.round(secs * 0.42)], [Math.round(secs * 0.66), Math.round(secs * 0.74)]] : [], why: "From the length of the message", ai: false }; },
     stopTyping: async () => undefined,
     unschedule: async (chatId, msgId) => { chats = chats.map(c => (c.id === chatId ? { ...c, msgs: c.msgs.filter(m => m.id !== msgId) } : c)); },
     markRead: async chatId => { patch(chatId, { unread: 0 }); },

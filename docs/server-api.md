@@ -36,6 +36,7 @@ homeserver and the mautrix bridges. This file is the whole contract: the client 
 | POST | `/speech/dictate?lang=` | raw audio | `{ text, raw, tidied, lang }` | Dictation: the words, with filler sounds taken out by the AI model when one is set up |
 | POST | `/chats/{id}/messages/{mid}/transcript?lang=` | | `{ text, lang }` | The words of a voice message (kept after the first time) |
 | POST | `/chats/{id}/typing` | `{ on }` | 204 | The owner is writing (or stopped). Nothing goes out while they appear offline or a show runs |
+| POST | `/typing/suggest` | `{ text }` | `{ secs, pauses, why, ai }` | A typing plan for this message: the AI model judges how long a person would write it and how much they would stop and start (`ai: false`: no model, from the length alone) |
 | POST | `/chats/{id}/typing/show` | `{ secs, rewrite }` | `{ until }` | Shows "typing…" with no message. GET reads it (`until: null` when none), DELETE stops it |
 | POST | `/chats/{id}/read` | `{ receipt }` | 204 | `receipt: false` = mark read only in Quipu, no read receipt to the platform |
 | PATCH | `/chats/{id}` | `{ muted?, prio? }` | 204 | Quipu-side settings |

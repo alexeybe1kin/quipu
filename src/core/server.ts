@@ -1,6 +1,6 @@
 import type { Backend, FileOpts } from "./backend";
 import { showTestChats } from "./devMode";
-import type { DateNote, SpeechConfig, Dictated, Heard, SavedSticker, StickerSearch, StickerTagStatus, BlockScope, Bridge, Chat, ChatListDef, Clip, Contact, MessageInfo, ContactCandidate, LoginStep, AppMe, AiChange, AiConfig, Gif, Me, Message, Modes, Platform, ServerEvent, ScamCheck, GuardResult, NewPerson, MatchAsk, RecapState, Saved, MatchSide, CheckState, KeyInfo, EmergencyEntry, StreakState } from "./types";
+import type { DateNote, TypingPlan, SpeechConfig, Dictated, Heard, SavedSticker, StickerSearch, StickerTagStatus, BlockScope, Bridge, Chat, ChatListDef, Clip, Contact, MessageInfo, ContactCandidate, LoginStep, AppMe, AiChange, AiConfig, Gif, Me, Message, Modes, Platform, ServerEvent, ScamCheck, GuardResult, NewPerson, MatchAsk, RecapState, Saved, MatchSide, CheckState, KeyInfo, EmergencyEntry, StreakState } from "./types";
 
 /**
  * Backend that talks to social-core, the Quipu server on the home machine (Raspberry Pi).
@@ -103,6 +103,7 @@ export function serverBackend(base: string, token?: string): Backend {
     schedule: (chatId, text, at, typing) => call<Message>("POST", `/chats/${id(chatId)}/scheduled`, { text, at, ...(typing ? { typing } : {}) }),
     typing: (chatId, on) => call<void>("POST", `/chats/${id(chatId)}/typing`, { on }),
     showTyping: (chatId, ask) => call<{ until: number | null }>("POST", `/chats/${id(chatId)}/typing/show`, ask).then(r => r.until),
+    suggestTyping: text => call<TypingPlan>("POST", "/typing/suggest", { text }),
     typingShow: chatId => call<{ until: number | null }>("GET", `/chats/${id(chatId)}/typing/show`).then(r => r.until),
     stopTyping: chatId => call<{ until: number | null }>("DELETE", `/chats/${id(chatId)}/typing/show`).then(() => undefined),
     unschedule: (chatId, msgId) => call<void>("DELETE", `/chats/${id(chatId)}/scheduled/${id(msgId)}`),
