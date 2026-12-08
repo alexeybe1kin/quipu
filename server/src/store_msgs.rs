@@ -82,6 +82,21 @@ impl Store {
         self.0.execute("DELETE FROM messages WHERE id=?1", [id]).map(|_| ())
     }
 
+    /// Stickers other people sent in chats the owner can see, newest first: (message id, content, time).
+    pub fn seen_stickers(&self, limit: u32) -> R<Vec<(String, Value, i64)>> {
+        let mut q = self.0.prepare(
+            "SELECT m.id, m.content, m.ts FROM messages m JOIN rooms r ON r.id = m.room
+             WHERE m.me=0 AND m.deleted=0 AND m.sched=0 AND r.hidden=0 AND m.content LIKE '%m.sticker%'
+             ORDER BY m.ts DESC LIMIT ?1")?;
+        let rows = q.query_map([limit], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, i64>(2)?)))?;
+        let mut out = Vec::new();
+        for row in rows {
+            let (id, content, ts) = row?;
+            if let Ok(c) = serde_json::from_str::<Value>(&content) && c["_t"] == "m.sticker" { out.push((id, c, ts)) }
+        }
+        Ok(out)
+    }
+
     /// A message as it reads now (edits applied), for forwarding: its room and Matrix content.
     /// None when it is unknown, deleted or still waiting to be sent.
     pub fn current_content(&self, id: &str) -> R<Option<(String, Value)>> {

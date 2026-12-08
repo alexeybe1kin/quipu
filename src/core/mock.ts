@@ -301,6 +301,15 @@ export function mockBackend(): Backend {
     copyMe: async () => ({ ...me }),
     createGroup: async (_pf, name) => { const id = `g-${Date.now()}`; chats.unshift({ id, name: name || "New group", pf: "wa", group: true, msgs: [] } as unknown as Chat); return id; },
     searchGifs: async (q, stickers) => SAMPLE_GIFS.filter(g => !q || g.title.toLowerCase().includes(q.toLowerCase())).map(g => ({ ...g, sticker: stickers })),
+    seenStickers: async () => chats.flatMap(c => c.msgs).filter(m => !m.me && m.media?.kind === "sticker")
+      .map(m => ({ id: m.id, src: m.media!.src, w: m.media!.w ?? 160, h: m.media!.h ?? 160, msg: m.id })),
+    sendSeenSticker: async (chatId, msgId) => {
+      const md = chats.flatMap(c => c.msgs).find(m => m.id === msgId)?.media;
+      if (md?.kind !== "sticker") throw new Error("That sticker is gone");
+      const m: Message = { id: `stk-${Date.now()}`, at: "now", t: "", me: true, media: { ...md } };
+      chats.find(c => c.id === chatId)?.msgs.push(m);
+      return m;
+    },
     savedStickers: async () => kept,
     saveSticker: async msgId => {
       const md = chats.flatMap(c => c.msgs).find(m => m.id === msgId)?.media;

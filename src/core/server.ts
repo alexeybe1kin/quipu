@@ -118,6 +118,8 @@ export function serverBackend(base: string, token?: string): Backend {
     gifFavorites: () => call<Gif[]>("GET", "/gifs/favorites"),
     addGifFavorite: g => call<Gif[]>("POST", "/gifs/favorites", g),
     removeGifFavorite: gif => call<Gif[]>("DELETE", `/gifs/favorites/${id(gif)}`),
+    seenStickers: () => call<SavedSticker[]>("GET", "/stickers/seen").then(fixStickers),
+    sendSeenSticker: (chatId, msgId, pf) => call<Message>("POST", `/chats/${id(chatId)}/sticker`, { msg: msgId, ...(pf ? { pf } : {}) }).then(fixMsg),
     savedStickers: () => call<SavedSticker[]>("GET", "/stickers").then(fixStickers),
     saveSticker: msgId => call<SavedSticker[]>("POST", "/stickers", { msg: msgId }).then(fixStickers),
     removeSavedSticker: sid => call<SavedSticker[]>("DELETE", `/stickers/${id(sid)}`).then(fixStickers),

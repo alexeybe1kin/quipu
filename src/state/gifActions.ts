@@ -48,12 +48,13 @@ export async function toggleFavorite(g: Gif, on: boolean): Promise<Gif[] | null>
 export async function loadSavedStickers(): Promise<SavedSticker[]> { return (await getBackend()).savedStickers(); }
 
 /** Keeps the sticker of one message (from the message menu); it shows under Favourites on the Stickers tab. */
-export async function saveSticker(msgId: string): Promise<void> {
+export async function saveSticker(msgId: string): Promise<SavedSticker[] | null> {
   setState({ msgMenu: null });
   try {
-    await (await getBackend()).saveSticker(msgId);
+    const list = await (await getBackend()).saveSticker(msgId);
     toast("Sticker saved. Find it under Favourites");
-  } catch (e) { toast(reason(e, "Couldn't save the sticker. Try again")) }
+    return list;
+  } catch (e) { toast(reason(e, "Couldn't save the sticker. Try again")); return null; }
 }
 
 /** Removes a kept sticker; returns the new list (or null when it failed, after saying so). */
@@ -65,10 +66,14 @@ export async function removeSavedSticker(id: string): Promise<SavedSticker[] | n
   } catch (e) { toast(reason(e, "Couldn't remove the sticker. Try again")); return null; }
 }
 
+export async function loadSeenStickers(): Promise<SavedSticker[]> { return (await getBackend()).seenStickers(); }
+
+/** Sends a kept sticker, or one from the chat library (those carry the message they came from). */
 export async function sendSavedSticker(c: ChatView, k: SavedSticker): Promise<void> {
   closeSheet();
   try {
-    const m = await (await getBackend()).sendSavedSticker(c.id, k.id, c.cur);
+    const b = await getBackend();
+    const m = k.msg ? await b.sendSeenSticker(c.id, k.msg, c.cur) : await b.sendSavedSticker(c.id, k.id, c.cur);
     updateChat(c.id, x => append(x, m));
   } catch (e) { toast(reason(e, "Couldn't send the sticker. Try again")) }
 }

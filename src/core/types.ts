@@ -205,7 +205,7 @@ export interface ContactCandidate { user: string; pf: Platform; name: string; ph
 
 /** A GIF or sticker from GIPHY; the app builds its preview from the id (GIPHY's CDN). */
 /** A sticker someone sent that the owner kept to send again. */
-export interface SavedSticker { id: string; src: string; w: number; h: number }
+export interface SavedSticker { id: string; src: string; w: number; h: number; msg?: string } // msg: the message a library sticker came from
 export interface Gif { id: string; title: string; w: number; h: number; sticker?: boolean }
 
 /** A service key in Settings > Keys: whether it is set (the value never comes back), and whether it came from the server file. */

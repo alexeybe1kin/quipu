@@ -19,6 +19,7 @@ const MAX: usize = 300;
 pub fn routes() -> Router<Arc<App>> {
     Router::new()
         .route("/v1/stickers", get(list).post(save))
+        .route("/v1/stickers/seen", get(seen))
         .route("/v1/stickers/{id}", delete(remove))
         .route("/v1/chats/{id}/sticker", post(send))
 }
@@ -27,9 +28,41 @@ pub fn routes() -> Router<Arc<App>> {
 #[derive(Serialize, Deserialize, Clone)]
 struct Kept { id: String, content: Value }
 
-/// What the app gets: a signed picture path and the size.
+/// What the app gets: a signed picture path and the size (`msg`: the message it came from, for the library).
 #[derive(Serialize)]
-struct Sticker { id: String, src: String, w: u64, h: u64 }
+struct Sticker { id: String, src: String, w: u64, h: u64, #[serde(skip_serializing_if = "Option::is_none")] msg: Option<String> }
+
+const SEEN_SCAN: u32 = 3000;
+const SEEN_MAX: usize = 400;
+
+/// The library: one entry per sticker people sent, the ones sent most often first, then the newest.
+/// The bridge uploads a sticker again each time it is sent, so the same picture has many addresses:
+/// entries with the same byte size and side lengths count as one.
+fn library(rows: Vec<(String, Value, i64)>) -> Vec<(String, Value, usize)> {
+    let mut out: Vec<(String, Value, usize)> = Vec::new();
+    let mut at: std::collections::HashMap<(u64, u64, u64), usize> = std::collections::HashMap::new();
+    for (msg, c, _) in rows { // newest first, so the first of each kind is the newest copy
+        let n = |f: &str| c["info"][f].as_u64().unwrap_or(0);
+        let key = (n("size"), n("w"), n("h"));
+        match at.get(&key).filter(|_| key.0 > 0) {
+            Some(&i) => out[i].2 += 1,
+            None => { at.insert(key, out.len()); out.push((msg, c, 1)); }
+        }
+    }
+    out.sort_by(|a, b| b.2.cmp(&a.2)); // stable: newest first within the same count
+    out.truncate(SEEN_MAX);
+    out
+}
+
+/// `GET /v1/stickers/seen`: stickers from the owner's chats.
+async fn seen(State(app): State<Arc<App>>) -> Res<Json<Vec<Sticker>>> {
+    let rows = app.store().seen_stickers(SEEN_SCAN).map_err(internal)?;
+    Ok(Json(library(rows).into_iter().filter_map(|(msg, c, _)| {
+        let url = c["url"].as_str()?;
+        let side = |f: &str| c["info"][f].as_u64().unwrap_or(160);
+        Some(Sticker { id: id_of(url)?, src: app.signer.path(url, None)?, w: side("w"), h: side("h"), msg: Some(msg) })
+    }).collect()))
+}
 
 /// `mxc://server/abc` -> `server.abc`, or None when the address is not a plain mxc.
 fn id_of(mxc: &str) -> Option<String> {
@@ -50,7 +83,7 @@ fn shown(app: &App, all: &[Kept]) -> Vec<Sticker> {
     all.iter().filter_map(|k| {
         let src = app.signer.path(k.content["url"].as_str()?, None)?;
         let side = |f: &str| k.content["info"][f].as_u64().unwrap_or(160);
-        Some(Sticker { id: k.id.clone(), src, w: side("w"), h: side("h") })
+        Some(Sticker { id: k.id.clone(), src, w: side("w"), h: side("h"), msg: None })
     }).collect()
 }
 
@@ -87,18 +120,30 @@ async fn remove(State(app): State<Arc<App>>, Path(id): Path<String>) -> Res<Json
 }
 
 #[derive(Deserialize)]
-struct SendBody { id: String, pf: Option<String> }
+struct SendBody { #[serde(default)] id: String, msg: Option<String>, pf: Option<String> }
 
-/// `POST /v1/chats/{id}/sticker {id, pf?}`: sends a saved sticker into chat `id`.
+/// The sticker to send: a saved one by id, or the sticker of message `msg` (from the library).
+fn to_send(app: &App, b: &SendBody) -> Res<Value> {
+    let gone = || (StatusCode::NOT_FOUND, "That sticker is gone".to_string());
+    let Some(msg) = &b.msg else {
+        return load(app)?.into_iter().find(|k| k.id == b.id).map(|k| k.content).ok_or_else(gone);
+    };
+    let store = app.store();
+    let (src, content) = store.current_content(msg).map_err(internal)?.ok_or_else(gone)?;
+    if !store.has_room(&src).map_err(internal)? || content["_t"] != "m.sticker" { return Err(gone()) }
+    crate::forward::copy_of(&content).map(|(_, c)| c).ok_or_else(gone)
+}
+
+/// `POST /v1/chats/{id}/sticker {id | msg, pf?}`: sends a saved sticker, or the sticker of a message, into chat `id`.
 async fn send(State(app): State<Arc<App>>, Path(chat): Path<String>, Json(b): Json<SendBody>) -> Res<Json<Message>> {
-    let kept = load(&app)?.into_iter().find(|k| k.id == b.id).ok_or((StatusCode::NOT_FOUND, "That sticker is not saved any more".to_string()))?;
+    let content = to_send(&app, &b)?;
     let room = {
         let store = app.store();
         if !store.has_room(&chat).map_err(internal)? { return Err((StatusCode::NOT_FOUND, "No such chat".into())) }
         store.room_on(&chat, b.pf.as_deref()).map_err(internal)?
     };
-    let event = app.mx.send(&room, "m.sticker", &kept.content).await.map_err(upstream)?;
-    let mut stored = kept.content;
+    let event = app.mx.send(&room, "m.sticker", &content).await.map_err(upstream)?;
+    let mut stored = content;
     stored["_t"] = json!("m.sticker");
     let mut m = app.record_sent(&room, &event, &stored)?;
     if room != chat { m.pf = app.store().chat_id_of(&room).map_err(internal)?.1.or(m.pf) }
@@ -107,7 +152,16 @@ async fn send(State(app): State<Arc<App>>, Path(chat): Path<String>, Json(b): Js
 
 #[cfg(test)]
 mod tests {
-    use super::id_of;
+    use super::{id_of, library};
+    use serde_json::json;
+
+    #[test]
+    fn library_counts_the_same_picture_once_and_puts_the_most_sent_first() {
+        let s = |size: u64| json!({ "_t": "m.sticker", "url": format!("mxc://h/{size}"), "info": { "size": size, "w": 512, "h": 512 } });
+        let out = library(vec![("new".into(), s(10), 3), ("b".into(), s(20), 2), ("b2".into(), s(20), 1), ("nosize".into(), json!({}), 0), ("nosize2".into(), json!({}), 0)]);
+        let ids: Vec<(&str, usize)> = out.iter().map(|(m, _, n)| (m.as_str(), *n)).collect();
+        assert_eq!(ids, [("b", 2), ("new", 1), ("nosize", 1), ("nosize2", 1)]);
+    }
 
     #[test]
     fn id_comes_from_a_plain_mxc_only() {

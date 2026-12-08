@@ -76,6 +76,9 @@ export interface Backend {
   sendGif(chatId: string, id: string, title: string): Promise<Message>;
   /** Stickers kept from messages: the list, keeping the sticker of one message, removing one, sending one. */
   savedStickers(): Promise<SavedSticker[]>;
+  /** Stickers people sent in your chats (the most sent first); send one by its message. */
+  seenStickers(): Promise<SavedSticker[]>;
+  sendSeenSticker(chatId: string, msgId: string, pf?: Platform): Promise<Message>;
   saveSticker(msgId: string): Promise<SavedSticker[]>;
   removeSavedSticker(id: string): Promise<SavedSticker[]>;
   sendSavedSticker(chatId: string, id: string, pf?: Platform): Promise<Message>;
