@@ -1,7 +1,7 @@
 /* Send later: quick picks worked out from the current time, or any date and time from the picker.
    The server gets an exact RFC 3339 time with the local offset (it refuses one in the past). */
 import { useState } from "react";
-import { schedCancel, schedEdit, schedNow, schedule } from "../state/chatActions";
+import { schedCancel, schedEdit, schedNow, schedule, setDraft } from "../state/chatActions";
 import { useStore } from "../state/store";
 import type { ChatView } from "../state/store";
 import { SRow, Toggle } from "./SRow";
@@ -52,24 +52,33 @@ function quickPicks(now: Date): [string, Date][] {
   return out;
 }
 
-const dateValue = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const DAYS_AHEAD = 60;
+const HOURS = Array.from({ length: 24 }, (_, i) => i);
+const MINUTES = Array.from({ length: 60 / STEP_MIN }, (_, i) => i * STEP_MIN);
+const dayName = (d: Date, i: number) => i === 0 ? "Today" : i === 1 ? "Tomorrow" : d.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
 
+/** Day, hour and minute as the app's own lists (24-hour clock), so it looks the same on every device. */
 function Picker({ c, now, ask }: { c: ChatView; now: Date; ask?: TypingAsk }) {
   const first = quickPicks(now)[0][1];
-  const [date, setDate] = useState(dateValue(first));
-  const [time, setTime] = useState(hm(first));
-  const when = date && time ? new Date(`${date}T${time}`) : null;
-  const ok = !!when && !Number.isNaN(when.getTime()) && when.getTime() > Date.now();
+  const [day, setDay] = useState(Math.round((dayStart(first).getTime() - dayStart(now).getTime()) / 864e5));
+  const [h, setH] = useState(first.getHours());
+  const [min, setMin] = useState(first.getMinutes());
+  const when = at(now, day, h, min);
+  const ok = when.getTime() > Date.now();
+  const num = (set: (n: number) => void) => (e: { target: { value: string } }) => set(Number(e.target.value));
   return (
     <>
       <div className="schedpick">
-        <label className="lsname"><span>Date</span>
-          <input type="date" value={date} min={dateValue(now)} onChange={e => setDate(e.target.value)} aria-label="Date" /></label>
-        <label className="lsname"><span>Time</span>
-          <input type="time" value={time} onChange={e => setTime(e.target.value)} aria-label="Time" /></label>
+        <label className="lsname schedday"><span>Day</span>
+          <select value={day} onChange={num(setDay)} aria-label="Day">
+            {Array.from({ length: DAYS_AHEAD }, (_, i) => <option key={i} value={i}>{dayName(at(now, i, 12), i)}</option>)}</select></label>
+        <label className="lsname"><span>Hour</span>
+          <select value={h} onChange={num(setH)} aria-label="Hour">{HOURS.map(n => <option key={n} value={n}>{pad(n)}</option>)}</select></label>
+        <label className="lsname"><span>Minute</span>
+          <select value={min} onChange={num(setMin)} aria-label="Minute">{MINUTES.map(n => <option key={n} value={n}>{pad(n)}</option>)}</select></label>
       </div>
-      <button className="done lssave" disabled={!ok} onClick={() => when && schedule(c.id, rfc3339(when), whenLabel(when), ask)}>
-        {ok && when ? `Schedule for ${inSentence(whenLabel(when))}` : "Pick a time from now on"}</button>
+      <button className="done lssave" disabled={!ok} onClick={() => schedule(c.id, rfc3339(when), whenLabel(when), ask)}>
+        {ok ? `Schedule for ${inSentence(whenLabel(when))}` : "Pick a time from now on"}</button>
     </>
   );
 }
@@ -114,7 +123,9 @@ export function SchedSheet({ c }: { c: ChatView }) {
   const after = ask ? new Date(now.getTime() + (ask.secs + 3) * 1000) : null;
   return (
     <>
-      <h3>Send later</h3><p className="sd">{draft ? `“${draft}”` : "Type a message first, then pick a time."}</p>
+      <h3>Send later</h3>
+      <label className="lsname schedmsg"><span>Message to {c.name}</span>
+        <textarea value={draft} rows={3} dir="auto" placeholder="Write the message here" autoFocus={!draft} onChange={e => setDraft(e.target.value)} aria-label="Message" /></label>
       <TypingFirst c={c} draft={draft} p={typ} set={setTyping} />
       {ask && after ? <SRow icon="send" t="Send after the typing" d={`In ${durLabel(ask.secs)}`} onClick={() => schedule(c.id, rfc3339(after), whenLabel(after, now), ask)} /> : null}
       {quickPicks(now).map(([t, d]) => <SRow key={t} icon="clock" t={t} d={whenLabel(d, now)} onClick={() => schedule(c.id, rfc3339(d), whenLabel(d, now), ask)} />)}

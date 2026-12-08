@@ -100,7 +100,10 @@ ol.lnote{padding-left:22px}
 .typrow select:focus-visible{border-color:var(--text-2)}
 .schedpick{display:flex;gap:10px;margin:0 20px}
 .schedpick .lsname{flex:1;min-width:0;margin:6px 0 4px}
-.schedpick input{color-scheme:dark;width:100%}
+.schedpick .schedday{flex:2}
+.schedpick select{width:100%;height:46px;padding:0 10px;border-radius:14px;background:var(--surf);color:inherit;font:inherit;font-size:16px;border:1px solid transparent;outline:none;color-scheme:dark}
+.schedpick select:focus-visible,.schedmsg textarea:focus-visible{border-color:var(--text-2)}
+.schedmsg textarea{padding:11px 14px;border-radius:14px;background:var(--surf);color:inherit;font:inherit;font-size:16px;line-height:1.35;border:1px solid transparent;outline:none;resize:none;min-height:86px;max-height:38vh;field-sizing:content}
 .lsname span{font-size:13px;color:var(--text-2)}
 .lsname input{height:46px;padding:0 14px;border-radius:14px;background:var(--surf);color:inherit;font-size:16px;border:1px solid transparent;outline:none}
 .lsname input:focus-visible{border-color:var(--text-2)}
