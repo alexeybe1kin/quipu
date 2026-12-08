@@ -9,7 +9,7 @@ import type { ChatView } from "./store";
 
 export const trustOf = (c: ChatView): Trust => c.trust ?? "none";
 
-export const TRUST_NAME: Record<Trust, string> = { none: "Not set", trusted: "Trust", careful: "Be careful" };
+export const TRUST_NAME: Record<Trust, string> = { none: "Not set", trusted: "Trusted", careful: "Careful" };
 export const TRUST_NOTE: Record<Trust, string> = {
   none: "Quipu checks new people for scam signs",
   trusted: "No scam check, and nothing you send is checked",

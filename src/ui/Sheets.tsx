@@ -2,7 +2,6 @@
 import { TypingSheet } from "./TypingSheet";
 import { SaveForSheet, SavedListSheet } from "./SavedSheets";
 import { openContact, openPhoto, useFullPhoto } from "../state/contactActions";
-import { TRUST_NOTE, trustOf } from "../state/trustActions";
 import { TrustPicker } from "./TrustPicker";
 import { TagEditor } from "./TagEditor";
 import { ContactSheet } from "./ContactSheet";
@@ -83,11 +82,11 @@ function PersonSheet({ c }: { c: ChatView }) {
       <div className="p5">{[1, 2, 3, 4, 5].map(n => <button key={n} className={cx(c.prio === n && "on")} onClick={() => setPrio(c.id, n)}><Icon n="star" c="s14" />{n}</button>)}</div>
       <div className="sec">Tags</div>
       <TagEditor c={c} />
+      {c.group ? null : <><div className="sec">Trust</div><TrustPicker c={c} /></>}
       <div className="sec">With {c.name}</div>
       <SRow icon="checks" t="Send read receipts" d="Off: they never see that you read" onClick={() => toggleReceipts(c.id)} right={<Toggle on={!noReceipts(c)} />} />
       <SRow icon="moon" t="Can reach you in Do not disturb" d="Their messages come through when a mode is on" onClick={() => toggleDndPass(c.id)} right={<Toggle on={!!c.dndPass} />} />
       <SRow icon="wand" t="AI can read this chat" d="For suggestions, summaries and emergency checks" onClick={() => toggleAi(c.id)} right={<Toggle on={!c.aiOff} />} />
-      {c.group ? null : <><SRow icon="shield" t="Trust" d={TRUST_NOTE[trustOf(c)]} /><TrustPicker c={c} note={false} /></>}
       {c.pf === "tt" && !c.group ? <StreakRow c={c} /> : null}
       {c.group ? null : <SRow icon="shield" t="Scam check" d="Scam signs in their messages and profile, and where their photo appears online" onClick={() => openSheet("check", c.id)} />}
       {c.group ? null : <SRow icon="search" t="Look up" d="Public accounts under the same user name, to link to this contact" onClick={() => openSheet("lookup", c.id)} />}
