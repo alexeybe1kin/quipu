@@ -167,8 +167,8 @@ ol.lnote{padding-left:22px}
 .tymode>span:nth-child(2){flex:1 1 150px;min-width:0}
 .tymode .t{font-size:16px}
 .tymode .d{font-size:13.5px;color:var(--text-2)}
-.tymode .seg{flex:none;margin-left:auto;background:var(--surf)}
-.tymode .seg button{height:34px;font-size:14px;padding:0 12px}
+.tymode .seg{flex:1 1 100%;margin-top:2px;background:var(--surf)}
+.tymode .seg button{flex:1 1 0;height:38px;font-size:15px;padding:0 12px}
 .tyl{margin:2px 20px 10px;padding:12px 14px 14px;border-radius:18px;background:var(--surf);display:flex;flex-direction:column;gap:10px}
 .tyl.wait .tyl-wrap{opacity:.4}
 .tyl-row{display:flex;align-items:center;gap:8px;min-height:36px;font-size:15px}
