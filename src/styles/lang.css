@@ -1,0 +1,7 @@
+/* Settings > Translation: language chips. Message and composer parts of translation live in bubbles.css and chrome.css. */
+.lgs-pick{display:flex;flex-wrap:wrap;gap:8px;padding:8px 14px 12px}
+.lgs-pick button{min-height:36px;padding:0 14px;border-radius:18px;background:var(--surf-2);color:var(--text);font-size:14.5px}
+.lgs-pick button:hover{background:rgba(255,255,255,.14)}
+.lgs-pick button.on,.lgs-pick button.on:hover{background:var(--text);color:#000}
+.lgs-pick button:focus-visible{outline:2px solid #8fc2ff;outline-offset:2px}
+@media (pointer:coarse){.lgs-pick button{min-height:44px;padding:0 16px}}

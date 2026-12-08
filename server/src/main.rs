@@ -41,6 +41,7 @@ mod store;
 mod store_msgs;
 mod sync;
 mod tags;
+mod translate;
 mod when;
 mod ws;
 

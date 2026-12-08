@@ -3,8 +3,10 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { QUICK_REACTS, closeMsgMenu, copyText, openForward, openInfo, react, startReply } from "../state/msgActions";
 import { saveSticker } from "../state/gifActions";
+import { isForeign, toggleTr, trOf, useLang, wantOf } from "../state/lang";
 import { chatById } from "../state/selectors";
 import { useStore } from "../state/store";
+import { withoutLink } from "./ClipView";
 import { Icon } from "./Icons";
 import { Emo } from "./Emoji";
 
@@ -12,6 +14,7 @@ const EDGE = 8;
 
 export function MsgMenu() {
   const s = useStore();
+  const lang = useLang();
   const box = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
   const mm = s.msgMenu;
@@ -29,6 +32,8 @@ export function MsgMenu() {
   useEffect(() => { if (pos) box.current?.querySelector<HTMLButtonElement>("button")?.focus({ preventScroll: true }); }, [pos]);
 
   if (!mm || !m) return null;
+  const text = m.clip && m.t ? withoutLink(m.t, m.clip) : m.t;
+  const translated = !!text && (wantOf(m.id) ?? (lang.auto && !m.me && isForeign(text, lang))) && trOf(text)?.s === "ok";
   const mine = new Set((m.reacts ?? []).filter(r => r.me).map(r => r.k));
   /* In the top layer, outside the chat pane, so focusing it never scrolls the pane. */
   return createPortal(
@@ -47,6 +52,8 @@ export function MsgMenu() {
           {m.t ? <button role="menuitem" onClick={() => copyText(m.t)}><Icon n="copy" c="s20" />Copy</button> : null}
           {m.sched || m.deleted || m.poll || m.notice ? null
             : <button role="menuitem" onClick={() => openForward(mm.chatId, m.id)}><Icon n="forward" c="s20" />Forward</button>}
+          {text && !m.sched && !m.deleted
+            ? <button role="menuitem" onClick={() => { toggleTr(m.id, text, translated); closeMsgMenu(); }}><Icon n="globe" c="s20" />{translated ? "Original" : "Translate"}</button> : null}
           {m.media?.kind === "sticker" && !m.sched && !m.deleted
             ? <button role="menuitem" onClick={() => void saveSticker(m.id)}><Icon n="star" c="s20" />Save</button> : null}
           {m.sched ? null : <button role="menuitem" onClick={() => openInfo(mm.chatId, m.id)}><Icon n="info" c="s20" />Info</button>}

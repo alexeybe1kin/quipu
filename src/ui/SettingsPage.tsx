@@ -8,6 +8,7 @@ import type { PageKind, PageState } from "../state/store";
 import { AiSheet } from "./AiSheet";
 import { Icon } from "./Icons";
 import { KeysPage } from "./KeysPage";
+import { LangPage } from "./LangPage";
 import { ListSheet } from "./ListSheet";
 import { LockSettings } from "./LockSettings";
 import { EmergencyPage, FoldersPage, PriosPage, PrivacyPage } from "./PeoplePages";
@@ -17,7 +18,7 @@ import { AppsSheet } from "./SheetsMore";
 
 export const PAGE_TITLE: Record<PageKind, string> = {
   apps: "Connected apps", modes: "Modes", ai: "AI", keys: "Keys", lock: "App lock", prios: "Priorities",
-  folders: "Chat lists", list: "List", privacy: "Privacy", emergency: "Emergencies", streak: "Streaks", streakChat: "Streak",
+  folders: "Chat lists", list: "List", privacy: "Privacy", emergency: "Emergencies", streak: "Streaks", streakChat: "Streak", lang: "Translation",
 };
 
 function body(p: PageState): ReactNode {
@@ -34,6 +35,7 @@ function body(p: PageState): ReactNode {
     case "emergency": return <EmergencyPage />;
     case "streak": return <StreakPage />;
     case "streakChat": return <StreakChatPage id={p.id} />;
+    case "lang": return <LangPage />;
   }
 }
 

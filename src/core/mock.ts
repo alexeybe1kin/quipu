@@ -301,6 +301,7 @@ export function mockBackend(): Backend {
     copyMe: async () => ({ ...me }),
     createGroup: async (_pf, name) => { const id = `g-${Date.now()}`; chats.unshift({ id, name: name || "New group", pf: "wa", group: true, msgs: [] } as unknown as Chat); return id; },
     searchGifs: async (q, stickers) => SAMPLE_GIFS.filter(g => !q || g.title.toLowerCase().includes(q.toLowerCase())).map(g => ({ ...g, sticker: stickers })),
+    translate: async (text, to) => ({ text: `(${to}) ${text}`, from: "" }),
     seenStickers: async () => chats.flatMap(c => c.msgs).filter(m => !m.me && m.media?.kind === "sticker")
       .map(m => ({ id: m.id, src: m.media!.src, w: m.media!.w ?? 160, h: m.media!.h ?? 160, msg: m.id })),
     sendSeenSticker: async (chatId, msgId) => {

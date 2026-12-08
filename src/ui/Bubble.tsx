@@ -1,9 +1,10 @@
 /* One message: bubble with sender name, reply quote, media, text, link card, time line and reactions.
  * Right-click or long-press opens the message menu; the mouse gets an action button; double-click or a swipe replies. */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { MouseEvent } from "react";
 import "../styles/bubbles.css";
 import { openSheet } from "../state/actions";
+import { LANGS, detect, isForeign, requestTr, toggleTr, trOf, useLang, wantOf } from "../state/lang";
 import { openMsgMenu, startReply } from "../state/msgActions";
 import { cx } from "../state/selectors";
 import type { ChatView, MsgView } from "../state/store";
@@ -49,6 +50,17 @@ export function Bubble({ c, m, showName, tail }: BubbleProps) {
   const [revealed, setRevealed] = useState(false); // a deleted message Quipu still has, opened by "Show"
   const closed = m.deleted && !(kept && revealed);
   const [clipOn, setClipOn] = useState(false); // the video player replaces the picture and link card
+  // Translation: the button shows by itself on a language the owner does not read; the menu can ask for any message.
+  const lang = useLang();
+  const canTr = !!shown && !closed && !m.sched;
+  const foreign = canTr && !m.me && isForeign(shown, lang);
+  const asked = wantOf(m.id);
+  const showing = canTr && (asked ?? (lang.auto && foreign));
+  const tr = canTr ? trOf(shown) : undefined;
+  const out = showing && tr?.s === "ok" ? tr : null;
+  const waiting = showing && tr?.s === "busy";
+  useEffect(() => { if (showing && shown) requestTr(shown, false); }, [showing, shown, lang.to]);
+  const fromName = out ? LANGS.find(l => l.code === (out.from || detect(shown)))?.name : undefined;
 
   const tick = m.sched ? <Icon n="clock" c="s16" /> : m.me ? <Tick m={m} /> : null;
   // The version switcher and "Hide" ride with the time, so a short message stays one line.
@@ -59,6 +71,10 @@ export function Bubble({ c, m, showName, tail }: BubbleProps) {
       <button type="button" className="next" disabled={newest} aria-label="Later version" onClick={e => { e.stopPropagation(); setVer(at + 1); }}><Icon n="chev" c="s14" /></button>
     </span>
   ) : null;
+  const trBtn = canTr && (foreign || asked !== undefined) ? (
+    <button type="button" className="del-show" disabled={waiting} onDoubleClick={e => e.stopPropagation()}
+      onClick={e => { e.stopPropagation(); toggleTr(m.id, shown, !!out); }}>{out ? "Original" : waiting ? "Translating…" : "Translate"}</button>
+  ) : null;
   const hide = m.deleted ? (
     <>
       <span className="gone-in"><Icon n="ban" c="s14" />Deleted</span>
@@ -68,7 +84,7 @@ export function Bubble({ c, m, showName, tail }: BubbleProps) {
   const show = kept ? <button type="button" className="del-show" onClick={e => { e.stopPropagation(); setRevealed(true); }}>Show</button> : null;
   const meta = (cls?: string) => (
     <span className={cx("meta", cls)} dir="ltr">
-      {cls ? null : closed ? show : m.deleted ? hide : steps}
+      {cls ? null : closed ? show : m.deleted ? hide : <>{trBtn}{steps}</>}
       {c.pfs && m.pf ? <Logo pf={m.pf} cls="pfm" /> : null}
       {m.edited && !m.deleted && !versions ? <span className="ed">edited</span> : null}{clock(m)}{tick}
     </span>
@@ -105,7 +121,8 @@ export function Bubble({ c, m, showName, tail }: BubbleProps) {
         {m.fwd ? <div className="fwd"><Icon n="forward" c="s14" />Forwarded</div> : null}
         {m.reply ? <ReplyQuote c={c} m={m} /> : null}
         {md && !clipOn ? <MediaView m={md} me={m.me} from={{ chatId: c.id, msgId: m.id }} over={<>{src}{overlay ? meta("over") : null}</>} /> : null}
-        {shown ? <div className={cx("tx", onlyEmoji(shown) && "big", !newest && "old")} dir="auto"><Tagged t={shown} tags={newest ? m.tags : undefined} />{textLast ? meta() : null}</div>
+        {out ? <div className="fwd"><Icon n="globe" c="s14" />{fromName ? `Translated from ${fromName}` : "Translated"}</div> : null}
+        {shown ? <div className={cx("tx", onlyEmoji(shown) && "big", !newest && "old")} dir="auto"><Tagged t={out ? out.text : shown} tags={newest && !out ? m.tags : undefined} />{textLast ? meta() : null}</div>
           : versions ? <div className="tx old">(no text)</div> : null}
         {m.preview && !clipOn ? <LinkCard p={m.preview} /> : null}
         {m.clip && !sentVideo && canAct ? <ClipView url={m.clip} onOpen={setClipOn} /> : null}

@@ -7,6 +7,7 @@ import { goTab, openPage, toast } from "../state/actions";
 import { REACH, cx, isDown, linkedBridges, noReceipts } from "../state/selectors";
 import { notifyState, toggleNotify } from "../state/notify";
 import type { NotifyState } from "../state/notify";
+import { langName, useLang } from "../state/lang";
 import { useLock } from "../state/lock";
 import { useStreak } from "../state/streakActions";
 import { useStore } from "../state/store";
@@ -79,6 +80,7 @@ export function Settings() {
   const [dev, setDev] = useState(devMode);
   const s = useStore();
   const lock = useLock();
+  const lang = useLang();
   const r = REACH[s.modes.reach];
   const linked = linkedBridges(s);
   const down = linked.filter(b => isDown(s, b.pf));
@@ -108,6 +110,7 @@ export function Settings() {
       <div className="grp">
         <Row k="ai" sq="ai" t="AI" d={s.aiConf ? s.aiConf.name : "Which model answers Ask AI"} />
         <Row k="keys" sq="key" t="Keys" d="AI, Vision, GIPHY, Telegram" />
+        <Row k="lang" sq="globe" t="Translation" d={`Into ${langName(lang.to)}${lang.auto ? ", automatic" : ""}`} />
       </div>
       <div className="grp">
         <Row k="lock" sq="shield" t="App lock" d={!lock.enabled ? "Off" : lock.bio ? "PIN and fingerprint" : "PIN"} />

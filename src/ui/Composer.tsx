@@ -12,6 +12,7 @@ import { Icon, PF } from "./Icons";
 import { AttachMenu } from "./AttachMenu";
 import { Picker } from "./Picker";
 import { PollForm } from "./PollForm";
+import { DraftTranslate } from "./DraftTranslate";
 import { StickerHints } from "./StickerHints";
 import { cancelReply, replyTarget } from "../state/msgActions";
 import { KIND_LABEL } from "./format";
@@ -82,6 +83,7 @@ export function Composer({ c }: { c: ChatView }) {
       <div className="cbot">
         {guard ? <GuardBar g={guard} /> : s.replyTo ? <ReplyBar c={c} /> : null}
         {saved && !guard ? <button className="savedchip glass" onClick={() => openSheet("saved", c.id)}><Icon n="play" c="s16" />Saved for {c.name} · {saved}</button> : null}
+        {!guard ? <DraftTranslate c={c} draft={s.draft} /> : null}
         {!guard && !pop ? <StickerHints c={c} draft={s.draft} /> : null}
         <div className={cx("field glass", sug && "ghost")}>
           <button className={cx("ib", (pop === "attach" || pop === "poll") && "on")} onClick={() => setPop(p => (p === "attach" ? null : "attach"))}

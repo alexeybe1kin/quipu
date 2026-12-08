@@ -74,6 +74,8 @@ export interface Backend {
   addGifFavorite(g: Gif): Promise<Gif[]>;
   removeGifFavorite(id: string): Promise<Gif[]>;
   sendGif(chatId: string, id: string, title: string): Promise<Message>;
+  /** A text in another language (`to`: a language code), by the AI model; `from` is the language it was in ("" when unknown). */
+  translate(text: string, to: string): Promise<{ text: string; from: string }>;
   /** Stickers kept from messages: the list, keeping the sticker of one message, removing one, sending one. */
   savedStickers(): Promise<SavedSticker[]>;
   /** Stickers people sent in your chats (the most sent first); send one by its message. */
