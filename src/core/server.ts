@@ -1,6 +1,6 @@
 import type { Backend, FileOpts } from "./backend";
 import { showTestChats } from "./devMode";
-import type { SavedSticker, BlockScope, Bridge, Chat, ChatListDef, Clip, Contact, MessageInfo, ContactCandidate, LoginStep, AppMe, AiChange, AiConfig, Gif, Me, Message, Modes, Platform, ServerEvent, ScamCheck, GuardResult, NewPerson, MatchAsk, RecapState, Saved, MatchSide, CheckState, KeyInfo, EmergencyEntry, StreakState } from "./types";
+import type { SavedSticker, StickerSearch, StickerTagStatus, BlockScope, Bridge, Chat, ChatListDef, Clip, Contact, MessageInfo, ContactCandidate, LoginStep, AppMe, AiChange, AiConfig, Gif, Me, Message, Modes, Platform, ServerEvent, ScamCheck, GuardResult, NewPerson, MatchAsk, RecapState, Saved, MatchSide, CheckState, KeyInfo, EmergencyEntry, StreakState } from "./types";
 
 /**
  * Backend that talks to social-core, the Quipu server on the home machine (Raspberry Pi).
@@ -121,6 +121,10 @@ export function serverBackend(base: string, token?: string): Backend {
     chatTags: () => call<Record<string, string[]>>("GET", "/chat-tags"),
     setChatTags: (chatId, tags) => call<string[]>("PUT", `/chat-tags/${id(chatId)}`, { tags }),
     translate: (text, to) => call<{ text: string; from: string }>("POST", "/translate", { text, to }),
+    stickerTags: () => call<StickerTagStatus>("GET", "/stickers/tags"),
+    startStickerTags: () => call<StickerTagStatus>("POST", "/stickers/tags"),
+    stopStickerTags: () => call<StickerTagStatus>("DELETE", "/stickers/tags"),
+    searchMyStickers: q => call<StickerSearch>("GET", `/stickers/search?${new URLSearchParams({ q })}`).then(r => ({ ...r, stickers: fixStickers(r.stickers) })),
     seenStickers: () => call<SavedSticker[]>("GET", "/stickers/seen").then(fixStickers),
     sendSeenSticker: (chatId, msgId, pf) => call<Message>("POST", `/chats/${id(chatId)}/sticker`, { msg: msgId, ...(pf ? { pf } : {}) }).then(fixMsg),
     savedStickers: () => call<SavedSticker[]>("GET", "/stickers").then(fixStickers),

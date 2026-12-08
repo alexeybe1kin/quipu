@@ -205,6 +205,10 @@ export interface ContactCandidate { user: string; pf: Platform; name: string; ph
 
 /** A GIF or sticker from GIPHY; the app builds its preview from the id (GIPHY's CDN). */
 /** A sticker someone sent that the owner kept to send again. */
+/** How far the AI got tagging the stickers from your chats (tags are what Search finds them by). */
+export interface StickerTagStatus { total: number; tagged: number; failed: number; working: boolean; ready: boolean; error?: string }
+/** Your stickers that fit some words; `tagged` is how many stickers have tags at all. */
+export interface StickerSearch { stickers: SavedSticker[]; tagged: number }
 export interface SavedSticker { id: string; src: string; w: number; h: number; msg?: string } // msg: the message a library sticker came from
 export interface Gif { id: string; title: string; w: number; h: number; sticker?: boolean }
 

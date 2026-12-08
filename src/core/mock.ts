@@ -304,6 +304,10 @@ export function mockBackend(): Backend {
     chatTags: async () => ({}),
     setChatTags: async (_chatId, tags) => tags,
     translate: async (text, to) => ({ text: `(${to}) ${text}`, from: "" }),
+    stickerTags: async () => ({ total: 0, tagged: 0, failed: 0, working: false, ready: true }),
+    startStickerTags: async () => ({ total: 0, tagged: 0, failed: 0, working: false, ready: true }),
+    stopStickerTags: async () => ({ total: 0, tagged: 0, failed: 0, working: false, ready: true }),
+    searchMyStickers: async () => ({ stickers: [], tagged: 0 }),
     seenStickers: async () => chats.flatMap(c => c.msgs).filter(m => !m.me && m.media?.kind === "sticker")
       .map(m => ({ id: m.id, src: m.media!.src, w: m.media!.w ?? 160, h: m.media!.h ?? 160, msg: m.id })),
     sendSeenSticker: async (chatId, msgId) => {

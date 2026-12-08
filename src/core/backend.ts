@@ -1,5 +1,5 @@
 import { currentConn } from "./conn";
-import type { SavedSticker, ScamCheck, GuardResult, CheckState, NewPerson, MatchAsk, RecapState, Saved, BlockScope, Bridge, Chat, ChatListDef, Clip, Contact, MessageInfo, ContactCandidate, LoginStep, Message, Modes, Platform, ServerEvent, Me, AppMe, AiChange, AiConfig, AiTurn, Gif, KeyInfo, ChatFlags, EmergencyEntry, StreakState, StreakConf, StreakChatChange } from "./types";
+import type { SavedSticker, StickerSearch, StickerTagStatus, ScamCheck, GuardResult, CheckState, NewPerson, MatchAsk, RecapState, Saved, BlockScope, Bridge, Chat, ChatListDef, Clip, Contact, MessageInfo, ContactCandidate, LoginStep, Message, Modes, Platform, ServerEvent, Me, AppMe, AiChange, AiConfig, AiTurn, Gif, KeyInfo, ChatFlags, EmergencyEntry, StreakState, StreakConf, StreakChatChange } from "./types";
 
 /**
  * Everything the UI asks of the outside world goes through this interface.
@@ -80,6 +80,12 @@ export interface Backend {
   setChatTags(chatId: string, tags: string[]): Promise<string[]>;
   /** A text in another language (`to`: a language code), by the AI model; `from` is the language it was in ("" when unknown). */
   translate(text: string, to: string): Promise<{ text: string; from: string }>;
+  /** Tags on your stickers: the progress, start tagging (and keep tagging new ones), stop. */
+  stickerTags(): Promise<StickerTagStatus>;
+  startStickerTags(): Promise<StickerTagStatus>;
+  stopStickerTags(): Promise<StickerTagStatus>;
+  /** Your stickers that fit the typed words. */
+  searchMyStickers(q: string): Promise<StickerSearch>;
   /** Stickers kept from messages: the list, keeping the sticker of one message, removing one, sending one. */
   savedStickers(): Promise<SavedSticker[]>;
   /** Stickers people sent in your chats (the most sent first); send one by its message. */

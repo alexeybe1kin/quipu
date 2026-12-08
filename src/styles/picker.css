@@ -71,3 +71,7 @@
 .hints-x{position:absolute;top:-6px;right:0;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:var(--surf-2);color:var(--text-2);box-shadow:0 0 0 1px rgba(255,255,255,.1)}
 .hints-x:hover{color:#fff}
 .hints-x::before{content:"";position:absolute;inset:-9px}
+/* Sticker tags: the line above "From your chats" */
+.stk-tags{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 12px 8px;padding:8px 8px 8px 14px;border-radius:14px;background:var(--surf);color:var(--text-2);font-size:13.5px;line-height:1.35}
+.stk-tags span{min-width:0}
+.stk-tags button{flex:none}

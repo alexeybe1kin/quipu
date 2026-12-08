@@ -30,7 +30,7 @@ struct Ask { text: String, to: String }
 
 /// `from`: the language the text was in (a code, or "" when the model did not say).
 #[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
-struct Done { text: String, from: String }
+pub(crate) struct Done { pub text: String, pub from: String }
 
 fn name_of(code: &str) -> Option<&'static str> { LANGS.iter().find(|(c, _)| *c == code).map(|(_, n)| *n) }
 
@@ -60,6 +60,12 @@ fn parse(answer: &str) -> Option<Done> {
 
 /// `POST /v1/translate {text, to}`: the text in that language.
 async fn translate(State(app): State<Arc<App>>, Json(b): Json<Ask>) -> Res<Json<Done>> {
+    into(&app, &b.text, &b.to).await.map(Json)
+}
+
+/// The text in language `to` (a code from LANGS): from what is kept, else from the model.
+pub(crate) async fn into(app: &Arc<App>, text: &str, to: &str) -> Res<Done> {
+    let b = Ask { text: text.to_string(), to: to.to_string() };
     let text = b.text.trim();
     let lang = name_of(&b.to).ok_or_else(|| bad("Unknown language"))?;
     if text.is_empty() { return Err(bad("Nothing to translate")) }
@@ -67,7 +73,7 @@ async fn translate(State(app): State<Arc<App>>, Json(b): Json<Ask>) -> Res<Json<
     let conf = crate::ai_model::load(&app); // before taking the store: load locks it
     let k = key(&b.to, text);
     let kept = app.store().get(&k).map_err(internal)?.and_then(|s| serde_json::from_str::<Done>(&s).ok());
-    if let Some(d) = kept { return Ok(Json(d)) }
+    if let Some(d) = kept { return Ok(d) }
     if !conf.ready() { return Err((StatusCode::CONFLICT, "Set up AI in Settings to translate".into())) }
     let answer = crate::emergency::ask_model(&conf, &system(lang), text).await.map_err(|e| {
         tracing::warn!("translate: {e}");
@@ -77,7 +83,7 @@ async fn translate(State(app): State<Arc<App>>, Json(b): Json<Ask>) -> Res<Json<
     if let Ok(s) = serde_json::to_string(&done) {
         if let Err(e) = app.store().set(&k, &s) { tracing::error!("translate cache: {e}") }
     }
-    Ok(Json(done))
+    Ok(done)
 }
 
 #[cfg(test)]

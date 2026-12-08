@@ -30,15 +30,15 @@ struct Kept { id: String, content: Value }
 
 /// What the app gets: a signed picture path and the size (`msg`: the message it came from, for the library).
 #[derive(Serialize)]
-struct Sticker { id: String, src: String, w: u64, h: u64, #[serde(skip_serializing_if = "Option::is_none")] msg: Option<String> }
+pub(crate) struct Sticker { pub id: String, pub src: String, pub w: u64, pub h: u64, #[serde(skip_serializing_if = "Option::is_none")] pub msg: Option<String> }
 
-const SEEN_SCAN: u32 = 3000;
+pub(crate) const SEEN_SCAN: u32 = 3000;
 const SEEN_MAX: usize = 400;
 
 /// The library: one entry per sticker people sent, the ones sent most often first, then the newest.
 /// The bridge uploads a sticker again each time it is sent, so the same picture has many addresses:
 /// entries with the same byte size and side lengths count as one.
-fn library(rows: Vec<(String, Value, i64)>) -> Vec<(String, Value, usize)> {
+pub(crate) fn library(rows: Vec<(String, Value, i64)>) -> Vec<(String, Value, usize)> {
     let mut out: Vec<(String, Value, usize)> = Vec::new();
     let mut at: std::collections::HashMap<(u64, u64, u64), usize> = std::collections::HashMap::new();
     for (msg, c, _) in rows { // newest first, so the first of each kind is the newest copy
@@ -65,7 +65,7 @@ async fn seen(State(app): State<Arc<App>>) -> Res<Json<Vec<Sticker>>> {
 }
 
 /// `mxc://server/abc` -> `server.abc`, or None when the address is not a plain mxc.
-fn id_of(mxc: &str) -> Option<String> {
+pub(crate) fn id_of(mxc: &str) -> Option<String> {
     let (server, media) = mxc.strip_prefix("mxc://")?.split_once('/')?;
     let ok = |s: &str| !s.is_empty() && s.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_' | ':'));
     (ok(server) && ok(media)).then(|| format!("{server}~{media}").replace(':', "="))

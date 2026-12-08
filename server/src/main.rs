@@ -37,6 +37,7 @@ mod recap;
 mod receipts;
 mod saved;
 mod stickers;
+mod sticker_tags;
 mod store;
 mod store_msgs;
 mod sync;
