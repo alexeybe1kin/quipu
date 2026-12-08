@@ -100,9 +100,8 @@ ol.lnote{padding-left:22px}
 .typrow select:focus-visible{border-color:var(--text-2)}
 .schedpick{display:flex;gap:10px;margin:0 20px}
 .schedpick .lsname{flex:1;min-width:0;margin:6px 0 4px}
-.schedpick .schedday{flex:2}
-.schedpick select{width:100%;height:46px;padding:0 10px;border-radius:14px;background:var(--surf);color:inherit;font:inherit;font-size:16px;border:1px solid transparent;outline:none;color-scheme:dark}
-.schedpick select:focus-visible,.schedmsg textarea:focus-visible{border-color:var(--text-2)}
+.schedpick input{color-scheme:dark;width:100%}
+.schedmsg textarea:focus-visible{border-color:var(--text-2)}
 .schedmsg textarea{padding:11px 14px;border-radius:14px;background:var(--surf);color:inherit;font:inherit;font-size:16px;line-height:1.35;border:1px solid transparent;outline:none;resize:none;min-height:86px;max-height:38vh;field-sizing:content}
 .lsname span{font-size:13px;color:var(--text-2)}
 .lsname input{height:46px;padding:0 14px;border-radius:14px;background:var(--surf);color:inherit;font-size:16px;border:1px solid transparent;outline:none}
@@ -163,3 +162,17 @@ ol.lnote{padding-left:22px}
 .tags-more button:hover{background:rgba(255,255,255,.08);color:#fff}
 .tags-note{margin:8px 0 0;color:var(--text-2);font-size:13px}
 @media (pointer:coarse){.tags-more button{height:40px}}
+/* Typing timeline (Send later) */
+.tyl{margin:2px 20px 10px;padding:14px;border-radius:18px;background:var(--surf)}
+.tyl-top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:15px;color:var(--text-2)}
+.tyl-top b{color:var(--text);font-weight:500}
+.tyl-len{width:100%;margin:10px 0 14px;accent-color:#fff}
+.tyl-bar{position:relative;height:44px;border-radius:12px;background:rgba(255,255,255,.88);overflow:hidden;cursor:crosshair;touch-action:none;user-select:none}
+.tyl-off{position:absolute;top:0;bottom:0;min-width:3px;background:repeating-linear-gradient(135deg,#1e1e21 0 6px,#2a2a2e 6px 12px);box-shadow:inset 1px 0 0 #000,inset -1px 0 0 #000}
+.tyl-off.live{opacity:.75}
+.tyl-end{position:absolute;right:0;top:0;bottom:0;width:30px;display:grid;place-items:center;color:#000;pointer-events:none}
+.tyl-axis{display:flex;justify-content:space-between;margin-top:5px;font-size:12px;color:var(--text-2);font-variant-numeric:tabular-nums}
+.tyl-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.tyl-chip{display:inline-flex;align-items:center;gap:4px;height:32px;padding:0 8px 0 11px;border-radius:16px;background:var(--surf-2);font-size:13.5px;font-variant-numeric:tabular-nums}
+.tyl-chip svg{color:var(--text-2)}
+.tyl-note{margin-top:10px;font-size:13px;line-height:1.35;color:var(--text-2)}

@@ -33,7 +33,6 @@ export function noteTyping(chat: string, text: string): void {
 
 /* ---------- Lengths ---------- */
 export const SHOW_SECS = [30, 60, 120, 300, 600];
-export const BEFORE_SECS = [20, 60, 120, 300, 600];
 const AUTO_MIN = 20, AUTO_MAX = 600;
 
 /** How long writing this text would plausibly take: 20 seconds for a few words, 5 minutes and up for a long one. */
@@ -46,24 +45,56 @@ export function durLabel(secs: number): string {
 }
 
 /* ---------- What you chose for scheduled messages (kept on this device) ---------- */
-export type BeforePick = "off" | "auto" | number;
-export interface BeforePrefs { pick: BeforePick; rewrite: boolean }
-const KEY = "quipu.schedTyping";
+export type Pause = [number, number];
+/** Typing before a scheduled message: on or off, how long overall, and where it stops in between. */
+export interface BeforePrefs { on: boolean; secs: number; pauses: Pause[] }
+/** The lengths the slider stops at, in seconds. */
+export const LENGTHS = [10, 15, 20, 30, 45, 60, 90, 120, 180, 240, 300, 420, 600];
+const KEY = "quipu.schedTyping2", MIN_PAUSE = 1;
+
+/** Pauses in order, inside the show (a second of typing stays at each end), joined where they touch. */
+export function tidyPauses(list: Pause[], secs: number): Pause[] {
+  const out: Pause[] = [];
+  const cut = list.map(([a, b]): Pause => [Math.max(1, Math.round(Math.min(a, b))), Math.min(secs - 1, Math.round(Math.max(a, b)))])
+    .filter(([a, b]) => b - a >= MIN_PAUSE).sort((x, y) => x[0] - y[0]);
+  for (const [a, b] of cut) {
+    const last = out[out.length - 1];
+    if (last && a <= last[1]) last[1] = Math.max(last[1], b); else out.push([a, b]);
+  }
+  return out;
+}
+
+/** The same shape at another length. */
+export const scalePauses = (list: Pause[], from: number, to: number): Pause[] => tidyPauses(list.map(([a, b]): Pause => [a * to / from, b * to / from]), to);
+
+/** Believable pauses for a length: one every 10 to 25 seconds, the way someone deletes and writes again. */
+export function suggestPauses(secs: number): Pause[] {
+  const out: Pause[] = [];
+  const unit = Math.max(1, secs / 20);
+  for (let t = unit * (4 + Math.random() * 3); t < secs - unit * 4; t += unit * (5 + Math.random() * 4)) {
+    const len = unit * (1.5 + Math.random() * 2);
+    out.push([t, t + len]);
+    t += len;
+  }
+  return tidyPauses(out, secs);
+}
 
 export function beforePrefs(): BeforePrefs {
   try {
     const p = JSON.parse(localStorage.getItem(KEY) || "{}") as Partial<BeforePrefs>;
-    const pick = p.pick === "auto" || (typeof p.pick === "number" && BEFORE_SECS.includes(p.pick)) ? p.pick : "off";
-    return { pick, rewrite: p.rewrite !== false };
-  } catch { return { pick: "off", rewrite: true }; }
+    const secs = typeof p.secs === "number" && LENGTHS.includes(p.secs) ? p.secs : 20;
+    return { on: p.on === true, secs, pauses: tidyPauses(Array.isArray(p.pauses) ? p.pauses : [], secs) };
+  } catch { return { on: false, secs: 20, pauses: [] }; }
 }
 export function saveBeforePrefs(p: BeforePrefs): void { try { localStorage.setItem(KEY, JSON.stringify(p)); } catch { /* private mode */ } }
 
 /** The show to ask the server for, or undefined when typing is off. */
-export function askFor(p: BeforePrefs, text: string): TypingAsk | undefined {
-  if (p.pick === "off") return undefined;
-  return { secs: p.pick === "auto" ? autoSecs(text) : p.pick, rewrite: p.rewrite };
+export function askFor(p: BeforePrefs): TypingAsk | undefined {
+  return p.on ? { secs: p.secs, rewrite: false, pauses: p.pauses } : undefined;
 }
+
+/** 75 → "1:15". */
+export const clock = (secs: number): string => `${Math.floor(secs / 60)}:${String(Math.round(secs) % 60).padStart(2, "0")}`;
 
 /* ---------- A show started by hand ---------- */
 let shows: Record<string, number> = {};

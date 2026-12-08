@@ -118,7 +118,8 @@ export interface Chat {
 }
 
 /** "Typing…" shown to the other person: for how long, and whether it starts and stops like rewriting. */
-export interface TypingAsk { secs: number; rewrite: boolean }
+/** `pauses`: stretches with no typing, [from, to] in seconds from the start; when given, `rewrite` is not used. */
+export interface TypingAsk { secs: number; rewrite: boolean; pauses?: [number, number][] }
 
 /** Which engine turns sound into text: the one on the server, or a cloud service with the owner's key. */
 export interface SpeechConfig { cloud: boolean; url: string; model: string; hasKey: boolean; onServer: boolean; ready: boolean }
