@@ -49,6 +49,7 @@ export function AskAI() {
             <div key={i} className={t.role === "user" ? "ask-q" : "ask-a"} dir="auto">
               {t.content ? <Emo t={t.content} /> : t.busy ? <span className="ask-wait"><span className="ask-dots" aria-hidden="true"><i /><i /><i /></span>
                 {local ? "Reading your messages. On this computer that takes about a minute" : `Reading your messages with ${aiConf?.name}`}</span> : null}
+              {t.read ? <span className="ask-read" dir="auto">{t.read}</span> : null}
               {t.error ? <span className="ask-err">{t.error}</span> : null}
             </div>
           ))}

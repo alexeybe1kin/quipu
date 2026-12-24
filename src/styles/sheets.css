@@ -163,6 +163,12 @@ ol.lnote{padding-left:22px}
 .tags-more button{display:inline-flex;align-items:center;gap:4px;height:32px;padding:0 12px 0 8px;border-radius:16px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.18);color:#d1d1d6;font-size:14px}
 .tags-more button:hover{background:rgba(255,255,255,.08);color:#fff}
 .tags-note{margin:8px 0 0;color:var(--text-2);font-size:13px}
+.cabout textarea{display:block;width:100%;min-height:72px;max-height:38vh;padding:11px 14px;border:0;border-radius:14px;background:rgba(255,255,255,.07);color:var(--text);font:inherit;font-size:16px;line-height:1.4;outline:none;resize:none;field-sizing:content}
+.cabout textarea:focus-visible{box-shadow:0 0 0 2px #8fc2ff}
+.cabout textarea::placeholder{color:var(--text-2)}
+.cabout textarea:disabled,.cabout button:disabled{opacity:.6}
+.cabout .tags-more button.on{background:var(--text);color:var(--bg);box-shadow:none}
+.cabout .tags-more button.on:hover{background:var(--text);color:var(--bg)}
 @media (pointer:coarse){.tags-more button{height:40px}}
 /* Typing mode and its timeline (Send later) */
 .tymode{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:6px 0 2px;padding:8px 20px}

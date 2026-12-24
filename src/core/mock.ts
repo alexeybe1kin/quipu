@@ -1,7 +1,7 @@
 /* Mock backend: the Smart Social mock's sample people, chats and messages, kept in memory, with live events. */
 import type { Backend } from "./backend";
 import { withVote } from "./poll";
-import type { LookupState, DateNote, SavedSticker, BlockScope, Bridge, Chat, ChatListDef, Contact, Message, Modes, Platform, Reaction, Gif, ReplyRef, ServerEvent, Me, AiConfig, ScamCheck, GuardResult, KeyInfo, MatchAsk, Recap, Saved, StreakChat, StreakConf, StreakState } from "./types";
+import type { ChatAbout, LookupState, DateNote, SavedSticker, BlockScope, Bridge, Chat, ChatListDef, Contact, Message, Modes, Platform, Reaction, Gif, ReplyRef, ServerEvent, Me, AiConfig, ScamCheck, GuardResult, KeyInfo, MatchAsk, Recap, Saved, StreakChat, StreakConf, StreakState } from "./types";
 
 const SAMPLE_CHECK: ScamCheck = {
   score: 70, level: "high", photo: "searched", ai: true, at: Date.now(), guess: "male model", entities: ["Model", "Portrait photography"],
@@ -202,6 +202,13 @@ export function mockBackend(): Backend {
     ],
   };
   let listSeq = 0;
+  const abouts: Record<string, ChatAbout> = {};
+  const sampleAbout = (chatId: string): string => {
+    const c = chats.find(x => x.id === chatId);
+    return c?.group ? `A group chat with ${[...new Set(c.msgs.flatMap(m => m.who ?? []))].slice(0, 3).join(", ") || "a few friends"}, mostly about plans and photos.`
+      : `One-to-one chat with ${c?.name ?? "someone"}, mostly about meeting up and everyday things.`;
+  };
+  const aboutOf = (chatId: string): ChatAbout => (abouts[chatId] ??= { text: sampleAbout(chatId), mine: false, at: Date.now() - 86_400_000 });
   /* Auto streak sample: on for every TikTok chat, Mila switched off; Noah got one today. */
   let streakConf: StreakConf = { on: true, at: "21:00", what: "text", texts: ["🔥", "streak!", "hey 👋"], both: false, tz: "Europe/Berlin" };
   let streakChats: Omit<StreakChat, "on">[] = [
@@ -296,7 +303,7 @@ export function mockBackend(): Backend {
       const id = `ai-${Date.now()}`;
       const words = `On this sample data: "${question}" would be answered by the AI on your computer.`.split(" ");
       words.forEach((w, i) => window.setTimeout(() => emit({ type: "ai", id, text: (i ? " " : "") + w, done: false }), 60 * i));
-      window.setTimeout(() => emit({ type: "ai", id, done: true }), 60 * words.length);
+      window.setTimeout(() => emit({ type: "ai", id, done: true, read: `Read ${chats.reduce((n, c) => n + c.msgs.length, 0)} messages in ${chats.length} chats` }), 60 * words.length);
       return id;
     },
     keys: async () => keys.map(k => ({ ...k })),
@@ -318,6 +325,12 @@ export function mockBackend(): Backend {
     copyMe: async () => ({ ...me }),
     createGroup: async (_pf, name) => { const id = `g-${Date.now()}`; chats.unshift({ id, name: name || "New group", pf: "wa", group: true, msgs: [] } as unknown as Chat); return id; },
     searchGifs: async (q, stickers) => SAMPLE_GIFS.filter(g => !q || g.title.toLowerCase().includes(q.toLowerCase())).map(g => ({ ...g, sticker: stickers })),
+    chatAbout: async chatId => ({ ...aboutOf(chatId) }),
+    setChatAbout: async (chatId, text) => { abouts[chatId] = { text, mine: !!text, at: text ? Date.now() : 0 }; return { ...abouts[chatId] }; },
+    writeChatAbout: async chatId => {
+      await new Promise(r => window.setTimeout(r, 900));
+      return { ...(abouts[chatId] = { text: sampleAbout(chatId), mine: false, at: Date.now() }) };
+    },
     chatTags: async () => ({}),
     setChatTags: async (_chatId, tags) => tags,
     translate: async (text, to) => ({ text: `(${to}) ${text}`, from: "" }),
