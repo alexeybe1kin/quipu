@@ -14,6 +14,7 @@ import { DURS, REACH, REACH_KEYS, chatById, cx, held, noReceipts, pfsOf } from "
 import { streakStatus, useStreak } from "../state/streakActions";
 import { useStore } from "../state/store";
 import type { AppState, ChatView, SheetState } from "../state/store";
+import { toCss } from "../state/uiSize";
 import { Avatar } from "./Avatar";
 import { Icon, Pfb } from "./Icons";
 import { Radio, SRow, Toggle } from "./SRow";
@@ -185,7 +186,7 @@ export function Sheets({ wide }: { wide: boolean }) {
     let dy = 0;
     const move = (ev: PointerEvent) => {
       dy = Math.max(0, ev.clientY - y0);
-      sh.style.transition = "none"; sh.style.animation = "none"; sh.style.transform = `translateY(${dy}px)`;
+      sh.style.transition = "none"; sh.style.animation = "none"; sh.style.transform = `translateY(${toCss(dy)}px)`;
     };
     const up = () => {
       document.removeEventListener("pointermove", move);

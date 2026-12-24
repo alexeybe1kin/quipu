@@ -1,6 +1,6 @@
 /* The emoji / GIF / sticker picker and the attach menu: two panels that open above the message field. */
 .popscrim{position:absolute;inset:0;z-index:5}
-.picker,.attach{position:absolute;left:max(10px,calc(50% - 370px));bottom:74px;z-index:6;background:var(--surf-2);
+.picker,.attach{position:absolute;left:max(10px,calc(50% - 370px));bottom:calc(var(--cbot,60px) + 6px);z-index:6;background:var(--surf-2);
   box-shadow:0 0 0 1px var(--surf-3),0 18px 40px rgba(0,0,0,.6);animation:pk-in .16s ease-out;transform-origin:10% 100%}
 @keyframes pk-in{from{opacity:0;transform:translateY(8px) scale(.98)}}
 @media (prefers-reduced-motion:reduce){.picker,.attach{animation:none}}
@@ -40,7 +40,7 @@
 .field .ib.on{color:#fff;background:rgba(255,255,255,.12)}
 
 /* New poll form (attach menu > Poll). */
-.pollform{position:absolute;left:max(10px,calc(50% - 370px));bottom:74px;z-index:6;width:min(400px,calc(100% - 20px));max-height:calc(100% - 160px);overflow-y:auto;
+.pollform{position:absolute;left:max(10px,calc(50% - 370px));bottom:calc(var(--cbot,60px) + 6px);z-index:6;width:min(400px,calc(100% - 20px));max-height:calc(100% - 160px);overflow-y:auto;
   display:flex;flex-direction:column;gap:6px;padding:14px;border-radius:22px;background:var(--surf-2);box-shadow:0 0 0 1px var(--surf-3),0 18px 40px rgba(0,0,0,.6);animation:pk-in .16s ease-out}
 @media (prefers-reduced-motion:reduce){.pollform{animation:none}}
 .pollform h4{margin:0 0 2px;font-size:17px;font-weight:600}

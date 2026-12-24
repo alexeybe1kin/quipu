@@ -19,6 +19,7 @@
 /* Photo, video, sticker */
 .m.vis{width:min(280px,75%);padding:3px}
 .m.vis .mn,.m.vis .rq{margin:4px 8px 4px}
+.m.vis .rq{width:calc(100% - 16px)}
 .m.vis .tx{padding:4px 8px 3px}
 .m.vis .mrow{padding:0 8px 3px}
 .m.vis .lp{margin:6px 6px 4px}
@@ -35,7 +36,7 @@
 .m.stk .mn{padding:2px 8px;border-radius:10px;background:var(--in);align-self:flex-start;width:max-content;max-width:100%}
 
 /* Voice and audio */
-.m.att{min-width:min(260px,75vw)}
+.m.att{min-width:min(260px,calc(75vw/var(--ui)))}
 .vp{display:flex;align-items:center;gap:10px;padding:2px 0}
 .vp-btn{width:42px;height:42px;border-radius:50%;flex:none;display:grid;place-items:center;background:rgba(255,255,255,.14);color:#fff}
 .vp-btn:disabled{opacity:.45;cursor:default}
@@ -102,7 +103,6 @@ a.mf:hover .mf-n{text-decoration:underline}
 .rb-t{flex:1;min-width:0;font-size:14px;line-height:18px;box-shadow:inset 3px 0 0 #8fc2ff;padding-left:10px}
 .rb-t b{display:block;font-weight:500;color:#fff}
 .rb-t span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#d1d1d6}
-.thread.replying{padding-bottom:142px}
 /* Send check bar (Be careful chats): held back, or could not check */
 .gbar{align-items:flex-start;padding:10px 4px 10px 14px;border-radius:20px}
 .gbar>.i{flex:none;margin-top:1px;color:var(--warm-1)}
@@ -111,7 +111,6 @@ a.mf:hover .mf-n{text-decoration:underline}
 .gbar .rb-t .gb-why{white-space:normal}
 .gb-acts{display:flex;flex-wrap:wrap;gap:6px}
 .gb-acts .mini{height:32px;padding:0 12px;font-size:13.5px}
-.thread.guarding{padding-bottom:210px}
 .st-care .s14{width:13px;height:13px;vertical-align:-2px;margin-right:2px}
 .mic.checking .ic-send{animation:gpulse 1s ease-in-out infinite}
 @keyframes gpulse{50%{opacity:.35}}
@@ -132,11 +131,11 @@ a.mf:hover .mf-n{text-decoration:underline}
 /* Photo viewer */
 .viewer{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.92);display:grid;place-items:center;padding:16px;animation:fade .2s;cursor:zoom-out}
 .viewer img{max-width:100%;max-height:100%;object-fit:contain;border-radius:4px}
-.viewer .vw-x{position:absolute;top:calc(12px + env(safe-area-inset-top,0px));right:12px;z-index:1}
+.viewer .vw-x{position:absolute;top:calc(12px + var(--sa-top));right:12px;z-index:1}
 /* Sticker time: a small pill under the sticker, at the bubble's side. */
 .msgs .m.stk > .meta, .msgs .m.stk .meta{display:inline-flex;align-self:flex-end;margin-top:2px;padding:1px 8px;border-radius:10px;background:var(--in)}
 /* Poll (after WhatsApp's): 48px tap rows, a ring that fills when chosen, a bar under the text for the split. */
-.poll{padding:8px 12px 2px;width:min(320px,72vw)}
+.poll{padding:8px 12px 2px;width:min(320px,calc(72vw/var(--ui)))}
 .poll-q{font-weight:600;font-size:16px;line-height:22px;overflow-wrap:anywhere}
 .poll-h{display:flex;align-items:center;gap:6px;font-size:13.5px;color:var(--text-2);margin:4px 0 4px}
 .m.me .poll-h,.m.me .poll-f{color:var(--own-meta)}
@@ -209,7 +208,7 @@ button.mn:focus-visible{outline:2px solid #8fc2ff;outline-offset:2px;border-radi
 .clipst{display:flex;flex-direction:column;gap:8px;margin:6px 0;font-size:14px;color:var(--text-2)}
 .clipst-a{display:flex;gap:8px}
 .clip{display:flex;flex-direction:column;gap:6px;margin:2px 0 4px}
-.clip video{display:block;width:100%;min-width:220px;max-height:70vh;border-radius:10px;background:#000}
+.clip video{display:block;width:100%;min-width:220px;max-height:calc(70vh/var(--ui));border-radius:10px;background:#000}
 .clip-i{display:flex;flex-direction:column;gap:4px;font-size:14px;line-height:19px}
 .clip-a{font-weight:600}
 .clip-t summary{list-style:none;cursor:pointer;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
@@ -218,7 +217,7 @@ button.mn:focus-visible{outline:2px solid #8fc2ff;outline-offset:2px;border-radi
 .clip-t>div{white-space:pre-wrap}
 .clip-n{font-size:13px;color:var(--text-2)}
 .clip-c summary{cursor:pointer;font-weight:500}
-.clip-c ul{display:flex;flex-direction:column;gap:6px;max-height:40vh;margin:6px 0 0;padding:0;overflow:auto;list-style:none}
+.clip-c ul{display:flex;flex-direction:column;gap:6px;max-height:calc(40vh/var(--ui));margin:6px 0 0;padding:0;overflow:auto;list-style:none}
 .clip-c small{color:var(--text-2)}
 .clip-x{align-self:flex-start}
 /* Apple emoji from one 64 px sprite sheet: 62 x 62 cells of 66 px (1 px padding). --ex/--ey: the cell. */

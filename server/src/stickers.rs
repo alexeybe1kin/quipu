@@ -120,7 +120,8 @@ async fn remove(State(app): State<Arc<App>>, Path(id): Path<String>) -> Res<Json
 }
 
 #[derive(Deserialize)]
-struct SendBody { #[serde(default)] id: String, msg: Option<String>, pf: Option<String> }
+#[serde(rename_all = "camelCase")]
+struct SendBody { #[serde(default)] id: String, msg: Option<String>, pf: Option<String>, reply_to: Option<String> }
 
 /// The sticker to send: a saved one by id, or the sticker of message `msg` (from the library).
 fn to_send(app: &App, b: &SendBody) -> Res<Value> {
@@ -134,9 +135,9 @@ fn to_send(app: &App, b: &SendBody) -> Res<Value> {
     crate::forward::copy_of(&content).map(|(_, c)| c).ok_or_else(gone)
 }
 
-/// `POST /v1/chats/{id}/sticker {id | msg, pf?}`: sends a saved sticker, or the sticker of a message, into chat `id`.
+/// `POST /v1/chats/{id}/sticker {id | msg, pf?, replyTo?}`: sends a saved sticker, or the sticker of a message, into chat `id`.
 async fn send(State(app): State<Arc<App>>, Path(chat): Path<String>, Json(b): Json<SendBody>) -> Res<Json<Message>> {
-    let content = to_send(&app, &b)?;
+    let content = crate::matrix::answering(to_send(&app, &b)?, b.reply_to.as_deref());
     let room = {
         let store = app.store();
         if !store.has_room(&chat).map_err(internal)? { return Err((StatusCode::NOT_FOUND, "No such chat".into())) }

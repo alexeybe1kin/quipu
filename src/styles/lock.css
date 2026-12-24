@@ -1,6 +1,6 @@
 /* App lock: the full-screen PIN pad (LockScreen.tsx) and the settings body (LockSettings.tsx). */
 .lock{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;
- padding:calc(24px + env(safe-area-inset-top,0px)) 16px calc(24px + env(safe-area-inset-bottom,0px));
+ padding:calc(24px + var(--sa-top)) 16px calc(24px + var(--sa-bottom));
  background:radial-gradient(120% 80% at 50% 0%,var(--surf-2),var(--bg) 70%);color:var(--text);outline:none;
  overflow-y:auto;animation:lock-in .3s var(--ease)}
 .lock-top{display:flex;flex-direction:column;align-items:center;gap:12px}

@@ -12,6 +12,7 @@ import { useStore } from "../state/store";
 import type { MatchAsk, MatchSide, NewPerson } from "../core/types";
 import { Avatar } from "./Avatar";
 import { ModePill } from "./Banners";
+import { HeadNav, MeButton } from "./HeadNav";
 import { Icon, PF, Pfb } from "./Icons";
 import { LiveCapsule } from "./LiveCapsule";
 import { DateRow } from "./HomeDates";
@@ -97,7 +98,7 @@ export function Home({ inPane }: { inPane: boolean }) {
   const calm = !needs && !fresh.length && !asks.length && !dates.length;
   return (
     <div className="home"><div className="home-pad">
-      {inPane ? <h1 className="htitle">Home</h1> : <header className="lt"><h1>Home</h1><ModePill /></header>}
+      {inPane ? <h1 className="htitle">Home</h1> : <header className="lt"><MeButton /><h1>Home</h1><ModePill /><HeadNav /></header>}
       <p className="hstat"><button onClick={() => openSheet("modes")}>{reach}</button>{" · "}
         <button className={cx(down > 0 && "warn")} onClick={() => openPage("apps")}>{apps}</button></p>
       <RecapCard st={recap} />

@@ -3,6 +3,7 @@ import { getBackend } from "../core/backend";
 import type { Gif, Platform, SavedSticker } from "../core/types";
 import { closeSheet, toast } from "./actions";
 import { reason } from "./groupActions";
+import { giveBackReply, takeReply } from "./msgActions";
 import { setState, updateChat } from "./store";
 import type { ChatView, MsgView } from "./store";
 
@@ -18,13 +19,14 @@ const append = (c: ChatView, m: MsgView): ChatView => ({
 
 export async function sendGif(c: ChatView, g: Gif): Promise<void> {
   closeSheet();
-  const asSticker = STICKER_APPS.includes(c.pf);
+  const replyTo = takeReply(c.id), asSticker = STICKER_APPS.includes(c.pf);
   toast(asSticker ? "Making the sticker…" : "Sending the GIF…");
   try {
-    const m = await (await getBackend()).sendGif(c.id, g.id, g.title);
+    const m = await (await getBackend()).sendGif(c.id, g.id, g.title, replyTo);
     updateChat(c.id, x => append(x, m));
     toast(asSticker ? "Sticker sent" : "GIF sent");
   } catch (e) {
+    giveBackReply(c.id, replyTo);
     toast(reason(e, asSticker ? "Couldn't send the sticker. Try again" : "Couldn't send the GIF. Try again"));
   }
 }
@@ -71,9 +73,10 @@ export async function loadSeenStickers(): Promise<SavedSticker[]> { return (awai
 /** Sends a kept sticker, or one from the chat library (those carry the message they came from). */
 export async function sendSavedSticker(c: ChatView, k: SavedSticker): Promise<void> {
   closeSheet();
+  const replyTo = takeReply(c.id);
   try {
     const b = await getBackend();
-    const m = k.msg ? await b.sendSeenSticker(c.id, k.msg, c.cur) : await b.sendSavedSticker(c.id, k.id, c.cur);
+    const m = k.msg ? await b.sendSeenSticker(c.id, k.msg, c.cur, replyTo) : await b.sendSavedSticker(c.id, k.id, c.cur, replyTo);
     updateChat(c.id, x => append(x, m));
-  } catch (e) { toast(reason(e, "Couldn't send the sticker. Try again")) }
+  } catch (e) { giveBackReply(c.id, replyTo); toast(reason(e, "Couldn't send the sticker. Try again")); }
 }

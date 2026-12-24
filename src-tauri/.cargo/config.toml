@@ -1,0 +1,7 @@
+# Wry generates RustWebView.kt (the Android webview) at build time and pastes this into the class.
+# It lets the keyboard insert images: see gen/android/.../KeyboardImages.kt.
+[env]
+WRY_RUSTWEBVIEW_CLASS_EXTENSION = '''
+    override fun onCreateInputConnection(outAttrs: android.view.inputmethod.EditorInfo): android.view.inputmethod.InputConnection? =
+        KeyboardImages.connect(this, super.onCreateInputConnection(outAttrs), outAttrs)
+'''

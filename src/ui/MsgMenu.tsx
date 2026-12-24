@@ -1,11 +1,15 @@
-/* Message menu at the pointer: quick reactions over a row of icon actions. Esc or a tap outside closes it. */
+/* Message menu at the pointer: quick reactions over a row of icon actions. Esc or a tap outside closes it.
+ * A press counts only when it began after the menu opened. Android sends its own long-press event (contextmenu) while the
+ * finger that opened the menu is still down; it lands on the scrim under the finger and used to close the menu at once. */
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import type { MouseEvent } from "react";
 import { createPortal } from "react-dom";
 import { QUICK_REACTS, closeMsgMenu, copyText, openForward, openInfo, react, startReply } from "../state/msgActions";
 import { saveSticker } from "../state/gifActions";
 import { isForeign, toggleTr, trOf, useLang, wantOf } from "../state/lang";
 import { chatById } from "../state/selectors";
 import { useStore } from "../state/store";
+import { toCss } from "../state/uiSize";
 import { withoutLink } from "./ClipView";
 import { Icon } from "./Icons";
 import { Emo } from "./Emoji";
@@ -16,6 +20,7 @@ export function MsgMenu() {
   const s = useStore();
   const lang = useLang();
   const box = useRef<HTMLDivElement>(null);
+  const pressed = useRef(false); // a new press began on the menu or the scrim
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
   const mm = s.msgMenu;
   const m = mm ? chatById(s, mm.chatId)?.msgs.find(x => x.id === mm.msgId) : undefined;
@@ -24,9 +29,10 @@ export function MsgMenu() {
   useLayoutEffect(() => {
     const el = box.current;
     if (!mm || !el) { setPos(null); return; }
-    const w = el.offsetWidth, h = el.offsetHeight;
-    const left = Math.min(Math.max(EDGE, mm.x - w / 2), window.innerWidth - w - EDGE);
-    const top = mm.y + h + EDGE > window.innerHeight ? Math.max(EDGE, mm.y - h - EDGE) : mm.y + EDGE;
+    pressed.current = false;
+    const w = el.offsetWidth, h = el.offsetHeight, x = toCss(mm.x), y = toCss(mm.y);
+    const left = Math.min(Math.max(EDGE, x - w / 2), toCss(window.innerWidth) - w - EDGE);
+    const top = y + h + EDGE > toCss(window.innerHeight) ? Math.max(EDGE, y - h - EDGE) : y + EDGE;
     setPos({ left, top });
   }, [mm]);
   useEffect(() => { if (pos) box.current?.querySelector<HTMLButtonElement>("button")?.focus({ preventScroll: true }); }, [pos]);
@@ -35,10 +41,13 @@ export function MsgMenu() {
   const text = m.clip && m.t ? withoutLink(m.t, m.clip) : m.t;
   const translated = !!text && (wantOf(m.id) ?? (lang.auto && !m.me && isForeign(text, lang))) && trOf(text)?.s === "ok";
   const mine = new Set((m.reacts ?? []).filter(r => r.me).map(r => r.k));
+  const onPress = () => { pressed.current = true; };
+  const leftover = (e: MouseEvent) => !pressed.current && e.detail > 0; // detail 0: Enter or Space on a menu button
+  const onClickCapture = (e: MouseEvent) => { if (leftover(e)) e.stopPropagation(); };
   /* In the top layer, outside the chat pane, so focusing it never scrolls the pane. */
   return createPortal(
-    <>
-      <div className="mscrim" onClick={closeMsgMenu} onContextMenu={e => { e.preventDefault(); closeMsgMenu(); }} />
+    <div onPointerDownCapture={onPress} onClickCapture={onClickCapture}>
+      <div className="mscrim" onClick={closeMsgMenu} onContextMenu={e => { e.preventDefault(); if (pressed.current) closeMsgMenu(); }} />
       <div ref={box} className="mmenu glass" role="menu" aria-label="Message"
         style={pos ? { left: pos.left, top: pos.top } : { left: -9999, top: 0 }}>
         <div className="mm-rx" role="group" aria-label="React">
@@ -59,7 +68,7 @@ export function MsgMenu() {
           {m.sched ? null : <button role="menuitem" onClick={() => openInfo(mm.chatId, m.id)}><Icon n="info" c="s20" />Info</button>}
         </div>
       </div>
-    </>,
+    </div>,
     document.getElementById("layer") ?? document.body,
   );
 }

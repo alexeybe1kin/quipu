@@ -1,5 +1,5 @@
 //! Sending a photo, video, audio or any other file from the app's attach button.
-//! `POST /v1/chats/{id}/file?name=…&w=…&h=…&text=…&pf=…` with the file's bytes as the body and its type in
+//! `POST /v1/chats/{id}/file?name=…&w=…&h=…&text=…&pf=…&replyTo=…` with the file's bytes as the body and its type in
 //! Content-Type. The file goes to the Matrix server once; the chat's bridge delivers it to the app.
 
 use crate::App;
@@ -21,12 +21,14 @@ const MAX_CAPTION: usize = 4000;
 const MAX_SIDE: u32 = 20_000;
 
 #[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct Ask {
     #[serde(default)] name: String,
     #[serde(default)] text: String,
     w: Option<u32>,
     h: Option<u32>,
     pf: Option<String>,
+    reply_to: Option<String>,
 }
 
 /// A file name safe to show and store: no folders, no control characters, not too long.
@@ -72,7 +74,7 @@ async fn send(State(app): State<Arc<App>>, Path(id): Path<String>, Query(q): Que
     let room = app.store().room_on(&id, q.pf.as_deref()).map_err(internal)?;
     let size = body.len();
     let url = app.mx.upload(body.to_vec(), &mime, &name).await.map_err(upstream)?;
-    let content = content(&url, &mime, &name, caption, size, side);
+    let content = crate::matrix::answering(content(&url, &mime, &name, caption, size, side), q.reply_to.as_deref());
     let event = app.mx.send(&room, "m.room.message", &content).await.map_err(upstream)?;
     let mut m = app.record_sent(&room, &event, &content)?;
     if room != id || q.pf.is_some() { m.pf = app.store().chat_id_of(&room).map_err(internal)?.1.or(m.pf) }

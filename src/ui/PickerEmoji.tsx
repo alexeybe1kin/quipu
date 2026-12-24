@@ -17,7 +17,7 @@ const MAX_FOUND = 120;
 /** Puts the emoji where the cursor is in the message field (at the end when the field was never touched). */
 function insert(emoji: string) {
   const draft = getState().draft;
-  const field = document.getElementById("msg") as HTMLInputElement | null;
+  const field = document.getElementById("msg") as HTMLTextAreaElement | null;
   const at = Math.min(field?.selectionStart ?? draft.length, draft.length);
   setDraft(draft.slice(0, at) + emoji + draft.slice(at));
   window.setTimeout(() => field?.setSelectionRange(at + emoji.length, at + emoji.length), 0);
