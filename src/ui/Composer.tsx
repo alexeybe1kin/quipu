@@ -1,4 +1,6 @@
-/* Composer: sticker suggestions for what you type, images pasted into the field, attach and picker buttons, field with the grey AI suggestion (Tab / Use / Next), mic/send. */
+/* Composer: sticker suggestions for what you type, pictures waiting to be sent, and the message box: emoji button, field
+   with the grey AI suggestion (Tab / Use / Next), paperclip, camera (phones, while the field is empty), and beside it
+   the round button that dictates or sends. */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { onKeyboardImage } from "../core/keyboardImage";
 import { openSheet } from "../state/actions";
@@ -10,8 +12,13 @@ import { getState, useStore } from "../state/store";
 import type { ChatView } from "../state/store";
 import { Icon, PF } from "./Icons";
 import { AttachMenu } from "./AttachMenu";
+import type { Kind } from "./AttachMenu";
+import { AttachSheet } from "./AttachSheet";
+import type { AttachHandle } from "./AttachSheet";
+import { touch } from "./hooks";
 import { MsgField } from "./MsgField";
 import { PastedImages } from "./PastedImages";
+import { useWaiting } from "./waiting";
 import { sendFiles } from "../state/attachActions";
 import { Picker } from "./Picker";
 import { PollForm } from "./PollForm";
@@ -70,18 +77,18 @@ export function Composer({ c }: { c: ChatView }) {
   const saved = savedFor(useSaved(), c.id).length;
   const checking = !!guard?.checking;
   const dict = useDictation();
-  const [images, setImages] = useState<File[]>([]); // pasted, not sent yet
-  const ready = !!s.draft || images.length > 0;
-  const addImages = useCallback((files: File[]) => setImages(old => [...old, ...files]), []);
-  useEffect(() => onKeyboardImage(f => { if (document.activeElement?.id === "msg") addImages([f]); }), [addImages]);
+  const wait = useWaiting();
+  const { items, setItems, add } = wait;
+  const ready = !!s.draft || items.length > 0;
+  useEffect(() => onKeyboardImage(f => { if (document.activeElement?.id === "msg") add([f]); }), [add]);
 
-  /** Images first, then the text, as two messages; an image that fails comes back above the field. */
+  /** Pictures first, then the text, as separate messages; a picture that fails comes back above the field. */
   async function submit() {
-    if (images.length) {
-      const going = images;
-      setImages([]);
-      const failed = await sendFiles(c, going);
-      if (failed.length) { setImages(old => [...failed, ...old]); return; }
+    if (items.length) {
+      const going = items;
+      setItems([]);
+      const failed = await sendFiles(c, going.map(w => w.file));
+      if (failed.length) { setItems(old => [...going.filter(w => failed.includes(w.file)), ...old]); return; }
     }
     if (getState().open === c.id && getState().draft) void guardedSend();
   }
@@ -103,12 +110,19 @@ export function Composer({ c }: { c: ChatView }) {
       if (atEnd) thread.scrollTop = thread.scrollHeight;
     });
     thread.addEventListener("scroll", onScroll, { passive: true });
-    [el, thread, msgs].forEach(x => ro.observe(x));
+    ro.observe(el, { box: "border-box" }); // its padding is the attach panel's space
+    [thread, msgs].forEach(x => ro.observe(x));
     return () => { ro.disconnect(); thread.removeEventListener("scroll", onScroll); };
   }, []);
   const micTap = () => (dict === "rec" ? stopDictation() : ready ? void submit() : void startDictation(c));
   const [pop, setPop] = useState<"attach" | "pick" | "poll" | null>(null); // the panel open above the field
   const closePop = useCallback(() => setPop(null), []);
+  const phone = touch();
+  const noCam = ready || sug || dict !== "idle"; // the room goes to the text; the panel has a camera too
+  const sheet = useRef<AttachHandle>(null), camera = useRef<HTMLInputElement>(null);
+  const clip = () => (pop === "attach" && phone ? sheet.current?.dismiss() : setPop(p => (p === "attach" ? null : "attach")));
+  /** Pictures wait for Send, like pasted ones; documents and audio go out at once. */
+  const onFiles = (k: Kind["k"], files: File[]) => (k === "media" || k === "camera" ? add(files) : void sendFiles(c, files));
   useEffect(() => { setPop(null); return stopLive; }, [c.id]);
   useEffect(() => { if (!s.draft) stopLive(); }, [s.draft]);
 
@@ -116,27 +130,34 @@ export function Composer({ c }: { c: ChatView }) {
   const label = `Message on ${PF[cur].name}${sug && sugs ? `. Suggested reply: ${sugs[0]}. Press Tab to use it` : ""}`;
   return (
     <>
-      {pop === "attach" ? <AttachMenu c={c} close={closePop} onPoll={() => setPop("poll")} /> : pop === "pick" ? <Picker c={c} close={closePop} />
+      {pop === "attach" && phone ? <AttachSheet ref={sheet} c={c} close={closePop} onPoll={() => setPop("poll")} onFiles={onFiles} picked={wait.shots} reading={wait.reading} onShot={wait.toggle} />
+        : pop === "attach" ? <AttachMenu c={c} close={closePop} onPoll={() => setPop("poll")} /> : pop === "pick" ? <Picker c={c} close={closePop} />
         : pop === "poll" ? <PollForm c={c} close={closePop} /> : null}
       <div className="cbot" ref={bottom}>
         {guard ? <GuardBar g={guard} /> : s.replyTo ? <ReplyBar c={c} /> : null}
         {saved && !guard ? <button className="savedchip glass" onClick={() => openSheet("saved", c.id)}><Icon n="play" c="s16" />Saved for {c.name} · {saved}</button> : null}
         {!guard ? <DraftTranslate c={c} draft={s.draft} /> : null}
         {!guard && !pop ? <StickerHints c={c} draft={s.draft} /> : null}
-        <PastedImages files={images} onRemove={f => setImages(old => old.filter(x => x !== f))} />
-        <div className={cx("field glass", sug && "ghost")}>
-          <button className={cx("ib", (pop === "attach" || pop === "poll") && "on")} onClick={() => setPop(p => (p === "attach" ? null : "attach"))}
-            aria-expanded={pop === "attach"} aria-haspopup="menu" aria-label="Attach"><Icon n="clip" /></button>
-          <button className={cx("ib", pop === "pick" && "on")} onClick={() => setPop(p => (p === "pick" ? null : "pick"))}
-            aria-expanded={pop === "pick"} aria-haspopup="dialog" aria-label="Emoji, GIFs and stickers"><Icon n="smile" /></button>
-          <MsgField value={s.draft} label={label} note={note} group={!!c.group} pf={cur} onText={t => { setDraft(t); noteTyping(c.id, t); }}
-            onSend={() => void submit()} onTab={cycleSuggestion} onImages={addImages} onBlur={stopLive} />
-          {nextSug && sugs ? (
-            <button className="usebtn" onClick={() => applySuggestion(nextSug)} aria-label={sug ? "Use suggested reply" : "Next suggested reply"}>
-              <span className="desk">Tab</span><span className="phone">{sug ? "Use" : `Next ${sIx + 2 > sugs.length ? 1 : sIx + 2}/${sugs.length}`}</span>
-            </button>
-          ) : null}
-          {dict === "rec" ? <button className="ib" onClick={cancelDictation} aria-label="Cancel dictation"><Icon n="close" /></button> : null}
+        <PastedImages items={items} onRemove={w => setItems(old => old.filter(x => x !== w))} />
+        <div className="crow">
+          <div className={cx("field glass", sug && "ghost")}>
+            <button className={cx("ib", pop === "pick" && "on")} onClick={() => setPop(p => (p === "pick" ? null : "pick"))}
+              aria-expanded={pop === "pick"} aria-haspopup="dialog" aria-label="Emoji, GIFs and stickers"><Icon n="smile" /></button>
+            <MsgField value={s.draft} label={label} note={note} group={!!c.group} pf={cur} onText={t => { setDraft(t); noteTyping(c.id, t); }}
+              onSend={() => void submit()} onTab={cycleSuggestion} onImages={add} onBlur={stopLive} />
+            {nextSug && sugs ? (
+              <button className="usebtn" onClick={() => applySuggestion(nextSug)} aria-label={sug ? "Use suggested reply" : "Next suggested reply"}>
+                <span className="desk">Tab</span><span className="phone">{sug ? "Use" : `Next ${sIx + 2 > sugs.length ? 1 : sIx + 2}/${sugs.length}`}</span>
+              </button>
+            ) : null}
+            {dict === "rec" ? <button className="ib" onClick={cancelDictation} aria-label="Cancel dictation"><Icon n="close" /></button> : null}
+            <button className={cx("ib", !phone && (pop === "attach" || pop === "poll") && "on")} onClick={clip} onMouseDown={e => { if (phone) e.preventDefault(); /* the keyboard stays until the panel is under it */ }}
+              aria-expanded={pop === "attach"} aria-haspopup={phone ? "dialog" : "menu"} aria-label="Attach"><Icon n="clip" /></button>
+            {phone ? (
+              <button className={cx("ib cam", noCam && "off")} onClick={() => camera.current?.click()} disabled={noCam} aria-label="Camera"><Icon n="camera" />
+                <input ref={camera} type="file" hidden accept="image/*" capture="environment" onChange={e => { add([...(e.target.files ?? [])]); e.target.value = ""; }} /></button>
+            ) : null}
+          </div>
           <button className={cx("mic", ready && dict !== "rec" && "has", checking && "checking", dict === "rec" && "rec", dict === "work" && "work")} onClick={micTap} disabled={checking || dict === "work"}
             aria-busy={checking || dict === "work"} aria-label={checking ? "Checking your message" : dict === "rec" ? "Finish dictation" : dict === "work" ? "Writing it down" : ready ? "Send" : "Dictate"}>
             <Icon n="mic" c="ic-mic" /><Icon n="send" c="ic-send" /></button>

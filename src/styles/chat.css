@@ -44,10 +44,15 @@
 .sys .row button{flex:1;height:38px;border-radius:19px;background:var(--surf-3);font-weight:500;font-size:14.5px;transition:transform .35s var(--spring)}
 .sys .row button:active{transform:scale(.92)}
 .sys .row button.w{background:#48484e}
-.cbot{position:absolute;left:0;right:0;bottom:0;padding:0 10px 12px;z-index:4}
+.cbot{position:absolute;left:0;right:0;bottom:0;padding:0 10px calc(12px + var(--space,0px));z-index:4} /* --space: the attach panel under it */
+.crow{max-width:740px;margin:0 auto;display:flex;align-items:flex-end;gap:6px}
 @keyframes rise{from{opacity:0;transform:translateY(14px)}}
-.field{max-width:740px;margin:0 auto;display:flex;align-items:flex-end;min-height:48px;border-radius:24px;padding:4px 4px 4px 5px;gap:1px}
-.field>.ib,.field>.mic{height:40px}
+.field{flex:1;min-width:0;display:flex;align-items:flex-end;min-height:48px;border-radius:24px;padding:4px 4px 4px 5px;gap:1px}
+.field>.ib{height:40px;transition:background .3s}
+.field>.ib:active{background:rgba(255,255,255,.16);transition-duration:0s}
+/* The camera slides out as soon as there is something to send, and the paperclip takes its place. */
+.field>.cam{overflow:hidden;transition:width .13s var(--ease),opacity .1s,background .3s}
+.field>.cam.off{width:0;opacity:0;visibility:hidden;transition:width .13s var(--ease),opacity .1s,visibility 0s .13s}
 /* The text and the empty field's hint sit exactly on each other. */
 .msgf{position:relative;flex:1;min-width:0;align-self:center}
 .msgf textarea{display:block;width:100%;resize:none;outline:none;font-size:16px;line-height:21px;padding:9px 7px 10px;scrollbar-width:none;overflow-wrap:anywhere}
@@ -60,7 +65,7 @@
 /* Pasted images waiting to be sent */
 .pasted{max-width:740px;margin:0 auto 8px;display:flex;gap:8px;padding:8px;border-radius:20px;overflow-x:auto;scrollbar-width:none}
 .pasted-i{position:relative;flex:none}
-.pasted-i img{display:block;width:72px;height:72px;object-fit:cover;border-radius:13px}
+.pasted-i :is(img,video){display:block;width:72px;height:72px;object-fit:cover;border-radius:13px}
 .pasted-i button{position:absolute;top:4px;right:4px;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:rgba(0,0,0,.65);color:#fff}
 .pasted-i button::before{content:"";position:absolute;inset:-9px}
 .usebtn{position:relative;flex:none;height:28px;padding:0 9px;margin:0 2px 6px 0;border-radius:8px;background:rgba(255,255,255,.08);color:var(--text-2);font-size:12.5px;font-weight:500}
@@ -81,16 +86,16 @@
 @keyframes pfup{from{opacity:0;transform:translateY(-12px) scaleY(.4)}}
 .ib{position:relative;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:var(--text-2);flex:none}
 .ib:hover{color:#fff}
-.mic{width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.14);color:#fff;display:grid;place-items:center;flex:none;position:relative;transition:transform .35s var(--spring),background .2s}
+.mic{width:48px;height:48px;border-radius:50%;background:#29292c;color:#fff;display:grid;place-items:center;flex:none;position:relative;transition:transform .35s var(--spring),background .2s}
 .mic:active{transform:scale(.85)}
 .mic.rec{background:var(--text);color:#000;animation:micrec 1.2s ease-in-out infinite}
 .mic.work{opacity:.5}
 @keyframes micrec{50%{box-shadow:0 0 0 7px rgba(255,255,255,.16)}}
 @media (prefers-reduced-motion:reduce){.mic.rec{animation:none}}
-.mic svg{position:absolute;transition:transform .35s var(--spring),opacity .2s}
-.mic .ic-send{transform:scale(.3) rotate(-90deg);opacity:0}
-.mic.has{background:rgba(255,255,255,.24)}
-.mic.has .ic-send{transform:none;opacity:1}
-.mic.has .ic-mic{transform:scale(.3) rotate(90deg);opacity:0}
+/* One icon shrinks away, then the other grows in its place. */
+.mic svg{position:absolute;transition:transform .08s ease-out .06s,opacity .07s .06s}
+.mic .ic-send,.mic.has .ic-mic{transform:scale(.3);opacity:0;transition:transform .07s ease-in,opacity .06s .02s}
+.mic.has{background:#434347}
+.mic.has .ic-send{transform:none;opacity:1;transition:transform .08s ease-out .06s,opacity .07s .06s}
 .sys.ck.lv-high{box-shadow:inset 0 0 0 1px #8a3a40}
 .sys.ck.lv-mid{box-shadow:inset 0 0 0 1px #7a6330}

@@ -1,0 +1,37 @@
+/* The attach panel on phones (AttachSheet.tsx). sheetMotion.ts moves it and sets --p: 0 in the keyboard's place, 1 over the whole chat. */
+.asheet{--p:0;--top:98px;--bar:52px;position:absolute;inset:0;z-index:6;overflow:hidden;background:var(--surf);border-radius:18px 18px 0 0;touch-action:none;user-select:none;-webkit-user-select:none;will-change:transform}
+.asheet[data-full="true"]{border-radius:0}
+.as-top{position:absolute;inset:0 0 auto;padding:0 6px;opacity:calc(1 - var(--p)*1.15);transform:translateY(calc(var(--p)*-90px))}
+.asheet[data-full="true"] .as-top{visibility:hidden}
+.as-grab{display:block;width:32px;height:4px;margin:8px auto 10px;border-radius:2px;background:#8e8e93}
+.as-opts{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
+.as-opts button{display:flex;flex-direction:column;align-items:center;gap:5px;height:67px;font-size:13px;line-height:17px;color:var(--text-2)}
+.as-opts button span{width:min(62px,100% - 6px);height:38px;border-radius:19px;display:grid;place-items:center;box-shadow:inset 0 0 0 1px var(--surf-3);transition:background .15s}
+.as-opts button:active span{background:rgba(255,255,255,.12)}
+/* Photos: under the buttons at first, under the bar once the panel is up. The bar fades in where the buttons fade out. */
+.as-main{position:absolute;inset:0;pointer-events:none;transform:translateY(calc((1 - var(--p))*(var(--top) - var(--bar))))}
+.as-bar{position:absolute;inset:0 0 auto;z-index:1;height:var(--bar);display:flex;align-items:center;justify-content:space-between;padding:0 6px;opacity:var(--p);pointer-events:none}
+.asheet[data-full="true"] .as-bar{pointer-events:auto}
+.as-bar .ib{color:var(--text)}
+.as-name{display:flex;align-items:center;gap:4px;min-width:0;height:44px;padding:0 12px;font-size:17px;font-weight:500}
+.as-name span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.as-scroll{position:absolute;inset:var(--bar) 0 0;overflow:hidden;scrollbar-width:none;padding-bottom:var(--sa-bottom);pointer-events:auto}
+.asheet[data-full="true"] .as-scroll{overflow-y:auto}
+.gg{display:grid;grid-template-columns:repeat(4,1fr);gap:2px}
+.gg-c{position:relative;aspect-ratio:1;overflow:hidden;display:grid;place-items:center;background:var(--surf-2);color:var(--text-2)}
+.gg-c img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;animation:fade .15s;transition:transform .15s}
+.gg-c.on img{transform:scale(.86)}
+.gg-c[aria-busy="true"] img{opacity:.5}
+.gg-v{position:absolute;left:5px;bottom:4px;display:flex;align-items:center;gap:3px;font-size:12px;line-height:16px;color:#fff;text-shadow:0 0 4px #000}
+.gg-n{position:absolute;top:5px;right:5px;min-width:22px;height:22px;padding:0 5px;border-radius:11px;background:#fff;color:#000;font-size:13px;font-weight:500;line-height:22px;text-align:center}
+.gg-c:focus-visible,.as-opts button:focus-visible{outline:2px solid #8fc2ff;outline-offset:-2px}
+.gg-ask{display:flex;flex-direction:column;align-items:center;gap:12px;padding:18px 32px;text-align:center;font-size:14.5px;color:var(--text-2)}
+.gg-ask p{margin:0}
+.gg-some{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 12px;font-size:13px;color:var(--text-2)}
+.as-albums{position:absolute;top:var(--bar);left:50%;z-index:2;width:min(280px,calc(100% - 40px));max-height:60%;overflow-y:auto;transform:translateX(-50%);padding:6px;border-radius:18px;background:var(--surf-2);box-shadow:0 0 0 1px var(--surf-3),0 18px 40px rgba(0,0,0,.6);touch-action:pan-y;pointer-events:auto}
+.as-albums button{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;height:46px;padding:0 12px;border-radius:12px;font-size:15.5px}
+.as-albums button.on{background:rgba(255,255,255,.1)}
+.as-albums span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.as-albums i{font-style:normal;color:var(--text-2);font-size:13.5px}
+.as-done{display:none;pointer-events:auto;position:absolute;left:50%;bottom:calc(18px + var(--sa-bottom));transform:translateX(-50%);height:46px;padding:0 22px;border-radius:23px;background:#fff;color:#000;font-weight:500;white-space:nowrap;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+.asheet[data-full="true"] .as-done{display:block}

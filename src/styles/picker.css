@@ -33,7 +33,7 @@
 .pk-tabs button:hover{color:#fff}
 .pk-tabs button.on{background:var(--surf-3);color:#fff}
 
-.attach{min-width:220px;padding:6px;border-radius:18px;display:flex;flex-direction:column}
+.attach{left:auto;right:max(62px,calc(50% - 316px));transform-origin:90% 100%;min-width:220px;padding:6px;border-radius:18px;display:flex;flex-direction:column}
 .attach button{display:flex;align-items:center;gap:14px;height:46px;padding:0 14px 0 12px;border-radius:12px;font-size:15.5px;text-align:left}
 .attach button:hover{background:rgba(255,255,255,.08)}
 .attach button span{display:grid;place-items:center}

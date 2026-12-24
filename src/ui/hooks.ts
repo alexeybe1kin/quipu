@@ -1,4 +1,4 @@
-/* App-wide hooks: the 700 px breakpoint, the pointer light on glass, and Escape. */
+/* App-wide hooks: the 700 px breakpoint, touch, the pointer light on glass, and Escape. */
 import { useEffect, useSyncExternalStore } from "react";
 import { escape } from "../state/actions";
 import { toCss } from "../state/uiSize";
@@ -15,6 +15,9 @@ function subscribeWide(l: () => void): () => void {
 export function useWide(): boolean {
   return useSyncExternalStore(subscribeWide, () => window.matchMedia(WIDE).matches);
 }
+
+/** A phone or tablet, used with a finger. */
+export const touch = (): boolean => window.matchMedia("(pointer:coarse)").matches;
 
 /** Specular light on liquid glass that follows the pointer. */
 export function useGlassLight(): void {

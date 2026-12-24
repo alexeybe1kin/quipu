@@ -1,3 +1,4 @@
+import { invoke } from "./native";
 import type { Chat } from "./types";
 
 /**
@@ -6,14 +7,6 @@ import type { Chat } from "./types";
  * returns nothing, so callers never need to check where they run.
  */
 export interface SearchHit { chat_id: string; message_id: string; snippet: string }
-
-const inTauri = () => typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
-
-async function invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T | null> {
-  if (!inTauri()) return null;
-  const { invoke } = await import("@tauri-apps/api/core");
-  return invoke<T>(cmd, args);
-}
 
 /** Chats from the last session, shown at once while the server answers. */
 export const loadCachedChats = async (): Promise<Chat[]> => (await invoke<Chat[]>("cache_load")) ?? [];
