@@ -1,4 +1,5 @@
 /* Derived values and fixed tables: reach modes, durations, last message, emergency, sorting. */
+import { mergeFixes } from "../core/fixes";
 import type { Bridge, Platform, Reach } from "../core/types";
 import type { IconName } from "../ui/Icons";
 import type { AppState, ChatView, MsgView } from "./store";
@@ -15,7 +16,7 @@ const EMPTY: MsgView = { id: "", at: "", t: "" };
 
 export const chatById = (s: AppState, id?: string | null): ChatView | undefined =>
   id ? s.chats.find(c => c.id === id) : undefined;
-export const last = (c: ChatView): MsgView => c.msgs.filter(m => !m.sched).slice(-1)[0] ?? EMPTY;
+export const last = (c: ChatView): MsgView => mergeFixes(c.msgs).filter(m => !m.sched).slice(-1)[0] ?? EMPTY;
 export const isEm = (c: ChatView, _s?: AppState): boolean => c.flag === "em";
 /** Read receipts off for this chat (saved on the server; sample data uses receipts: "hold"). */
 export const noReceipts = (c: ChatView): boolean => !!c.noReceipts || c.receipts === "hold";

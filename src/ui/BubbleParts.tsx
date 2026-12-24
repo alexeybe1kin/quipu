@@ -47,6 +47,18 @@ export function Tagged({ t, tags }: { t: string; tags?: MsgTag[] }) {
   return <>{out}</>;
 }
 
+/** Text with the words a starred message corrected: underlined where they are right, struck through where they were wrong. */
+export function Corrected({ t, at, old }: { t: string; at: [number, number][]; old: boolean }) {
+  const out: ReactNode[] = [];
+  let from = 0;
+  for (const [s, e] of at) {
+    const word = t.slice(s, e);
+    out.push(<Linked key={from} t={t.slice(from, s)} />, old ? <del key={`w${s}`} className="fixw">{word}</del> : <ins key={`w${s}`} className="fixw">{word}</ins>);
+    from = e;
+  }
+  return <>{out}<Linked key="end" t={t.slice(from)} /></>;
+}
+
 /** Who wrote the quoted message: the server's name, else what the loaded original says, else "You". */
 function quoteWho(c: ChatView, m: Message): string {
   const r = m.reply;

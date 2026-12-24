@@ -188,6 +188,9 @@ a.mf:hover .mf-n{text-decoration:underline}
 .vers svg{transform:rotate(90deg)}
 .vers .next svg{transform:rotate(-90deg)}
 .tx.old{opacity:.7}
+/* A word corrected by a starred message ("word*"): a quiet line under the right one, through the wrong one */
+.fixw{text-decoration:underline dotted rgba(255,255,255,.5) 1.5px;text-underline-offset:4px}
+del.fixw{text-decoration:line-through solid var(--red-t) 1.5px}
 /* Groups: the sender's photo beside the first message of their run (a blank column keeps the rest aligned). */
 .mw.from{display:grid;grid-template-columns:32px minmax(0,auto);column-gap:6px;justify-content:start;align-items:start}
 .mw.from>.mface{grid-row:1/span 2}

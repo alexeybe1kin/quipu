@@ -1,5 +1,6 @@
 /* The message list: day dividers from `ts`, app notices, sender names in groups, bubbles, typing dots. */
 import type { ReactNode } from "react";
+import { mergeFixes } from "../core/fixes";
 import type { ChatView, MsgView } from "../state/store";
 import { Bubble } from "./Bubble";
 import { dayLabel, dayStart } from "./format";
@@ -11,11 +12,12 @@ const sameRun = (a?: MsgView, b?: MsgView): boolean =>
 
 export function Thread({ c }: { c: ChatView }) {
   const out: ReactNode[] = [];
+  const msgs = mergeFixes(c.msgs); // "word*" goes into the message it corrects
   /* Messages without `ts` (sample data) belong to the day before them, and to today at the top. */
   let day: number | undefined;
-  const days = c.msgs.map(m => (day = m.ts ? dayStart(m.ts) : day ?? dayStart(Date.now())));
-  c.msgs.forEach((m, i) => {
-    const prev = c.msgs[i - 1], next = c.msgs[i + 1];
+  const days = msgs.map(m => (day = m.ts ? dayStart(m.ts) : day ?? dayStart(Date.now())));
+  msgs.forEach((m, i) => {
+    const prev = msgs[i - 1], next = msgs[i + 1];
     const newDay = i === 0 || days[i] !== days[i - 1];
     if (newDay) out.push(<div key={`d-${m.id}`} className="day" role="separator">{dayLabel(days[i])}</div>);
     if (m.notice) { out.push(<div key={m.id} id={`m-${m.id}`} className="notice" dir="auto"><Emo t={m.t} /></div>); return; }
@@ -23,7 +25,7 @@ export function Thread({ c }: { c: ChatView }) {
     const showName = !!c.group && !m.me && (newDay || !sameRun(prev, m));
     out.push(<Bubble key={m.id} c={c} m={m} showName={showName} tail={nextBreaks && !m.sched && !(c.typing && !next && !m.me)} />);
   });
-  if (!c.msgs.length) out.push(<div key="d-empty" className="day">Today</div>);
+  if (!msgs.length) out.push(<div key="d-empty" className="day">Today</div>);
   return (
     <>
       {out}

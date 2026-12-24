@@ -38,6 +38,8 @@ message system without letters. Quipu ties all your threads into one cord.
   you're ready.
 - **Ask about your chats.** "Catch me up on today", "who is waiting for my answer?" The AI suggests
   and drafts, and it never sends anything by itself.
+- **Typos put right.** When someone fixes a typo with a star ("tomorrow*"), Quipu puts the word into
+  the message. The arrows beside the time show what they first wrote.
 - **The everyday basics.** Scheduled send, forwarding to several chats, replies, reactions,
   voice notes, media, and offline full-text search from an on-device cache.
 - **Yours.** Messages live on your own server (a Raspberry Pi or a small VPS), reachable only over
@@ -155,6 +157,7 @@ docs/
 
 ```bash
 npm run build                          # TypeScript + production bundle
+npm test                               # starred corrections (Node 22.18+)
 cd src-tauri && cargo test             # Rust core tests
 cd server && cargo test                # social-core tests
 ```
