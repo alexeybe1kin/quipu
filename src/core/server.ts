@@ -1,6 +1,6 @@
 import type { Backend, FileOpts } from "./backend";
 import { showTestChats } from "./devMode";
-import type { LookupState, DateNote, TypingPlan, SpeechConfig, Dictated, Heard, SavedSticker, StickerSearch, StickerTagStatus, BlockScope, Bridge, Chat, ChatListDef, Clip, Contact, MessageInfo, ContactCandidate, LoginStep, AppMe, AiChange, AiConfig, Gif, Me, Message, Modes, Platform, ServerEvent, ScamCheck, GuardResult, NewPerson, MatchAsk, RecapState, Saved, MatchSide, CheckState, KeyInfo, EmergencyEntry, StreakState } from "./types";
+import type { ChatAbout, LookupState, DateNote, TypingPlan, SpeechConfig, Dictated, Heard, SavedSticker, StickerSearch, StickerTagStatus, BlockScope, Bridge, Chat, ChatListDef, Clip, Contact, MessageInfo, ContactCandidate, LoginStep, AppMe, AiChange, AiConfig, Gif, Me, Message, Modes, Platform, ServerEvent, ScamCheck, GuardResult, NewPerson, MatchAsk, RecapState, Saved, MatchSide, CheckState, KeyInfo, EmergencyEntry, StreakState } from "./types";
 
 /**
  * Backend that talks to social-core, the Quipu server on the home machine (Raspberry Pi).
@@ -125,7 +125,7 @@ export function serverBackend(base: string, token?: string): Backend {
     myApps: () => call<AppMe[]>("GET", "/me/apps").then(l => l.map(a => ({ ...a, photo: abs(a.photo) }))),
     copyMe: pf => call<Me>("POST", "/me/copy", { pf }).then(fixMe),
     askAi: (question, history, skip) => call<{ id: string }>("POST", "/ai/ask",
-      { question, skip, history: history.filter(t => !t.error && t.content).map(t => ({ role: t.role, content: t.content })) }).then(r => r.id),
+      { question, skip, tz: Intl.DateTimeFormat().resolvedOptions().timeZone, history: history.filter(t => !t.error && t.content).map(t => ({ role: t.role, content: t.content })) }).then(r => r.id),
     aiConfig: () => call<AiConfig>("GET", "/ai/config"),
     setAiConfig: (change: AiChange) => call<AiConfig>("PUT", "/ai/config", change),
     keys: () => call<KeyInfo[]>("GET", "/keys"),
@@ -136,6 +136,9 @@ export function serverBackend(base: string, token?: string): Backend {
     gifFavorites: () => call<Gif[]>("GET", "/gifs/favorites"),
     addGifFavorite: g => call<Gif[]>("POST", "/gifs/favorites", g),
     removeGifFavorite: gif => call<Gif[]>("DELETE", `/gifs/favorites/${id(gif)}`),
+    chatAbout: chatId => call<ChatAbout>("GET", `/chats/${id(chatId)}/about`),
+    setChatAbout: (chatId, text) => call<ChatAbout>("PUT", `/chats/${id(chatId)}/about`, { text }),
+    writeChatAbout: chatId => call<ChatAbout>("POST", `/chats/${id(chatId)}/about`),
     chatTags: () => call<Record<string, string[]>>("GET", "/chat-tags"),
     setChatTags: (chatId, tags) => call<string[]>("PUT", `/chat-tags/${id(chatId)}`, { tags }),
     translate: (text, to) => call<{ text: string; from: string }>("POST", "/translate", { text, to }),

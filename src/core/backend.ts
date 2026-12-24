@@ -1,5 +1,5 @@
 import { currentConn } from "./conn";
-import type { LookupState, DateNote, TypingAsk, TypingPlan, SpeechConfig, SpeechChange, Dictated, Heard, SavedSticker, StickerSearch, StickerTagStatus, ScamCheck, GuardResult, CheckState, NewPerson, MatchAsk, RecapState, Saved, BlockScope, Bridge, Chat, ChatListDef, Clip, Contact, MessageInfo, ContactCandidate, LoginStep, Message, Modes, Platform, ServerEvent, Me, AppMe, AiChange, AiConfig, AiTurn, Gif, KeyInfo, ChatFlags, EmergencyEntry, StreakState, StreakConf, StreakChatChange } from "./types";
+import type { ChatAbout, LookupState, DateNote, TypingAsk, TypingPlan, SpeechConfig, SpeechChange, Dictated, Heard, SavedSticker, StickerSearch, StickerTagStatus, ScamCheck, GuardResult, CheckState, NewPerson, MatchAsk, RecapState, Saved, BlockScope, Bridge, Chat, ChatListDef, Clip, Contact, MessageInfo, ContactCandidate, LoginStep, Message, Modes, Platform, ServerEvent, Me, AppMe, AiChange, AiConfig, AiTurn, Gif, KeyInfo, ChatFlags, EmergencyEntry, StreakState, StreakConf, StreakChatChange } from "./types";
 
 /**
  * Everything the UI asks of the outside world goes through this interface.
@@ -93,6 +93,10 @@ export interface Backend {
   /** The owner's tags per chat id, and replacing one chat's tags (answers them as kept). */
   chatTags(): Promise<Record<string, string[]>>;
   setChatTags(chatId: string, tags: string[]): Promise<string[]>;
+  /** A chat's description for the AI; saving the owner's own text (empty = the AI writes it again); having the AI write one now. */
+  chatAbout(chatId: string): Promise<ChatAbout>;
+  setChatAbout(chatId: string, text: string): Promise<ChatAbout>;
+  writeChatAbout(chatId: string): Promise<ChatAbout>;
   /** A text in another language (`to`: a language code), by the AI model; `from` is the language it was in ("" when unknown). */
   translate(text: string, to: string): Promise<{ text: string; from: string }>;
   /** Tags on your stickers: the progress, start tagging (and keep tagging new ones), stop. */

@@ -92,18 +92,18 @@ fn reply_ref(t: &Row, names: &HashMap<String, String>) -> ReplyRef {
 }
 
 /// Old Matrix clients put the quoted message in front ("> <@a:b> hi\n\nreply"); the app shows its own quote.
-fn strip_reply_fallback(body: &str) -> String {
+pub(crate) fn strip_reply_fallback(body: &str) -> String {
     if !body.starts_with("> ") { return body.to_string() }
     body.split_once("\n\n").map(|(_, rest)| rest.to_string()).unwrap_or_else(|| body.to_string())
 }
 
 /// A media message's own text. Matrix puts the file name in `body` unless a separate `filename` is given.
-fn caption(c: &Value) -> String {
+pub(crate) fn caption(c: &Value) -> String {
     let body = c["body"].as_str().unwrap_or_default();
     match c["filename"].as_str() { Some(f) if f != body => body.to_string(), _ => String::new() }
 }
 
-fn media_kind(c: &Value) -> Option<&'static str> {
+pub(crate) fn media_kind(c: &Value) -> Option<&'static str> {
     if c["_t"] == "m.sticker" { return Some("sticker") }
     Some(match c["msgtype"].as_str()? {
         "m.image" => "image",

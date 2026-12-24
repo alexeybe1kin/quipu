@@ -141,6 +141,7 @@ button.srow:hover{background:rgba(255,255,255,.035)}
 .ask-new:disabled{opacity:.4}
 .ask-q{align-self:flex-end;max-width:80%;padding:9px 14px;border-radius:18px 18px 6px 18px;background:var(--surf-2);font-size:15.5px;line-height:1.4;white-space:pre-wrap;overflow-wrap:anywhere}
 .ask-a{align-self:flex-start;max-width:92%;font-size:15.5px;line-height:1.5;color:#e5e5ea;white-space:pre-wrap;overflow-wrap:anywhere}
+.ask-read{display:block;margin-top:6px;color:var(--text-2);font-size:12.5px;line-height:1.35}
 .ask-err{display:block;color:var(--red-t);font-size:14px}
 .ask-dots{display:inline-flex;gap:4px;padding:6px 0}
 .ask-dots i{width:7px;height:7px;border-radius:50%;background:var(--text-2);animation:ask-dot 1.2s infinite ease-in-out}

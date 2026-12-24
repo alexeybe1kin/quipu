@@ -178,3 +178,23 @@ after their scam check.
 - `POST /v1/chats/{id}/lookup` `{ handle? }` → the same, after looking again (400 for a group or a bad user name).
 - `POST /v1/chats/{id}/lookup/links` `{ url }` links a hit of the last look up to the contact; `DELETE` with the
   same body unlinks. Both answer `{ lookup, links }`.
+
+## Ask AI
+
+- `POST /v1/ai/ask` `{ question, history?, skip?, tz? }` → `{ id }`; the answer streams as `ai` events: `{ id, text?, done, error?, read? }`.
+  `read` comes with `done` and says what the answer is based on ("Read 84 messages in Judo Team, 3 Dec to 24 Dec"). `skip`: chat ids
+  to leave out. `tz`: the owner's timezone (IANA name), used to date messages; the server keeps the last one it was sent.
+- The server first works out which chats a question names (`ai_match.rs`): by the words of their names and tags, with typos and word
+  endings, and otherwise by asking the chosen cloud model to pick from the list of chats. Those chats are read without gaps and get
+  75% of the room (all of it with Ollama). A question about no chat in particular gets the newest messages of every chat.
+- The model reads plain text (`ai_context.rs`): one block per chat with its app, size and description, a line per day, then
+  `18:05 Omer (to Dana "who is coming?"): me too`. Photos, voice messages (with their words once transcribed), files and polls are named.
+
+## Chat descriptions
+
+A short text on what a chat is about, given to the AI as context. The AI writes one for each chat with five or more messages, a few
+chats at a time, and refreshes it after 40 new messages when it is over three days old. Hidden and archived chats and those with AI off are left out.
+
+- `GET /v1/chats/{id}/about` → `{ text, mine, at }`. `mine`: the owner wrote it, so the AI leaves it alone; `at`: when (ms), 0 = none yet.
+- `PUT /v1/chats/{id}/about` `{ text }` (up to 1,000 letters) saves the owner's text; an empty one hands it back to the AI.
+- `POST /v1/chats/{id}/about` has the AI write it now, replacing the owner's text too. 400 when AI is off or there are too few messages.
