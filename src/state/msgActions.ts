@@ -37,6 +37,18 @@ export function startReply(msgId: string): void {
   focusMsg();
 }
 export const cancelReply = () => setState({ replyTo: null });
+/** The message being answered in this chat, for a sticker, GIF or file that goes out now; the reply bar closes. */
+export function takeReply(chatId: string): string | undefined {
+  const s = getState();
+  if (s.open !== chatId || !s.replyTo) return undefined;
+  setState({ replyTo: null });
+  return s.replyTo;
+}
+/** Sending failed: the reply bar comes back, unless the owner has moved on. */
+export function giveBackReply(chatId: string, id?: string): void {
+  const s = getState();
+  if (id && s.open === chatId && !s.replyTo) setState({ replyTo: id });
+}
 
 /** The message the composer is answering, if it is still in the open chat. */
 export function replyTarget(): MsgView | undefined {

@@ -327,10 +327,10 @@ export function mockBackend(): Backend {
     searchMyStickers: async () => ({ stickers: [], tagged: 0 }),
     seenStickers: async () => chats.flatMap(c => c.msgs).filter(m => !m.me && m.media?.kind === "sticker")
       .map(m => ({ id: m.id, src: m.media!.src, w: m.media!.w ?? 160, h: m.media!.h ?? 160, msg: m.id })),
-    sendSeenSticker: async (chatId, msgId) => {
+    sendSeenSticker: async (chatId, msgId, _pf, replyTo) => {
       const md = chats.flatMap(c => c.msgs).find(m => m.id === msgId)?.media;
       if (md?.kind !== "sticker") throw new Error("That sticker is gone");
-      const m: Message = { id: `stk-${Date.now()}`, at: "now", t: "", me: true, media: { ...md } };
+      const m: Message = { id: `stk-${Date.now()}`, at: "now", t: "", me: true, media: { ...md }, reply: quote(find(chatId), replyTo) };
       chats.find(c => c.id === chatId)?.msgs.push(m);
       return m;
     },
@@ -341,10 +341,10 @@ export function mockBackend(): Backend {
       return (kept = [{ id: msgId, src: md.src, w: md.w ?? 160, h: md.h ?? 160 }, ...kept.filter(k => k.id !== msgId)]);
     },
     removeSavedSticker: async sid => (kept = kept.filter(k => k.id !== sid)),
-    sendSavedSticker: async (chatId, sid) => {
+    sendSavedSticker: async (chatId, sid, _pf, replyTo) => {
       const k = kept.find(x => x.id === sid);
       if (!k) throw new Error("That sticker is not saved any more");
-      const m: Message = { id: `stk-${Date.now()}`, at: "now", t: "", me: true, media: { kind: "sticker", src: k.src, w: k.w, h: k.h } };
+      const m: Message = { id: `stk-${Date.now()}`, at: "now", t: "", me: true, media: { kind: "sticker", src: k.src, w: k.w, h: k.h }, reply: quote(find(chatId), replyTo) };
       chats.find(c => c.id === chatId)?.msgs.push(m);
       return m;
     },
@@ -360,12 +360,12 @@ export function mockBackend(): Backend {
     sendFile: async (chatId, file, o) => {
       const kind = file.type.startsWith("image/") ? "image" : file.type.startsWith("video/") ? "video" : file.type.startsWith("audio/") ? "audio" : "file";
       const m: Message = { id: `file-${Date.now()}`, at: "now", ts: Date.now(), t: o.text ?? "", me: true,
-        media: { kind, src: URL.createObjectURL(file), mime: file.type, w: o.w, h: o.h, name: o.name, size: file.size } };
+        media: { kind, src: URL.createObjectURL(file), mime: file.type, w: o.w, h: o.h, name: o.name, size: file.size }, reply: quote(find(chatId), o.replyTo) };
       chats.find(c => c.id === chatId)?.msgs.push(m);
       return m;
     },
-    sendGif: async (chatId, gif, title) => {
-      const m: Message = { id: `gif-${Date.now()}`, at: "now", t: "", me: true, media: { kind: "sticker", src: `https://media.giphy.com/media/${gif}/giphy.webp`, w: 200, h: 200, name: title } };
+    sendGif: async (chatId, gif, title, replyTo) => {
+      const m: Message = { id: `gif-${Date.now()}`, at: "now", t: "", me: true, media: { kind: "sticker", src: `https://media.giphy.com/media/${gif}/giphy.webp`, w: 200, h: 200, name: title }, reply: quote(find(chatId), replyTo) };
       chats.find(c => c.id === chatId)?.msgs.push(m);
       return m;
     },

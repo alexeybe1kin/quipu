@@ -19,6 +19,7 @@
 /* Photo, video, sticker */
 .m.vis{width:min(280px,75%);padding:3px}
 .m.vis .mn,.m.vis .rq{margin:4px 8px 4px}
+.m.vis .rq{width:calc(100% - 16px)}
 .m.vis .tx{padding:4px 8px 3px}
 .m.vis .mrow{padding:0 8px 3px}
 .m.vis .lp{margin:6px 6px 4px}

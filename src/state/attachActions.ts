@@ -2,6 +2,7 @@
 import { getBackend } from "../core/backend";
 import { toast } from "./actions";
 import { reason } from "./groupActions";
+import { giveBackReply, takeReply } from "./msgActions";
 import { updateChat } from "./store";
 import type { ChatView, MsgView } from "./store";
 
@@ -24,7 +25,7 @@ async function sideOf(f: File): Promise<{ w?: number; h?: number }> {
   } catch { return {}; } // a type the browser can't read: send it without a size
 }
 
-/** Sends the picked files one after another, in the order picked. Answers with the ones that failed. */
+/** Sends the picked files one after another, in the order picked; the first one carries the reply. Answers with the ones that failed. */
 export async function sendFiles(c: ChatView, picked: File[]): Promise<File[]> {
   const files = picked.slice(0, MAX_AT_ONCE);
   if (!files.length) return [];
@@ -33,16 +34,19 @@ export async function sendFiles(c: ChatView, picked: File[]): Promise<File[]> {
   const ok = files.filter(f => f.size <= MAX_FILE && f.size > 0);
   if (!ok.length) { toast(tooBig.length ? "A file must be under 64 MB" : "That file is empty"); return []; }
   toast(ok.length === 1 ? `Sending ${ok[0].name}…` : `Sending ${ok.length} files…`);
+  let replyTo = takeReply(c.id);
   const b = await getBackend();
   const failed: File[] = [];
   let sent = 0, why = "";
   for (const f of ok) {
     try {
-      const m = await b.sendFile(c.id, f, { name: f.name, pf: c.cur || c.pf, ...(await sideOf(f)) });
+      const m = await b.sendFile(c.id, f, { name: f.name, pf: c.cur || c.pf, ...(await sideOf(f)), replyTo });
+      replyTo = undefined;
       updateChat(c.id, x => append(x, m));
       sent++;
     } catch (e) { why = reason(e, "Couldn't send the file. Try again"); failed.push(f); }
   }
+  giveBackReply(c.id, replyTo);
   if (sent === ok.length && !tooBig.length) toast(sent === 1 ? "Sent" : `${sent} files sent`);
   else if (tooBig.length && sent === ok.length) toast(`${sent} sent. ${tooBig.length} over 64 MB skipped`);
   else toast(sent ? `${sent} of ${ok.length} sent. ${why}` : why);

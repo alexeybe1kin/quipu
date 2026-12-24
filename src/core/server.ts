@@ -63,7 +63,7 @@ export function serverBackend(base: string, token?: string): Backend {
   }
 
   async function postFile(chatId: string, file: Blob, o: FileOpts): Promise<Message> {
-    const q = new URLSearchParams({ name: o.name, ...(o.text ? { text: o.text } : {}), ...(o.w && o.h ? { w: String(o.w), h: String(o.h) } : {}), ...(o.pf ? { pf: o.pf } : {}) });
+    const q = new URLSearchParams({ name: o.name, ...(o.text ? { text: o.text } : {}), ...(o.w && o.h ? { w: String(o.w), h: String(o.h) } : {}), ...(o.pf ? { pf: o.pf } : {}), ...(o.replyTo ? { replyTo: o.replyTo } : {}) });
     const res = await fetch(`${root}/v1/chats/${id(chatId)}/file?${q}`, {
       method: "POST", body: file,
       headers: { "Content-Type": file.type || "application/octet-stream", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
@@ -144,15 +144,15 @@ export function serverBackend(base: string, token?: string): Backend {
     stopStickerTags: () => call<StickerTagStatus>("DELETE", "/stickers/tags"),
     searchMyStickers: q => call<StickerSearch>("GET", `/stickers/search?${new URLSearchParams({ q })}`).then(r => ({ ...r, stickers: fixStickers(r.stickers) })),
     seenStickers: () => call<SavedSticker[]>("GET", "/stickers/seen").then(fixStickers),
-    sendSeenSticker: (chatId, msgId, pf) => call<Message>("POST", `/chats/${id(chatId)}/sticker`, { msg: msgId, ...(pf ? { pf } : {}) }).then(fixMsg),
+    sendSeenSticker: (chatId, msgId, pf, replyTo) => call<Message>("POST", `/chats/${id(chatId)}/sticker`, { msg: msgId, pf, replyTo }).then(fixMsg),
     savedStickers: () => call<SavedSticker[]>("GET", "/stickers").then(fixStickers),
     saveSticker: msgId => call<SavedSticker[]>("POST", "/stickers", { msg: msgId }).then(fixStickers),
     removeSavedSticker: sid => call<SavedSticker[]>("DELETE", `/stickers/${id(sid)}`).then(fixStickers),
-    sendSavedSticker: (chatId, sid, pf) => call<Message>("POST", `/chats/${id(chatId)}/sticker`, { id: sid, ...(pf ? { pf } : {}) }).then(fixMsg),
+    sendSavedSticker: (chatId, sid, pf, replyTo) => call<Message>("POST", `/chats/${id(chatId)}/sticker`, { id: sid, pf, replyTo }).then(fixMsg),
     forward: (chatId, msgId, pf) => call<Message>("POST", `/chats/${id(chatId)}/forward`, { msg: msgId, ...(pf ? { pf } : {}) }).then(fixMsg),
     sendFile: postFile,
     sendPoll: (chatId, q, opts, multi, pf) => call<Message>("POST", `/chats/${id(chatId)}/poll`, { q, opts, multi, ...(pf ? { pf } : {}) }).then(fixMsg),
-    sendGif: (chatId, gif, title) => call<Message>("POST", `/chats/${id(chatId)}/gif`, { id: gif, title }).then(fixMsg),
+    sendGif: (chatId, gif, title, replyTo) => call<Message>("POST", `/chats/${id(chatId)}/gif`, { id: gif, title, replyTo }).then(fixMsg),
     block: (chatId, scope: BlockScope) => call<void>("POST", `/chats/${id(chatId)}/block`, scope),
     unblock: (chatId, pf) => call<void>("POST", `/chats/${id(chatId)}/unblock`, pf ? { pf } : {}),
     getModes: () => call<Modes>("GET", "/modes"),
