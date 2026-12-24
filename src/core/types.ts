@@ -162,7 +162,7 @@ export type ServerEvent =
   | { type: "chat"; chat: Chat }
   | { type: "lists"; lists: ChatListDef[] }
   | { type: "me"; me: Me }
-  | { type: "ai"; id: string; text?: string; done: boolean; error?: string };
+  | { type: "ai"; id: string; text?: string; done: boolean; error?: string; read?: string };
 
 /** The owner: name and photo from their Matrix profile (the same on every device). */
 export interface Me { name: string; photo?: string; about?: string }
@@ -172,7 +172,9 @@ export interface AiProvider { id: string; name: string; url: string; model: stri
 /** Which model answers Ask AI. The key itself never leaves the server, only whether one is saved. */
 export interface AiConfig { provider: string; name: string; url: string; model: string; hasKey: boolean; local: boolean; days: number; size: "small" | "medium" | "large"; providers: AiProvider[] }
 export interface AiChange { provider: string; url?: string; model: string; key?: string; removeKey?: boolean; days?: number; size?: "small" | "medium" | "large" }
-export interface AiTurn { role: "user" | "assistant"; content: string; id?: string; busy?: boolean; error?: string }
+export interface AiTurn { role: "user" | "assistant"; content: string; id?: string; busy?: boolean; error?: string; read?: string } // read: which messages an answer is based on
+/** What a chat is about, given to the AI as context. The AI writes it until the owner does (`mine`); `at`: when (ms), 0 = not yet. */
+export interface ChatAbout { text: string; mine: boolean; at: number }
 /** How you appear on one linked app (read only: the bridges cannot change it). */
 export interface AppMe { pf: Platform; name: string; photo?: string; handle?: string }
 

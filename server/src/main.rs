@@ -19,7 +19,10 @@ mod scam_ai;
 mod guard;
 mod guard_check;
 mod emergency;
+mod about;
 mod ai;
+mod ai_context;
+mod ai_match;
 mod ai_model;
 mod keys;
 mod matches;
@@ -164,6 +167,7 @@ async fn main() {
     tokio::spawn(matches::run(app.clone()));
     tokio::spawn(streak::run(app.clone()));
     tokio::spawn(dates::run(app.clone()));
+    tokio::spawn(about::run(app.clone()));
 
     let listener = match tokio::net::TcpListener::bind(cfg.listen).await { Ok(l) => l, Err(e) => { eprintln!("listen {}: {e}", cfg.listen); std::process::exit(1) } };
     tracing::info!("social-core listening on {}", cfg.listen);

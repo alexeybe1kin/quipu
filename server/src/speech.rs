@@ -210,7 +210,7 @@ async fn dictate(State(app): State<Arc<App>>, Query(q): Query<Ask>, headers: Hea
 
 /* ---------- The text of a voice message ---------- */
 
-fn cache_key(mid: &str) -> String { format!("stt:{mid}") }
+pub(crate) fn cache_key(mid: &str) -> String { format!("stt:{mid}") }
 
 async fn transcript(State(app): State<Arc<App>>, Path((id, mid)): Path<(String, String)>, Query(q): Query<Ask>) -> Res<Json<Heard>> {
     let cached = app.store().get(&cache_key(&mid)).map_err(internal)?.and_then(|s| serde_json::from_str::<Heard>(&s).ok());

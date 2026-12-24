@@ -73,6 +73,7 @@ impl Store {
         c.execute_batch(crate::saved::SCHEMA)?;
         c.execute_batch(crate::dates::SCHEMA)?;
         c.execute_batch(crate::lookup::SCHEMA)?;
+        c.execute_batch(crate::about::SCHEMA)?;
         let version: i64 = c.query_row("PRAGMA user_version", [], |r| r.get(0))?;
         if version < VERSION {
             c.execute_batch("DROP TABLE IF EXISTS messages; DROP TABLE IF EXISTS reactions; DROP TABLE IF EXISTS members;

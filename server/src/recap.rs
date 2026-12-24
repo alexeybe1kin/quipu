@@ -59,6 +59,15 @@ struct View {
     closed: HashMap<String, i64>,
 }
 
+impl Store {
+    /// Visible chats with a message since `since`: (id, name), newest first (the recap names chats).
+    fn recap_rooms(&self, since: i64) -> crate::store::R<Vec<(String, String)>> {
+        self.0.prepare("SELECT r.id, r.name FROM rooms r WHERE r.hidden=0 AND EXISTS (SELECT 1 FROM messages m \
+            WHERE m.room=r.id AND m.ts>=?1 AND m.deleted=0) ORDER BY r.last_ts DESC")?
+            .query_map([since], |r| Ok((r.get(0)?, r.get(1)?)))?.collect()
+    }
+}
+
 fn saved(store: &Store) -> Option<Recap> { store.get(KEY).ok().flatten().and_then(|s| serde_json::from_str(&s).ok()) }
 fn closed(store: &Store) -> HashMap<String, i64> {
     store.get(CLOSED).ok().flatten().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default()
@@ -87,7 +96,7 @@ async fn make(app: Arc<App>) {
     let since = now - WINDOW_MS;
     let prep = {
         let store = app.store();
-        crate::ai::recent(&store, &conf, since).and_then(|m| store.recap_rooms(since).map(|r| (m, r)))
+        crate::ai_context::recent(&store, &conf, since).and_then(|m| store.recap_rooms(since).map(|r| (m, r)))
     };
     let result = match prep {
         Err(e) => Err(e.to_string()),

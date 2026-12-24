@@ -28,7 +28,7 @@ export async function askAi(question: string): Promise<void> {
 export function aiPiece(e: AiEvent): void {
   setState(st => ({
     ai: st.ai.map(t => t.id !== e.id ? t : {
-      ...t, content: t.content + (e.text ?? ""), busy: !e.done, ...(e.error ? { error: e.error } : {}),
+      ...t, content: t.content + (e.text ?? ""), busy: !e.done, ...(e.error ? { error: e.error } : {}), ...(e.read ? { read: e.read } : {}),
     }),
   }));
 }
