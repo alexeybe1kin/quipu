@@ -2,6 +2,7 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App";
+import { applyUiSize } from "./state/uiSize";
 /* Roboto ships inside the app: a network font would block the first paint when offline. */
 import "@fontsource/roboto/400.css";
 import "@fontsource/roboto/500.css";
@@ -15,6 +16,8 @@ import "./styles/spage.css";
 
 /* The SVG displacement filter (#lg in index.html) only works as a backdrop-filter in Chromium. */
 if (/Chrome\//.test(navigator.userAgent)) document.documentElement.classList.add("lg-on");
+
+applyUiSize();
 
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
   <React.StrictMode>

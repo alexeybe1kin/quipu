@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import type { MouseEvent } from "react";
 import "../styles/bubbles.css";
 import { openSheet } from "../state/actions";
-import { LANGS, detect, isForeign, requestTr, toggleTr, trOf, useLang, wantOf } from "../state/lang";
+import { LANGS, detect, isForeign, requestTr, trOf, useLang, wantOf } from "../state/lang";
 import { openMsgMenu, startReply } from "../state/msgActions";
 import { cx } from "../state/selectors";
 import type { ChatView, MsgView } from "../state/store";
@@ -51,7 +51,7 @@ export function Bubble({ c, m, showName, tail }: BubbleProps) {
   const [revealed, setRevealed] = useState(false); // a deleted message Quipu still has, opened by "Show"
   const closed = m.deleted && !(kept && revealed);
   const [clipOn, setClipOn] = useState(false); // the video player replaces the picture and link card
-  // Translation: the button shows by itself on a language the owner does not read; the menu can ask for any message.
+  // Translation: asked for in the message menu, or automatic for a language the owner does not read.
   const lang = useLang();
   const canTr = !!shown && !closed && !m.sched;
   const foreign = canTr && !m.me && isForeign(shown, lang);
@@ -72,10 +72,6 @@ export function Bubble({ c, m, showName, tail }: BubbleProps) {
       <button type="button" className="next" disabled={newest} aria-label="Later version" onClick={e => { e.stopPropagation(); setVer(at + 1); }}><Icon n="chev" c="s14" /></button>
     </span>
   ) : null;
-  const trBtn = canTr && (foreign || asked !== undefined) ? (
-    <button type="button" className="del-show" disabled={waiting} onDoubleClick={e => e.stopPropagation()}
-      onClick={e => { e.stopPropagation(); toggleTr(m.id, shown, !!out); }}>{out ? "Original" : waiting ? "Translating…" : "Translate"}</button>
-  ) : null;
   const hide = m.deleted ? (
     <>
       <span className="gone-in"><Icon n="ban" c="s14" />Deleted</span>
@@ -85,7 +81,7 @@ export function Bubble({ c, m, showName, tail }: BubbleProps) {
   const show = kept ? <button type="button" className="del-show" onClick={e => { e.stopPropagation(); setRevealed(true); }}>Show</button> : null;
   const meta = (cls?: string) => (
     <span className={cx("meta", cls)} dir="ltr">
-      {cls ? null : closed ? show : m.deleted ? hide : <>{trBtn}{steps}</>}
+      {cls ? null : closed ? show : m.deleted ? hide : <>{waiting ? <span role="status">Translating…</span> : null}{steps}</>}
       {c.pfs && m.pf ? <Logo pf={m.pf} cls="pfm" /> : null}
       {m.edited && !m.deleted && !versions ? <span className="ed">edited</span> : null}{clock(m)}{tick}
     </span>

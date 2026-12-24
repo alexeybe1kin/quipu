@@ -26,7 +26,7 @@ const BY_ISO3 = new Map(LANGS.filter(l => l.iso3).map(l => [l.iso3 as string, l.
 
 export interface LangPrefs {
   to: string;      // the language to translate into
-  read: string[];  // other languages the owner reads: no Translate button on these
+  read: string[];  // other languages the owner reads: never translated by themselves
   auto: boolean;   // messages in other languages open already translated
   mine: boolean;   // offer to put the owner's draft into the other person's language
 }
@@ -102,7 +102,7 @@ export function detect(text: string): string | null {
   return g;
 }
 
-/** A language the owner does not read: the Translate button shows by itself. */
+/** A language the owner does not read: with automatic translation on, it opens translated. */
 export function isForeign(text: string, p: LangPrefs = prefs): boolean {
   const l = detect(text);
   return !!l && !reads(l, p);
@@ -171,7 +171,7 @@ export function requestTr(text: string, byHand: boolean): void {
   pump();
 }
 
-/** The Translate / Original button on one message. */
+/** Translate / Original in one message's menu. */
 export function toggleTr(msgId: string, text: string, showing: boolean): void {
   want.set(msgId, !showing);
   if (!showing) requestTr(text, true);

@@ -11,8 +11,10 @@ import { langName, useLang } from "../state/lang";
 import { useLock } from "../state/lock";
 import { useStreak } from "../state/streakActions";
 import { useStore } from "../state/store";
+import { useUiSize } from "../state/uiSize";
 import type { PageKind } from "../state/store";
 import { MyPhoto } from "./Avatar";
+import { BackToBase } from "./HeadNav";
 import { Logo } from "./Logo";
 import { Icon, PF, Pfb } from "./Icons";
 import type { IconName } from "./Icons";
@@ -82,6 +84,7 @@ export function Settings() {
   const s = useStore();
   const lock = useLock();
   const lang = useLang();
+  const uiSize = useUiSize();
   const r = REACH[s.modes.reach];
   const linked = linkedBridges(s);
   const down = linked.filter(b => isDown(s, b.pf));
@@ -95,7 +98,7 @@ export function Settings() {
   const streakOn = streak?.chats.filter(c => c.on).length ?? 0;
   return (
     <div className="scroll">
-      <header className="ph"><span className="sp" /><h2>Settings</h2><span className="sp" /></header>
+      <header className="ph"><BackToBase /><h2>Settings</h2><span className="sp" /></header>
       <div className="grp"><button className="mycard" onClick={() => goTab("profile")}><MyPhoto />
         <span><b>{s.me.name}</b><span>{s.me.about || `${s.modes.offline ? "appear offline" : "online"} · ${r.name}`}</span></span></button></div>
       <div className="grp">
@@ -116,6 +119,7 @@ export function Settings() {
         <Row k="lang" sq="globe" t="Translation" d={`Into ${langName(lang.to)}${lang.auto ? ", automatic" : ""}`} />
       </div>
       <div className="grp">
+        <Row k="size" sq="size" t="Interface size" d={`${uiSize}%`} />
         <Row k="lock" sq="shield" t="App lock" d={!lock.enabled ? "Off" : lock.bio ? "PIN and fingerprint" : "PIN"} />
         <Row k="privacy" sq="eye" t="Privacy" d={`${s.modes.offline ? "Appear offline. " : ""}${offReceipts ? `No read receipts for ${offReceipts}` : "Read receipts on for everyone"}`} />
       </div>

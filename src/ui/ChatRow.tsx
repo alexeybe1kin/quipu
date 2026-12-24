@@ -5,6 +5,7 @@ import { openChat, openSheet } from "../state/actions";
 import { swipeDone } from "../state/chatActions";
 import { cx, last } from "../state/selectors";
 import { useStore } from "../state/store";
+import { toCss } from "../state/uiSize";
 import type { ChatView } from "../state/store";
 import { Avatar } from "./Avatar";
 import { Tick } from "./Bubble";
@@ -64,7 +65,7 @@ export function ChatRow({ c }: { c: ChatView }) {
       if (!d.drag) return;
       d.dx = dx;
       const off = Math.abs(dx) < LIMIT ? dx : Math.sign(dx) * (LIMIT + (Math.abs(dx) - LIMIT) * 0.25);
-      r.style.transform = `translateX(${off}px)`;
+      r.style.transform = `translateX(${toCss(off)}px)`;
       w.dataset.dir = dx > 0 ? "r" : "l";
       w.classList.toggle("armed", Math.abs(dx) > SWIPE);
     };

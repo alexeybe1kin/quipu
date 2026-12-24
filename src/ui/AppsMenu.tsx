@@ -1,4 +1,4 @@
-/* The Apps button in the Inbox header: a menu with one switch per messenger app (which apps the Inbox shows). */
+/* The Apps button beside the Inbox search: a menu with one switch per messenger app (which apps the Inbox shows). */
 import { useEffect, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import { togglePf } from "../state/actions";
