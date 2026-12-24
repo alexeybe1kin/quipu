@@ -7,6 +7,7 @@ import { createPortal } from "react-dom";
 import { QUICK_REACTS, closeMsgMenu, copyText, openForward, openInfo, react, startReply } from "../state/msgActions";
 import { saveSticker } from "../state/gifActions";
 import { isForeign, toggleTr, trOf, useLang, wantOf } from "../state/lang";
+import { mergeFixes } from "../core/fixes";
 import { chatById } from "../state/selectors";
 import { useStore } from "../state/store";
 import { toCss } from "../state/uiSize";
@@ -23,7 +24,7 @@ export function MsgMenu() {
   const pressed = useRef(false); // a new press began on the menu or the scrim
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
   const mm = s.msgMenu;
-  const m = mm ? chatById(s, mm.chatId)?.msgs.find(x => x.id === mm.msgId) : undefined;
+  const m = mm ? mergeFixes(chatById(s, mm.chatId)?.msgs ?? []).find(x => x.id === mm.msgId) : undefined; // as shown, so Copy takes the corrected text
 
   /* Keep the menu inside the window: flip above the pointer when it would run off the bottom. */
   useLayoutEffect(() => {
