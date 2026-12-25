@@ -1,9 +1,9 @@
 /* Open chat: thread (Thread.tsx) and system cards, message menu, glass top bar, pinned bar (emergency, peek, streak), composer. */
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useMemo, useRef } from "react";
 import { back, handleEmergency, openSheet, sendSeen, toast } from "../state/actions";
 import { ghost, pushy, sayHi, applySuggestion, streakNow } from "../state/chatActions";
 import { cx, held, isEm, pfsOf } from "../state/selectors";
-import { useStore } from "../state/store";
+import { useHasDraft, useStore } from "../state/store";
 import type { ChatView } from "../state/store";
 import { Avatar } from "./Avatar";
 import { Composer } from "./Composer";
@@ -11,6 +11,7 @@ import { PfColumn, PfPicker } from "./PfPicker";
 import { Icon, PF } from "./Icons";
 import { MsgMenu } from "./MsgMenu";
 import { Thread } from "./Thread";
+import { dayStart } from "./format";
 import { Emo } from "./Emoji";
 import { CheckCard } from "./CheckSheet";
 
@@ -52,10 +53,13 @@ function PinBar({ c, kind }: { c: ChatView; kind: "em" | "peek" | "streak" }) {
 
 export function Chat({ c }: { c: ChatView }) {
   const s = useStore();
+  const hasDraft = useHasDraft();
   const thread = useRef<HTMLDivElement>(null);
+  const today = dayStart(Date.now()); // the day lines say "Today" and "Yesterday"
+  const msgs = useMemo(() => <Thread c={c} />, [c, today]); // redrawn when the chat or the day changes, not for all else
   const multi = !!c.pfs;
   const pin = isEm(c, s) ? "em" : s.peek === c.id ? "peek" : c.streak ? "streak" : null;
-  const sug = !c.sugOff && !!c.suggest && !s.draft;
+  const sug = !c.sugOff && !!c.suggest && !hasDraft;
   const cur = c.cur || c.pf;
   const status = c.typing ? "typing…" : c.group ? "Group" : multi ? `on ${pfsOf(c).map(p => PF[p].name).join(" and ")}`
     : held(c, s) ? "read receipts held" : "last seen recently"; // the photo's badge already says which app
@@ -67,7 +71,7 @@ export function Chat({ c }: { c: ChatView }) {
   return (
     <>
       <div ref={thread} className={cx("thread", pin && "pinned", sug && "sug")} id="thread">
-        <div className="msgs"><Thread c={c} /><CheckCard c={c} /><Cards c={c} /></div>
+        <div className="msgs">{msgs}<CheckCard c={c} /><Cards c={c} /></div>
       </div>
       <div className="ctop">
         <button className="gc glass back press" onClick={back} aria-label="Back"><Icon n="back" /></button>

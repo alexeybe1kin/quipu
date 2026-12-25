@@ -44,7 +44,6 @@ export interface AppState {
   modes: Modes;
   bridges: Bridge[];
   handled: boolean;     // the emergency was marked handled
-  draft: string;
   peek: string | null;  // chat open as a peek (no read receipt)
   sort: SortKey;
   summary: boolean;
@@ -63,7 +62,11 @@ export interface AppState {
   aiConf: AiConfig | null;    // which model answers it (Settings > AI); null until loaded
 }
 
-let state: AppState = {
+/** Everything, with the text in the message box. That text changes with every letter, so useStore() leaves it out:
+    a component that shows it asks for it with useDraft(), and only that component redraws while the owner types. */
+export interface FullState extends AppState { draft: string }
+
+let state: FullState = {
   ready: false, q: "", chatTags: {}, tab: "chats", base: "chats", pane: "home", open: null, folder: "all", pfOff: [], list: null, sheet: null, page: null,
   modes: { reach: "all", until: "Until I turn it off", offline: false, softLanding: true },
   bridges: [], handled: false, draft: "", peek: null, sort: "importance", summary: false, emOpen: false,
@@ -71,13 +74,15 @@ let state: AppState = {
   replyTo: null, msgMenu: null, viewer: null, ai: [], aiConf: null,
 };
 
+let shared: AppState = state; // what useStore() gives; replaced only when something besides the draft was set
 const listeners = new Set<() => void>();
 
-export const getState = (): AppState => state;
+export const getState = (): FullState => state;
 
-export function setState(p: Partial<AppState> | ((s: AppState) => Partial<AppState>)): void {
+export function setState(p: Partial<FullState> | ((s: FullState) => Partial<FullState>)): void {
   const next = typeof p === "function" ? p(state) : p;
   state = { ...state, ...next };
+  if (Object.keys(next).some(k => k !== "draft")) shared = state;
   listeners.forEach(l => l());
 }
 
@@ -87,8 +92,13 @@ function subscribe(l: () => void): () => void {
 }
 
 export function useStore(): AppState {
-  return useSyncExternalStore(subscribe, getState);
+  return useSyncExternalStore(subscribe, () => shared);
 }
+
+/** The text in the message box. */
+export const useDraft = (): string => useSyncExternalStore(subscribe, () => state.draft);
+/** Whether the message box holds any text: redraws on the first letter and when it is emptied, not in between. */
+export const useHasDraft = (): boolean => useSyncExternalStore(subscribe, () => !!state.draft);
 
 /** Replace one chat with fn(chat). */
 export function updateChat(id: string, fn: (c: ChatView) => ChatView): void {
