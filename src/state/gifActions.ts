@@ -68,7 +68,10 @@ export async function removeSavedSticker(id: string): Promise<SavedSticker[] | n
   } catch (e) { toast(reason(e, "Couldn't remove the sticker. Try again")); return null; }
 }
 
-export async function loadSeenStickers(): Promise<SavedSticker[]> { return (await getBackend()).seenStickers(); }
+let seen: SavedSticker[] | null = null;
+/** What the last look found, so the picker opens with stickers in it while it asks again. */
+export const seenBefore = (): SavedSticker[] | null => seen;
+export async function loadSeenStickers(): Promise<SavedSticker[]> { return (seen = await (await getBackend()).seenStickers()); }
 
 /** Sends a kept sticker, or one from the chat library (those carry the message they came from). */
 export async function sendSavedSticker(c: ChatView, k: SavedSticker): Promise<void> {

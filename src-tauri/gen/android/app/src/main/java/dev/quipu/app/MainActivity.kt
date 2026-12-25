@@ -7,7 +7,11 @@ import android.os.Bundle
 import android.os.FileObserver
 import android.os.PowerManager
 import android.provider.Settings
+import android.view.View
 import androidx.activity.enableEdgeToEdge
+import androidx.core.graphics.Insets
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 
 class MainActivity : TauriActivity() {
   /** Watches push.json, so turning notifications on or off in the app starts or stops the connection at once. */
@@ -16,6 +20,7 @@ class MainActivity : TauriActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     enableEdgeToEdge()
     super.onCreate(savedInstanceState)
+    keepAboveKeyboard()
     val file = QuipuConnection.configFile(this)
     file.parentFile?.mkdirs()
     @Suppress("DEPRECATION")
@@ -25,6 +30,25 @@ class MainActivity : TauriActivity() {
       }
     }.also { it.startWatching() }
     QuipuConnection.sync(this)
+  }
+
+  /**
+   * Ends the page where the keyboard begins. Edge to edge, Android leaves that to the app: without this the page keeps
+   * its full height and slides up under the status bar with its header, and it never learns how tall the keyboard is.
+   */
+  private fun keepAboveKeyboard() {
+    ViewCompat.setOnApplyWindowInsetsListener(findViewById<View>(android.R.id.content)) { content, insets ->
+      val keyboard = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
+      content.setPadding(0, 0, 0, keyboard)
+      if (keyboard == 0) return@setOnApplyWindowInsetsListener insets
+      // The navigation bar is under the keyboard now: the page must not make room for either of them again.
+      val bars = WindowInsetsCompat.Type.systemBars()
+      val b = insets.getInsets(bars)
+      WindowInsetsCompat.Builder(insets)
+        .setInsets(WindowInsetsCompat.Type.ime(), Insets.NONE)
+        .setInsets(bars, Insets.of(b.left, b.top, b.right, 0))
+        .build()
+    }
   }
 
   override fun onResume() {

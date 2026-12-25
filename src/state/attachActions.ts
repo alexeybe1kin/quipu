@@ -8,7 +8,7 @@ import type { ChatView, MsgView } from "./store";
 
 /** The server takes files up to this size. */
 export const MAX_FILE = 64 * 1024 * 1024;
-const MAX_AT_ONCE = 10;
+export const MAX_AT_ONCE = 10;
 
 const append = (c: ChatView, m: MsgView): ChatView => ({
   ...c, msgs: [...c.msgs.filter(x => x.id !== m.id).map(x => ({ ...x, fresh: false })), { ...m, fresh: true }], time: m.at,

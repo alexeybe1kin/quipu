@@ -5,14 +5,25 @@ import { setDraft } from "../state/chatActions";
 import { cx } from "../state/selectors";
 import { getState } from "../state/store";
 import { Emo } from "./Emoji";
-import { Icon } from "./Icons";
+import type { SearchProps } from "./PickerSearch";
 
 /** [category, [[emoji, "words to search by"], …]] from scripts/build-emoji.mjs. */
 type List = [string, [string, string][]][];
 /** The picture on each category's tab, in the list's order. */
 const TAB_ICONS = ["😀", "🐻", "🍔", "⚽", "🚗", "💡", "🔣", "🏁"];
-const MAX_QUERY = 30;
 const MAX_FOUND = 120;
+
+/** Takes away what stands before the cursor, a whole emoji at a time (the keyboard is away while the panel is open). */
+export function eraseBack() {
+  const draft = getState().draft;
+  const field = document.getElementById("msg") as HTMLTextAreaElement | null;
+  const from = Math.min(field?.selectionStart ?? draft.length, draft.length), to = Math.min(field?.selectionEnd ?? draft.length, draft.length);
+  const last = from === to ? [...new Intl.Segmenter().segment(draft.slice(0, from))].pop() : undefined;
+  const at = last ? last.index : from;
+  if (at === to) return;
+  setDraft(draft.slice(0, at) + draft.slice(to));
+  window.setTimeout(() => field?.setSelectionRange(at, at), 0);
+}
 
 /** Puts the emoji where the cursor is in the message field (at the end when the field was never touched). */
 function insert(emoji: string) {
@@ -23,12 +34,10 @@ function insert(emoji: string) {
   window.setTimeout(() => field?.setSelectionRange(at + emoji.length, at + emoji.length), 0);
 }
 
-export function PickerEmoji() {
+export function PickerEmoji({ q, setQ, field }: SearchProps) {
   const [list, setList] = useState<List | null>(null);
-  const [q, setQ] = useState("");
   const [cat, setCat] = useState(0);
   const body = useRef<HTMLDivElement>(null);
-  const input = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     let live = true;
@@ -59,17 +68,14 @@ export function PickerEmoji() {
 
   return (
     <>
-      <div className="pk-cats" role="tablist" aria-label="Emoji categories">
+      <div className="pk-cats" data-own-scroll role="tablist" aria-label="Emoji categories">
         {(list ?? []).map(([name], i) => (
           <button key={name} role="tab" aria-selected={!found && cat === i} aria-label={name} title={name} className={cx(!found && cat === i && "on")}
             onClick={() => jump(i)}><Emo t={TAB_ICONS[i] ?? "🙂"} /></button>
         ))}
       </div>
-      <label className="pk-q"><Icon n="search" c="s20" />
-        <input ref={input} value={q} maxLength={MAX_QUERY} onChange={e => setQ(e.target.value)} placeholder="Search emoji" aria-label="Search emoji" />
-        {q ? <button className="ib" onClick={() => { setQ(""); input.current?.focus(); }} aria-label="Clear search"><Icon n="close" c="s18" /></button> : null}
-      </label>
-      <div className="pk-body" ref={body} onScroll={onScroll}>
+      {field}
+      <div className="pk-body" ref={body} data-own-scroll onScroll={onScroll}>
         {!list ? <p className="hint gif-note">Loading…</p>
           : found ? (found.length
             ? <div className="pk-emo">{found.map(([e, w]) => <button key={e} title={w} aria-label={w} onClick={() => insert(e)}><Emo t={e} /></button>)}</div>
