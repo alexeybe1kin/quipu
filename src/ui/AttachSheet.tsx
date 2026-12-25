@@ -1,23 +1,20 @@
 /* Phones: the panel behind the paperclip. It takes the keyboard's place at the keyboard's height, so the message box
    does not move, with the ways to attach on top and recent photos below. Dragged up it becomes the whole gallery:
    the buttons fade into a bar with the album's name. Dragged down, Back or the paperclip closes it. */
-import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useImperativeHandle, useRef, useState } from "react";
 import type { ChangeEvent, Ref } from "react";
 import type { Shot } from "../core/gallery";
 import { loadAlbums, openGallery, pickAlbum, useGallery } from "../state/gallery";
 import { cx } from "../state/selectors";
 import type { ChatView } from "../state/store";
+import "../styles/picker.css";
 import "../styles/attach.css";
 import { KINDS, NO_POLLS } from "./AttachMenu";
 import type { Kind } from "./AttachMenu";
 import { GalleryGrid } from "./GalleryGrid";
 import { Icon } from "./Icons";
-import { keyboardHeight, keyboardNow } from "./keyboardSpace";
-import { SheetMotion } from "./sheetMotion";
-import { useBack } from "./useBack";
-
-const USUAL = 320;     // the panel's height before a keyboard was ever seen
-const HANDOVER = 450;  // ms the keyboard gets to come up over the panel
+import { keyboardHeight } from "./keyboardSpace";
+import { USUAL, useKeyboardSheet } from "./useKeyboardSheet";
 
 export interface AttachHandle { dismiss: () => void }
 interface Props {
@@ -37,57 +34,22 @@ export function AttachSheet({ c, ref, close, onPoll, onFiles, picked, reading, o
   const [albums, setAlbums] = useState(false);
   const inputs = useRef<Record<string, HTMLInputElement | null>>({});
   const sheet = useRef<HTMLDivElement>(null), scroller = useRef<HTMLDivElement>(null), opts = useRef<HTMLDivElement>(null);
-  const motion = useRef<SheetMotion>(null);
   const after = useRef<(() => void) | null>(null); // what to do once closed
   const photos = g.access !== "none";
   const grows = g.shots.length > 0;
 
-  useLayoutEffect(() => {
-    const el = sheet.current, sc = scroller.current, pane = el?.parentElement;
-    if (!el || !sc || !pane) return;
-    const m = new SheetMotion({ pane, sheet: el, scroller: sc }, s => {
+  const motion = useKeyboardSheet({
+    sheet, scroller, grows, start: photos,
+    rest: pane => (photos ? Math.min(keyboardHeight() || USUAL, pane * 0.6) : (opts.current?.offsetHeight ?? 0) + 24),
+    onStop: s => {
       if (s !== "full") setAlbums(false);
       if (s === "closed") { close(); after.current?.(); }
-    });
-    motion.current = m;
-    const kb = keyboardNow();
-    m.rest = Math.round(kb || (photos ? Math.min(keyboardHeight() || USUAL, m.full * 0.6) : (opts.current?.offsetHeight ?? 0) + 24));
-    m.at = kb; // an open keyboard: already in its place, seen as the keyboard slides away
-    m.draw();
-    if (kb) (document.activeElement as HTMLElement | null)?.blur(); else m.go("rest");
-
-    let yielding = 0;
-    const onSize = () => {
-      if (!m.at) return;
-      m.draw();
-      if (yielding && keyboardNow() >= m.rest - 4) { m.at = 0; close(); }
-    };
-    /* Tapping the message field hands the place back: the keyboard comes up over the panel. */
-    const onFocus = (e: FocusEvent) => {
-      if ((e.target as Element).id !== "msg" || yielding) return;
-      yielding = window.setTimeout(() => m.go("closed"), HANDOVER);
-    };
-    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") { e.stopPropagation(); m.go("closed"); } };
-    window.addEventListener("resize", onSize);
-    document.addEventListener("focusin", onFocus);
-    document.addEventListener("keydown", esc, true);
-    const quiet = m.listen();
-    return () => {
-      quiet();
-      window.clearTimeout(yielding);
-      window.removeEventListener("resize", onSize);
-      document.removeEventListener("focusin", onFocus);
-      document.removeEventListener("keydown", esc, true);
-      pane.style.removeProperty("--space");
-    };
-  }, [close, photos]);
-  useEffect(() => { if (motion.current) motion.current.grows = grows; }, [grows]);
+    },
+  });
   useEffect(() => { void openGallery(); }, []);
 
   const go = (s: "closed" | "rest" | "full") => motion.current?.go(s);
-  const isFull = () => { const m = motion.current; return !!m && m.at >= m.full - 1; };
-  useImperativeHandle(ref, () => ({ dismiss: () => motion.current?.go("closed") }), []);
-  useBack(() => { if (isFull()) { go("rest"); return true; } go("closed"); return false; });
+  useImperativeHandle(ref, () => ({ dismiss: () => motion.current?.go("closed") }), [motion]);
 
   const chose = (k: Kind["k"]) => (e: ChangeEvent<HTMLInputElement>) => {
     const files = [...(e.target.files ?? [])];

@@ -1,6 +1,6 @@
 /* How much of the window the on-screen keyboard takes. The page is not told directly: the window gets shorter while its
-   width stays the same (index.html asks for that with interactive-widget). The last height is kept, so the attach
-   panel opens at the keyboard's height even when the keyboard is closed. */
+   width stays the same (MainActivity.keepAboveKeyboard does that in the app, interactive-widget in a browser). The last height is kept, so the
+   panels under the message box open at the keyboard's height even when the keyboard is closed. */
 import { toCss } from "../state/uiSize";
 
 const KEY = "quipu.keyboard";

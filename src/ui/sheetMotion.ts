@@ -1,6 +1,8 @@
-/* Moves the attach panel. One number says it all: `at`, how far the panel has come up from the bottom of the window.
+/* Moves a panel under the message box (attach, emoji and stickers). One number says it all: `at`, how far the panel has come up from the bottom of the window.
    0 is closed, `rest` is the keyboard's place, `full` covers the chat, and past `full` the photos scroll. One finger
-   can go through all of it without letting go, which is why the panel scrolls its photos itself. */
+   can go through all of it without letting go, which is why the panel scrolls its photos itself.
+   With `room`, `full` leaves that much of the chat free: the message box rides on top of the panel and stays in view, and
+   the panel gets its visible height in --h. */
 import { keyboardNow } from "./keyboardSpace";
 
 const SLOP = 6;          // px a finger may move and still be a tap
@@ -10,7 +12,7 @@ const SAMPLE = 90;       // ms of movement that decide the speed
 export const OPEN_MS = 250;
 
 export type Stop = "closed" | "rest" | "full";
-interface Parts { pane: HTMLElement; sheet: HTMLElement; scroller: HTMLElement }
+interface Parts { pane: HTMLElement; sheet: HTMLElement; scroller?: HTMLElement }
 
 const calm = () => window.matchMedia("(prefers-reduced-motion:reduce)").matches;
 const between = (n: number, a: number, b: number) => Math.min(b, Math.max(a, n));
@@ -22,13 +24,13 @@ export class SheetMotion {
   grows = false;
   private frame = 0;
 
-  constructor(private el: Parts, private onStop: (s: Stop) => void) {}
+  constructor(private el: Parts, private onStop: (s: Stop) => void, private room?: () => number) {}
 
-  /** The pane as tall as it is without the keyboard. */
-  get full() { return this.el.pane.offsetHeight + keyboardNow(); }
+  /** The pane as tall as it is without the keyboard (less the room that stays free). */
+  get full() { return Math.max(this.rest, this.el.pane.offsetHeight + keyboardNow() - (this.room?.() ?? 0)); }
   private get end() {
     const s = this.el.scroller;
-    return this.grows ? this.full + Math.max(0, s.scrollHeight - s.clientHeight) : this.rest;
+    return this.grows ? this.full + (s ? Math.max(0, s.scrollHeight - s.clientHeight) : 0) : this.rest;
   }
 
   draw() {
@@ -38,7 +40,9 @@ export class SheetMotion {
     sheet.style.transform = `translateY(${pane.offsetHeight - Math.max(0, Math.min(this.at, full) - kb)}px)`;
     sheet.style.setProperty("--p", p.toFixed(4));
     sheet.dataset.full = String(p === 1);
-    pane.style.setProperty("--space", `${Math.max(0, Math.min(this.at, this.rest) - kb)}px`);
+    pane.style.setProperty("--space", `${Math.round(Math.max(0, Math.min(this.at, this.room ? full : this.rest) - kb))}px`);
+    if (this.room) sheet.style.setProperty("--h", `${this.at > this.rest ? Math.max(0, Math.min(this.at, full) - kb) : this.rest}px`);
+    if (!scroller) return;
     const top = Math.max(0, this.at - full);
     if (Math.abs(scroller.scrollTop - top) >= 1) scroller.scrollTop = top;
   }
@@ -108,19 +112,19 @@ export class SheetMotion {
       const recent = path.filter(p => e.timeStamp - p[0] < SAMPLE), a = recent[0], b = recent[recent.length - 1];
       this.release(a && b && b[0] > a[0] ? (a[1] - b[1]) / (b[0] - a[0]) : 0);
     };
-    const wheel = () => { if (!this.frame && !held && this.at >= this.full) this.at = this.full + scroller.scrollTop; }; // a mouse
+    const wheel = () => { if (!this.frame && !held && this.at >= this.full) this.at = this.full + (scroller?.scrollTop ?? 0); }; // a mouse
     sheet.addEventListener("touchstart", down, { passive: true });
     sheet.addEventListener("touchmove", move, { passive: false });
     sheet.addEventListener("touchend", up);
     sheet.addEventListener("touchcancel", up);
-    scroller.addEventListener("scroll", wheel, { passive: true });
+    scroller?.addEventListener("scroll", wheel, { passive: true });
     return () => {
       this.stop();
       sheet.removeEventListener("touchstart", down);
       sheet.removeEventListener("touchmove", move);
       sheet.removeEventListener("touchend", up);
       sheet.removeEventListener("touchcancel", up);
-      scroller.removeEventListener("scroll", wheel);
+      scroller?.removeEventListener("scroll", wheel);
     };
   }
 }

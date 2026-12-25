@@ -2,6 +2,7 @@
    with the grey AI suggestion (Tab / Use / Next), paperclip, camera (phones, while the field is empty), and beside it
    the round button that dictates or sends. */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import type { MouseEvent } from "react";
 import { onKeyboardImage } from "../core/keyboardImage";
 import { openSheet } from "../state/actions";
 import { applySuggestion, cycleSuggestion, setDraft } from "../state/chatActions";
@@ -21,6 +22,7 @@ import { PastedImages } from "./PastedImages";
 import { useWaiting } from "./waiting";
 import { sendFiles } from "../state/attachActions";
 import { Picker } from "./Picker";
+import { PickerSheet } from "./PickerSheet";
 import { PollForm } from "./PollForm";
 import { DraftTranslate } from "./DraftTranslate";
 import { StickerHints } from "./StickerHints";
@@ -121,6 +123,9 @@ export function Composer({ c }: { c: ChatView }) {
   const noCam = ready || sug || dict !== "idle"; // the room goes to the text; the panel has a camera too
   const sheet = useRef<AttachHandle>(null), camera = useRef<HTMLInputElement>(null);
   const clip = () => (pop === "attach" && phone ? sheet.current?.dismiss() : setPop(p => (p === "attach" ? null : "attach")));
+  /** Phones swap the panel and the keyboard: the field asks for the keyboard, and the panel leaves once it is there. */
+  const smile = () => (pop === "pick" && phone ? document.getElementById("msg")?.focus() : setPop(p => (p === "pick" ? null : "pick")));
+  const keepKeyboard = (e: MouseEvent) => { if (phone) e.preventDefault(); }; // until the panel is under it
   /** Pictures wait for Send, like pasted ones; documents and audio go out at once. */
   const onFiles = (k: Kind["k"], files: File[]) => (k === "media" || k === "camera" ? add(files) : void sendFiles(c, files));
   useEffect(() => { setPop(null); return stopLive; }, [c.id]);
@@ -131,7 +136,7 @@ export function Composer({ c }: { c: ChatView }) {
   return (
     <>
       {pop === "attach" && phone ? <AttachSheet ref={sheet} c={c} close={closePop} onPoll={() => setPop("poll")} onFiles={onFiles} picked={wait.shots} reading={wait.reading} onShot={wait.toggle} />
-        : pop === "attach" ? <AttachMenu c={c} close={closePop} onPoll={() => setPop("poll")} /> : pop === "pick" ? <Picker c={c} close={closePop} />
+        : pop === "attach" ? <AttachMenu c={c} close={closePop} onPoll={() => setPop("poll")} /> : pop === "pick" ? phone ? <PickerSheet c={c} close={closePop} /> : <Picker c={c} close={closePop} />
         : pop === "poll" ? <PollForm c={c} close={closePop} /> : null}
       <div className="cbot" ref={bottom}>
         {guard ? <GuardBar g={guard} /> : s.replyTo ? <ReplyBar c={c} /> : null}
@@ -141,8 +146,8 @@ export function Composer({ c }: { c: ChatView }) {
         <PastedImages items={items} onRemove={w => setItems(old => old.filter(x => x !== w))} />
         <div className="crow">
           <div className={cx("field glass", sug && "ghost")}>
-            <button className={cx("ib", pop === "pick" && "on")} onClick={() => setPop(p => (p === "pick" ? null : "pick"))}
-              aria-expanded={pop === "pick"} aria-haspopup="dialog" aria-label="Emoji, GIFs and stickers"><Icon n="smile" /></button>
+            <button className={cx("ib", !phone && pop === "pick" && "on")} onClick={smile} onMouseDown={keepKeyboard} aria-expanded={pop === "pick"} aria-haspopup="dialog"
+              aria-label={phone && pop === "pick" ? "Keyboard" : "Emoji, GIFs and stickers"}><Icon n={!phone ? "smile" : pop === "pick" ? "keyboard" : "sticker"} /></button>
             <MsgField value={s.draft} label={label} note={note} group={!!c.group} pf={cur} onText={t => { setDraft(t); noteTyping(c.id, t); }}
               onSend={() => void submit()} onTab={cycleSuggestion} onImages={add} onBlur={stopLive} />
             {nextSug && sugs ? (
@@ -151,7 +156,7 @@ export function Composer({ c }: { c: ChatView }) {
               </button>
             ) : null}
             {dict === "rec" ? <button className="ib" onClick={cancelDictation} aria-label="Cancel dictation"><Icon n="close" /></button> : null}
-            <button className={cx("ib", !phone && (pop === "attach" || pop === "poll") && "on")} onClick={clip} onMouseDown={e => { if (phone) e.preventDefault(); /* the keyboard stays until the panel is under it */ }}
+            <button className={cx("ib", !phone && (pop === "attach" || pop === "poll") && "on")} onClick={clip} onMouseDown={keepKeyboard}
               aria-expanded={pop === "attach"} aria-haspopup={phone ? "dialog" : "menu"} aria-label="Attach"><Icon n="clip" /></button>
             {phone ? (
               <button className={cx("ib cam", noCam && "off")} onClick={() => camera.current?.click()} disabled={noCam} aria-label="Camera"><Icon n="camera" />
