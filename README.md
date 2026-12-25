@@ -36,7 +36,7 @@ message system without letters. Quipu ties all your threads into one cord.
   openers. You get a 0–100 risk score, the signs behind it and every page where the photo appears.
 - **Read without being seen.** Peek at a chat with read receipts held back, then send "seen" when
   you're ready.
-- **Ask about your chats.** "Catch me up on today", "who is waiting for my answer?" The AI suggests
+- **Ask about your chats.** "Catch me up on today", "what happened in the judo group?" The AI suggests
   and drafts, and it never sends anything by itself.
 - **The everyday basics.** Scheduled send, forwarding to several chats, replies, reactions,
   voice notes, media, and offline full-text search from an on-device cache.

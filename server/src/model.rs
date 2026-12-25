@@ -246,9 +246,11 @@ pub enum Event {
     Lists { lists: Vec<crate::lists::ChatList> },
     /// The owner's own name or photo changed.
     Me { me: crate::profile::Me },
-    /// A piece of an Ask AI answer: `text` pieces in order, then `done` (with `error` when it failed).
+    /// A piece of an Ask AI answer: `text` pieces in order, then `done` (with `error` when it failed,
+    /// else `read`: a line on which messages it is based on).
     Ai { id: String, #[serde(skip_serializing_if = "Option::is_none")] text: Option<String>, done: bool,
-        #[serde(skip_serializing_if = "Option::is_none")] error: Option<String> },
+        #[serde(skip_serializing_if = "Option::is_none")] error: Option<String>,
+        #[serde(skip_serializing_if = "Option::is_none")] read: Option<String> },
 }
 
 #[cfg(test)]
