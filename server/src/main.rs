@@ -46,6 +46,7 @@ mod saved;
 mod speech;
 mod stickers;
 mod sticker_tags;
+mod start_chat;
 mod store;
 mod store_msgs;
 mod sync;

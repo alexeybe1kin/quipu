@@ -224,8 +224,9 @@ export interface LookupState { lookup: Lookup | null; links: LookupLink[] }
 /** A date someone mentioned about their own life. `day` is its next occurrence, `inDays` counts from today. */
 export interface DateNote { id: number; chat: string; name: string; what: string; day: string; yearly: boolean; quote: string; inDays: number }
 export interface MatchAsk { id: number; a: MatchSide; b: MatchSide; reason: string }
-/** An account that can be linked to a person; `chat` is missing for someone from an address book with no chat yet. */
-export interface ContactCandidate { user: string; pf: Platform; name: string; photo?: string; chat?: string }
+/** An account that can be linked to a person; `chat` is missing for someone from an address book with no chat yet.
+ *  `handle`: their user name or phone number there, when the app says one. */
+export interface ContactCandidate { user: string; pf: Platform; name: string; photo?: string; chat?: string; handle?: string }
 
 /** A GIF or sticker from GIPHY; the app builds its preview from the id (GIPHY's CDN). */
 /** A sticker someone sent that the owner kept to send again. */

@@ -107,6 +107,12 @@ impl Bridges {
         Ok(list(&self.send(b, reqwest::Method::POST, "/search_users", Some(&json!({ "query": query }))).await?["results"]))
     }
 
+    /// The Matrix room of the one-to-one chat with this account (its Matrix id), made now if there is none.
+    pub async fn create_dm(&self, b: &BridgeConf, user: &str) -> Result<String, String> {
+        let v = self.call(b, reqwest::Method::POST, &format!("/create_dm/{}", encode(user))).await?;
+        v["dm_room_mxid"].as_str().filter(|r| !r.is_empty()).map(str::to_string).ok_or_else(|| "the bridge named no room".to_string())
+    }
+
     async fn call(&self, b: &BridgeConf, method: reqwest::Method, path: &str) -> Result<Value, String> {
         let body = (method == reqwest::Method::POST).then(|| json!({}));
         self.send(b, method, path, body.as_ref()).await

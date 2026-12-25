@@ -1,7 +1,8 @@
 /* Mock backend: the Smart Social mock's sample people, chats and messages, kept in memory, with live events. */
 import type { Backend } from "./backend";
+import { mockContacts, sampleUser } from "./mockContacts";
 import { withVote } from "./poll";
-import type { ChatAbout, LookupState, DateNote, SavedSticker, BlockScope, Bridge, Chat, ChatListDef, Contact, Message, Modes, Platform, Reaction, Gif, ReplyRef, ServerEvent, Me, AiConfig, ScamCheck, GuardResult, KeyInfo, MatchAsk, Recap, Saved, StreakChat, StreakConf, StreakState } from "./types";
+import type { ChatAbout, LookupState, DateNote, SavedSticker, BlockScope, Bridge, Chat, ChatListDef, Message, Modes, Platform, Reaction, Gif, ReplyRef, ServerEvent, Me, AiConfig, ScamCheck, GuardResult, KeyInfo, MatchAsk, Recap, Saved, StreakChat, StreakConf, StreakState } from "./types";
 
 const SAMPLE_CHECK: ScamCheck = {
   score: 70, level: "high", photo: "searched", ai: true, at: Date.now(), guess: "male model", entities: ["Model", "Portrait photography"],
@@ -138,12 +139,7 @@ function toggleReaction(list: Reaction[] | undefined, k: string): Reaction[] {
   return cur.map(r => (r.k === k ? { ...r, n: r.n + 1, me: true } : r));
 }
 
-const withIds =(s: Seed): Chat => ({ ...s, msgs: s.msgs.map((m, i) => ({ ...m, id: `${s.id}-${i + 1}` })) });
-
-function soloContact(user: string, photo?: string): Contact {
-  const name = user.replace(/^@/, "").split(":")[0];
-  return { id: 1, name, photo, photoFull: photo, muted: false, accounts: [{ user, pf: "wa", name, photo, photoFull: photo, muted: null, on: false }] };
-}
+const withIds = (s: Seed): Chat => ({ ...s, ...(s.group ? {} : { peer: sampleUser(s.pf, s.id) }), msgs: s.msgs.map((m, i) => ({ ...m, id: `${s.id}-${i + 1}` })) });
 
 /* Look up sample: two accounts found, one site that will not say, one with no such account. */
 const sampleLookup = (h: string, links: LookupState["links"]): LookupState => ({ links, lookup: { handles: [h], ts: Date.now(), summary: "The TikTok account shows the same name, so it is likely theirs. The GitHub account only shares the user name.", hits: [
@@ -258,15 +254,7 @@ export function mockBackend(): Backend {
       const message = msgs.find(m => m.id === messageId);
       if (message) emit({ type: "message", chatId, message: structuredClone(message) });
     },
-    /* Contacts: the sample data has no linked accounts; each account is its own person. */
-    dmWith: async user => chats.find(c => !c.group && c.peer === user)?.id ?? null,
-    contact: async user => soloContact(user, chats.find(c => !c.group && c.peer === user)?.photo),
-    setContact: async (user, patch) => ({ ...soloContact(user), ...patch }),
-    setAccountMute: async user => soloContact(user),
-    findPerson: async q => ({ user: `@whatsapp_${q.replace(/\D/g, "") || "0"}:sample`, pf: "wa", name: q.trim() }),
-    linkCandidates: async () => [],
-    link: async user => soloContact(user),
-    unlink: async () => {},
+    ...mockContacts({ chats: () => chats, add: c => { chats = [...chats, c]; } }),
     forward: async (chatId, msgId, pf) => {
       const o = chats.flatMap(c => c.msgs).find(m => m.id === msgId);
       if (!o || o.deleted || o.poll) throw new Error(o?.poll ? "Polls can't be forwarded" : "That message is gone");

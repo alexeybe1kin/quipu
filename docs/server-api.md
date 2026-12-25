@@ -48,6 +48,17 @@ homeserver and the mautrix bridges. This file is the whole contract: the client 
 | POST | `/bridges/{pf}/login/{id}/wait` | – | `LoginStep` | Blocks until the phone scans (`done: true`) or the code changes (new `qr`). `502` with the bridge's words on failure |
 | POST | `/bridges/{pf}/login/{id}/cancel` | – | 204 | Called when the owner closes the QR |
 
+### Adding a contact's account on another app
+
+- `POST /v1/people/find` `{ q, pf? }` returns a `ContactCandidate` (`{ user, pf, name, photo?, chat?, handle? }`): the person
+  a phone number, profile link or user name points at. With `pf`, `q` is read as that app's user name or number. `400` with
+  a sentence for the owner when nobody matches, `502` when the app didn't answer. WhatsApp takes a number with its country
+  code; Instagram a user name; Telegram a user name, or a number saved in the owner's Telegram contacts. TikTok's bridge
+  has no search, so TikTok always answers `400`.
+- `POST /v1/people/{user}/chat` `{ other }` returns the `Chat` with the account `other`, made through its bridge when there
+  is none, and links `other` to `user`'s contact. Nothing is sent to the other person. If the chat can't be opened (`502`,
+  or `400` for an account the owner hid or blocked), nothing is linked.
+
 ## Events (`ServerEvent`)
 
 | type | payload | When |
