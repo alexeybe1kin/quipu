@@ -51,6 +51,9 @@ pub struct Candidate {
     /// Your one-to-one chat with them; none for someone from the app's address book you never wrote to.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub chat: Option<String>,
+    /// Their user name or phone number on the app, when it says one: tells people with the same name apart.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub handle: Option<String>,
 }
 
 impl Store {
@@ -151,7 +154,7 @@ impl Store {
         let mut seen = std::collections::HashSet::new();
         Ok(rows.into_iter()
             .filter(|(u, ..)| !own.contains(u) && !u.split(':').next().unwrap_or_default().ends_with("bot") && seen.insert(u.clone()))
-            .map(|(u, n, p, chat)| Candidate { pf: platform_of(std::slice::from_ref(&u)), name: n, photo: p.and_then(|p| signer.path(&p, Some((96, 96)))), chat: Some(chat), user: u })
+            .map(|(u, n, p, chat)| Candidate { pf: platform_of(std::slice::from_ref(&u)), name: n, photo: p.and_then(|p| signer.path(&p, Some((96, 96)))), chat: Some(chat), user: u, handle: None })
             .collect())
     }
 }
@@ -167,7 +170,7 @@ pub fn routes() -> Router<Arc<App>> {
 }
 
 /// A Matrix user id as the app sends it.
-fn check_user(u: &str) -> Res<()> {
+pub(crate) fn check_user(u: &str) -> Res<()> {
     if u.starts_with('@') && u.contains(':') && u.len() < 256 { Ok(()) } else { Err(bad("Unknown person")) }
 }
 

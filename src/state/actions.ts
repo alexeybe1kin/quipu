@@ -67,6 +67,9 @@ function onEvent(e: ServerEvent): void {
   }
 }
 
+/** A chat the server just answered with, before its live event arrives. */
+export const putChat = (chat: Chat): void => onEvent({ type: "chat", chat });
+
 /** A message that lands in the chat you are looking at is read, as in WhatsApp; not while peeking or away. */
 const readLater = new Set<string>(); // open chats that got messages while the app was in the background
 function readIfWatching(id: string): void {

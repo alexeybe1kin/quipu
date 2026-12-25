@@ -64,7 +64,11 @@
 .pfcol button:active{transform:scale(.86)}
 .pfcol button.cur{background:rgba(255,255,255,.14)}
 .pfcol button:disabled{cursor:default}
-.pfcol button:disabled .pfb{filter:grayscale(1) brightness(.45)}
+.pfcol button.off{position:relative}
+.pfcol button.off .pfb{filter:grayscale(1) brightness(.45);transition:filter .2s}
+.pfcol button.off:is(:hover,:focus-visible):not(:disabled) .pfb{filter:none}
+.pf-add{position:absolute;right:3px;bottom:3px;width:17px;height:17px;border-radius:50%;display:grid;place-items:center;background:#e9e9ee;color:#111}
+.pf-add svg{width:12px;height:12px}
 @keyframes pfup{from{opacity:0;transform:translateY(-12px) scaleY(.4)}}
 .ib{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;color:var(--text-2);flex:none}
 .ib:hover{color:#fff}

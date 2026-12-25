@@ -1,15 +1,17 @@
 //! People from the apps' own address books, for linking accounts on a contact card: everyone the bridge
 //! knows (not only people there is a chat with), and one person found by what the owner pastes: a phone
-//! number, a wa.me link, an Instagram or TikTok profile link, or a user name. Their name and photo are kept
+//! number, a wa.me or t.me link, an Instagram or TikTok profile link, or a user name. Their name and photo are kept
 //! (`known`), so a linked account without a chat still shows who it is.
 
 use crate::api::{Res, bad};
+use crate::block::app_name;
 use crate::matrix::platform_of;
 use crate::people::Candidate;
 use crate::store::{R, Store};
 use crate::App;
 use axum::extract::State;
 use axum::Json;
+use axum::http::StatusCode;
 use rusqlite::params;
 use serde::Deserialize;
 use serde_json::Value;
@@ -57,18 +59,43 @@ pub fn parse(q: &str) -> Result<Target, &'static str> {
         return after(&low, "instagram.com/").filter(|n| user_name(n) && !PAGES.contains(&n.as_str()))
             .map(|id| Target { pf: "ig", id }).ok_or("Paste the link to their profile, not to a post");
     }
+    if low.contains("t.me/") {
+        return after(&low, "t.me/").filter(|n| user_name(n)).map(|id| Target { pf: "tg", id }).ok_or("Paste the link to their profile, like t.me/name");
+    }
     let phone = if low.contains("wa.me/") { after(&low, "wa.me/").map(|p| digits(&p)) }
         else if let Some(at) = low.find("phone=") { Some(digits(low[at + 6..].split('&').next().unwrap_or_default())) }
         else if q.chars().all(|c| c.is_ascii_digit() || " +-().".contains(c)) { Some(digits(q)) }
         else { None };
     if let Some(p) = phone {
-        return if (MIN_PHONE_DIGITS..=MAX_PHONE_DIGITS).contains(&p.len()) { Ok(Target { pf: "wa", id: format!("+{p}") }) }
+        let p = p.strip_prefix("00").unwrap_or(&p); // 00 is how "+" is dialled in many countries
+        return if !p.starts_with('0') && (MIN_PHONE_DIGITS..=MAX_PHONE_DIGITS).contains(&p.len()) { Ok(Target { pf: "wa", id: format!("+{p}") }) }
             else { Err("Write the whole number with its country code, like +972 50 123 4567") };
     }
     let name = low.trim_start_matches('@');
     if user_name(name) { return Ok(Target { pf: "ig", id: name.to_string() }) }
     Err("Paste a phone number, or a link to their Instagram or TikTok profile")
 }
+
+/// What the owner typed when they already chose the app. A bare name or number is taken as that app's.
+pub fn parse_on(pf: &str, q: &str) -> Result<Target, String> {
+    if pf == "tt" { return Err(TIKTOK_NO_SEARCH.into()) }
+    let mut t = parse(q)?;
+    let link = q.contains('/');
+    match (pf, t.pf) {
+        (want, got) if want == got => {}
+        // Telegram takes both a user name and a phone number.
+        ("tg", "ig" | "wa") if !link => t.pf = "tg",
+        // Digits alone can be an Instagram user name.
+        ("ig", "wa") if !link && user_name(q.trim()) => t = Target { pf: "ig", id: q.trim().to_string() },
+        ("wa", _) if !link => return Err("WhatsApp finds people by phone number, with the country code".into()),
+        (_, got) if link => return Err(format!("That link is for {}", app_name(got))),
+        _ => return Err(format!("Write their {} user name", app_name(pf))),
+    }
+    Ok(t)
+}
+
+/// The TikTok bridge has no user search and can't start a chat, only carry on one that exists.
+const TIKTOK_NO_SEARCH: &str = "Quipu can't search TikTok. Write to them once in the TikTok app, then pick the chat here";
 
 /// A bridge's answer about one person, as a candidate; None when it names no Matrix account.
 fn candidate(app: &App, v: &Value) -> Option<Candidate> {
@@ -81,7 +108,16 @@ fn candidate(app: &App, v: &Value) -> Option<Candidate> {
         pf: platform_of(std::slice::from_ref(&user)), name, user,
         photo: photo.and_then(|p| app.signer.path(p, Some((96, 96)))),
         chat: v["dm_room_mxid"].as_str().filter(|r| !r.is_empty()).map(str::to_string),
+        handle: handle(v),
     })
+}
+
+/// The user name ("@some.name"), or else the phone number, among a person's identifiers ("instagram:some.name", "tel:+972…").
+fn handle(v: &Value) -> Option<String> {
+    let ids: Vec<(&str, &str)> = v["identifiers"].as_array()?.iter().filter_map(|i| i.as_str()?.split_once(':')).collect();
+    let name = ids.iter().find(|(kind, n)| matches!(*kind, "instagram" | "telegram" | "tiktok") && !n.is_empty());
+    name.map(|(_, n)| format!("@{}", n.trim_start_matches('@')))
+        .or_else(|| ids.iter().find(|(kind, _)| *kind == "tel").map(|(_, n)| n.to_string()))
 }
 
 /// Everyone in the connected apps' address books, by name. An app that cannot list its contacts adds nothing.
@@ -97,29 +133,36 @@ pub async fn address_books(app: &App) -> Vec<Candidate> {
     out
 }
 
-fn app_name(pf: &str) -> &'static str {
-    match pf { "wa" => "WhatsApp", "ig" => "Instagram", "tt" => "TikTok", "tg" => "Telegram", _ => "That app" }
-}
-
 #[derive(Deserialize)]
-pub struct FindBody { q: String }
+pub struct FindBody { q: String, pf: Option<String> }
 
-/// POST /v1/people/find `{q}`: the person a pasted number or link points at.
+/// POST /v1/people/find `{q, pf?}`: the person a pasted number or link points at. With `pf`, `q` is their user
+/// name or number on that app.
 pub async fn find(State(app): State<Arc<App>>, Json(b): Json<FindBody>) -> Res<Json<Candidate>> {
-    let t = parse(&b.q).map_err(bad)?;
-    let app_name = app_name(t.pf);
-    let bridge = app.bridges.find(t.pf).ok_or_else(|| bad(&format!("{app_name} is not connected here yet")))?;
-    let nobody = || bad(&format!("Nobody on {app_name} matches that"));
-    let hit = match app.bridges.resolve(bridge, &t.id).await {
-        Ok(v) => v,
-        // No direct lookup by user name on this app: search, and take the account with exactly that user name.
-        Err(_) if t.pf != "wa" => app.bridges.search(bridge, &t.id).await.map_err(|_| nobody())?.into_iter()
+    let t = match b.pf.as_deref() { Some(pf) => parse_on(pf, &b.q).map_err(|e| bad(&e))?, None => parse(&b.q).map_err(bad)? };
+    if t.pf == "tt" { return Err(bad(TIKTOK_NO_SEARCH)) }
+    let name = app_name(t.pf);
+    let bridge = app.bridges.find(t.pf).ok_or_else(|| bad(&format!("{name} is not connected here yet")))?;
+    let phone = t.id.starts_with('+');
+    let nobody = || bad(&if t.pf == "tg" && phone { "Telegram only finds numbers saved in your Telegram contacts. Try their user name".into() }
+        else { format!("Nobody on {name} matches that") });
+    // Instagram resolves only its own numeric ids, so a user name goes straight to the search.
+    let direct = if t.pf == "ig" { None } else { Some(app.bridges.resolve(bridge, &t.id).await) };
+    let hit = match direct {
+        Some(Ok(v)) => v,
+        Some(Err(e)) if phone => return Err(if t.pf == "tg" || e.contains("not on WhatsApp") { nobody() } else { no_answer(name) }),
+        // No direct lookup by user name: search, and take the account with exactly that user name.
+        _ => app.bridges.search(bridge, &t.id).await.map_err(|_| no_answer(name))?.into_iter()
             .find(|v| named(v, &t.id)).ok_or_else(nobody)?,
-        Err(_) => return Err(nobody()),
     };
     let found = candidate(&app, &hit).ok_or_else(nobody)?;
     if app.bridges.own_known().contains(&found.user) { return Err(bad("That is your own account")) }
     Ok(Json(found))
+}
+
+/// The app is signed out, offline or limits searches: not the same as "nobody by that name".
+fn no_answer(name: &str) -> (StatusCode, String) {
+    (StatusCode::BAD_GATEWAY, format!("{name} didn't answer. Check it in Settings, Connected apps, then try again"))
 }
 
 /// Whether a search result is the account with this user name (in its identifiers, or as its name).
@@ -146,6 +189,28 @@ mod tests {
         assert!(parse("12345").is_err());
         assert!(parse("two words").is_err());
         assert!(parse("  ").is_err());
+    }
+
+    #[test]
+    fn a_name_or_number_goes_to_the_chosen_app() {
+        let t = |pf, id: &str| Ok(Target { pf, id: id.to_string() });
+        assert_eq!(parse_on("ig", "@Some.Name"), t("ig", "some.name"));
+        assert_eq!(parse_on("ig", "12345678"), t("ig", "12345678"));
+        assert_eq!(parse_on("tg", "@some_name"), t("tg", "some_name"));
+        assert_eq!(parse_on("tg", "https://t.me/some_name"), t("tg", "some_name"));
+        assert_eq!(parse_on("tg", "+972 50 123 4567"), t("tg", "+972501234567"));
+        assert_eq!(parse_on("wa", "00972 50 123 4567"), t("wa", "+972501234567"));
+        assert!(parse_on("wa", "050 123 4567").is_err(), "no country code");
+        assert!(parse_on("wa", "some.name").is_err());
+        assert_eq!(parse_on("tg", "https://instagram.com/some.name"), Err("That link is for Instagram".to_string()));
+        assert!(parse_on("tt", "dancer").is_err());
+    }
+
+    #[test]
+    fn shows_the_user_name_before_the_number() {
+        assert_eq!(handle(&json!({ "identifiers": ["tel:+972501234567", "telegram:some_name"] })).as_deref(), Some("@some_name"));
+        assert_eq!(handle(&json!({ "identifiers": ["tel:+972501234567"] })).as_deref(), Some("+972501234567"));
+        assert_eq!(handle(&json!({ "name": "Dana" })), None);
     }
 
     #[test]

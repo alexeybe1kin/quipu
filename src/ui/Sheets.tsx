@@ -27,6 +27,8 @@ import { AiSheet } from "./AiSheet";
 import { ForwardSheet } from "./ForwardSheet";
 import { LookupSheet } from "./LookupSheet";
 import { CheckSheet } from "./CheckSheet";
+import { AddAppSheet } from "./AddAppSheet";
+import type { Platform } from "../core/types";
 
 const CLOSE_DRAG = 110;
 
@@ -167,6 +169,7 @@ function Body({ sh }: { sh: SheetState }) {
     case "info": return sh.msg ? <InfoSheet c={c} msgId={sh.msg} /> : null;
     case "check": return <CheckSheet c={c} />;
     case "lookup": return <LookupSheet c={c} />;
+    case "addapp": return sh.msg ? <AddAppSheet c={c} pf={sh.msg as Platform} /> : null;
     case "saved": return <SavedListSheet c={c} />;
   }
   return null;
