@@ -2,7 +2,7 @@
    The server gets an exact RFC 3339 time with the local offset (it refuses one in the past). */
 import { useState } from "react";
 import { schedCancel, schedEdit, schedNow, schedule, setDraft } from "../state/chatActions";
-import { useStore } from "../state/store";
+import { useDraft } from "../state/store";
 import type { ChatView } from "../state/store";
 import { SRow } from "./SRow";
 import { Icon } from "./Icons";
@@ -66,7 +66,7 @@ function Picker({ c, now, ask }: { c: ChatView; now: Date; ask?: TypingAsk }) {
 const MODES: [TypingMode, string][] = [["off", "Off"], ["auto", "Auto"], ["custom", "Custom"]];
 
 export function SchedSheet({ c }: { c: ChatView }) {
-  const { draft } = useStore();
+  const draft = useDraft();
   const [typ, setTyp] = useState(beforePrefs);
   const setTyping = (p: BeforePrefs) => { setTyp(p); saveBeforePrefs(p); };
   const [wait, setWait] = useState(waitPrefs);
