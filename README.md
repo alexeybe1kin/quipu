@@ -38,6 +38,8 @@ message system without letters. Quipu ties all your threads into one cord.
   you're ready.
 - **Ask about your chats.** "Catch me up on today", "what happened in the judo group?" The AI suggests
   and drafts, and it never sends anything by itself.
+- **Open to your own AI.** A built-in MCP server lets Claude Code and other AI apps read, search and act in your
+  chats, with a token you make and can revoke ([docs/mcp.md](docs/mcp.md)).
 - **The everyday basics.** Scheduled send, forwarding to several chats, replies, reactions,
   voice notes, media, and offline full-text search from an on-device cache.
 - **Yours.** Messages live on your own server (a Raspberry Pi or a small VPS), reachable only over
@@ -148,6 +150,7 @@ src-tauri/
 server/          social-core, the home server (Rust: axum, Matrix sync, SQLite); see server/README.md
 docs/
   server-api.md  the contract social-core implements
+  mcp.md         connecting an AI app, and what it can do
   shots/         screenshots (live-*.png: the app on the local test server)
 ```
 
@@ -164,5 +167,6 @@ cd server && cargo test                # social-core tests
 - **People, not feeds.** Only conversations: no stories, reels or suggestions from the platforms.
 - **Your server, your data.** Messages live on a machine you own; the app keeps only a cache.
 - **Nothing goes out without you.** Sends, blocks and other outward actions are explicit taps. The
-  AI only suggests (grey text in the message field) and never sends on its own.
+  AI in the app only suggests (grey text in the message field) and never sends on its own. An AI app you connect
+  through MCP can send, but only with a token you made for it.
 - **Quiet by default.** Modes decide who can reach you, and emergencies always get through.

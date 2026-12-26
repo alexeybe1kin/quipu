@@ -157,7 +157,7 @@ fn is_me(app: &App, own: &[String], sender: &str) -> bool { sender == app.mx.use
 const NEWS_AGE_MS: i64 = 24 * 3600 * 1000;
 
 /// Stores one timeline event (message, sticker, edit, reaction, deletion); when `live`, tells the apps.
-fn ingest(app: &App, room: &str, e: &Value, live: bool) {
+pub(crate) fn ingest(app: &App, room: &str, e: &Value, live: bool) {
     let (Some(id), Some(sender)) = (e["event_id"].as_str(), e["sender"].as_str()) else { return };
     let content = &e["content"];
     let own = app.bridges.own_known();
