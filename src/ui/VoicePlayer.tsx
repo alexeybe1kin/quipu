@@ -6,6 +6,7 @@ import type { Media } from "../core/types";
 import { measureWave } from "./audioWave";
 import { clock } from "./format";
 import { Icon } from "./Icons";
+import { VoiceTextArrow } from "./VoiceText";
 
 const BARS = 36;
 const FLAT = 0.25;
@@ -48,7 +49,7 @@ function useWave(src: string, given?: number[]) {
   return { box, levels: bars(wave ?? given) };
 }
 
-export function VoicePlayer({ m, me }: { m: Media; me?: boolean }) {
+export function VoicePlayer({ m, me, msg }: { m: Media; me?: boolean; msg?: { chatId: string; msgId: string } }) {
   const audio = useRef<HTMLAudioElement>(null);
   const [on, setOn] = useState(false);
   const [pos, setPos] = useState(0);        // ms
@@ -126,6 +127,7 @@ export function VoicePlayer({ m, me }: { m: Media; me?: boolean }) {
       </div>
       <button className="vp-rate press" onClick={e => { e.stopPropagation(); nextSpeed(); }} disabled={failed}
         aria-label={`Playback speed ${speed}x. Tap to change`}>{speed}×</button>
+      {msg ? <VoiceTextArrow {...msg} /> : null}
       <audio ref={audio} src={m.src || undefined} preload="metadata"
         onPlay={() => setOn(true)} onPause={() => setOn(false)}
         onEnded={() => { setOn(false); setPos(0); }}

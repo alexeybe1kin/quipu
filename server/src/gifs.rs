@@ -179,7 +179,7 @@ async fn fetch(url: &str) -> Res<Vec<u8>> {
     Ok(out)
 }
 
-fn ffmpeg() -> String { std::env::var("QUIPU_FFMPEG").ok().filter(|f| !f.is_empty()).unwrap_or_else(|| "ffmpeg".into()) }
+pub(crate) fn ffmpeg() -> String { std::env::var("QUIPU_FFMPEG").ok().filter(|f| !f.is_empty()).unwrap_or_else(|| "ffmpeg".into()) }
 
 /// A GIF as WhatsApp's animated sticker: 512×512 (fitted, transparent edges), looping, at most 500 KB.
 async fn to_sticker(gif: &[u8]) -> Res<Vec<u8>> {

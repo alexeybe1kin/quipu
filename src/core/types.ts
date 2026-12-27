@@ -162,7 +162,10 @@ export type ServerEvent =
   | { type: "chat"; chat: Chat }
   | { type: "lists"; lists: ChatListDef[] }
   | { type: "me"; me: Me }
-  | { type: "ai"; id: string; text?: string; done: boolean; error?: string; read?: string };
+  | { type: "ai"; id: string; text?: string; done: boolean; error?: string; read?: string }
+  | TranscriptEvent;
+/** A voice message being written out: all its words so far (each one replaces the last), then `done`. */
+export interface TranscriptEvent { type: "transcript"; chatId: string; messageId: string; text: string; lang: string; done: boolean }
 
 /** The owner: name and photo from their Matrix profile (the same on every device). */
 export interface Me { name: string; photo?: string; about?: string }

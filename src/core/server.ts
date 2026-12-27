@@ -37,7 +37,7 @@ export function serverBackend(base: string, token?: string): Backend {
   const visible = (cs: Chat[]) => cs.filter(keep).map(fixChat);
   /** Live events about hidden test chats are dropped. */
   const shown = (e: ServerEvent): boolean =>
-    e.type === "chat" ? keep(e.chat) : e.type === "message" || e.type === "typing" || e.type === "read" ? !hidden.has(e.chatId) : true;
+    e.type === "chat" ? keep(e.chat) : e.type === "message" || e.type === "typing" || e.type === "read" || e.type === "transcript" ? !hidden.has(e.chatId) : true;
   const fixMsg = (m: Message): Message => ({
     ...m,
     ...(m.face ? { face: abs(m.face) } : {}),
@@ -85,7 +85,7 @@ export function serverBackend(base: string, token?: string): Backend {
     speechConfig: () => call<SpeechConfig>("GET", "/speech/config"),
     setSpeechConfig: p => call<SpeechConfig>("PUT", "/speech/config", p),
     dictate: postAudio,
-    transcript: (chatId, msgId, lang) => call<Heard>("POST", `/chats/${id(chatId)}/messages/${id(msgId)}/transcript${lang ? `?lang=${lang}` : ""}`),
+    transcript: (chatId, msgId, as) => call<Heard>("POST", `/chats/${id(chatId)}/messages/${id(msgId)}/transcript${as ? `?as=${as}` : ""}`),
     listChats: () => call<Chat[]>("GET", "/chats").then(visible),
     getChat: chatId => call<Chat>("GET", `/chats/${id(chatId)}`).then(fixChat),
     send: (chatId, text, pf: Platform, replyTo?: string) =>

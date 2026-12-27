@@ -1,5 +1,6 @@
 /* Mock backend: the Smart Social mock's sample people, chats and messages, kept in memory, with live events. */
 import type { Backend } from "./backend";
+import { mockTranscript } from "./mockSpeech";
 import { withVote } from "./poll";
 import type { ChatAbout, LookupState, DateNote, SavedSticker, BlockScope, Bridge, Chat, ChatListDef, Contact, Message, Modes, Platform, Reaction, Gif, ReplyRef, ServerEvent, Me, AiConfig, ScamCheck, GuardResult, KeyInfo, MatchAsk, Recap, Saved, StreakChat, StreakConf, StreakState } from "./types";
 
@@ -276,7 +277,7 @@ export function mockBackend(): Backend {
     speechConfig: async () => ({ cloud: false, url: "", model: "", hasKey: false, onServer: true, ready: true }),
     setSpeechConfig: async p => ({ cloud: !!p.cloud, url: p.url ?? "", model: p.model ?? "", hasKey: !!p.key, onServer: true, ready: true }),
     dictate: async () => ({ text: "This is what you said.", raw: "um this is what you said", tidied: true, lang: "en" }),
-    transcript: async () => ({ text: "Hey, call me when you get this.", lang: "en" }),
+    transcript: (chatId, messageId, as) => mockTranscript(emit, chatId, messageId, as),
     typing: async () => undefined,
     showTyping: async (_c, ask) => Date.now() + ask.secs * 1000,
     typingShow: async () => null,

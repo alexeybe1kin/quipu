@@ -2,6 +2,7 @@
 //! mautrix bridges), keeps its own store and turns Matrix into the small API in docs/server-api.md.
 
 mod api;
+mod audio_pieces;
 mod archive;
 mod block;
 mod bridges;
@@ -50,6 +51,7 @@ mod store;
 mod store_msgs;
 mod sync;
 mod tags;
+mod transcript;
 mod translate;
 mod typing;
 mod chat_tags;

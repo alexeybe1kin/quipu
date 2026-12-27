@@ -18,9 +18,10 @@ function Picture({ m, alt }: { m: Media; alt: string }) {
   return <img src={src} alt={alt} loading="lazy" decoding="async" width={m.w} height={m.h} onError={() => setBroken(true)} />;
 }
 
-/** `over` is the time line drawn on the media corner when there is no caption; `from` is the message it belongs to. */
-export function MediaView({ m, me, over, from }: { m: Media; me?: boolean; over?: ReactNode; from?: { chatId: string; msgId: string } }) {
-  if (m.kind === "voice" || m.kind === "audio") return <VoicePlayer m={m} me={me} />;
+/** `over` is the time line drawn on the media corner when there is no caption; `from` is the message it belongs to;
+    `words`: a recording gets the arrow that opens its transcript. */
+export function MediaView({ m, me, over, from, words }: { m: Media; me?: boolean; words?: boolean; over?: ReactNode; from?: { chatId: string; msgId: string } }) {
+  if (m.kind === "voice" || m.kind === "audio") return <VoicePlayer m={m} me={me} msg={words ? from : undefined} />;
   if (m.kind === "image") return (
     <div className="mm" style={ratio(m)}>
       <button className="mm-open" onClick={() => openViewer(m, from)} aria-label="Open photo"><Picture m={m} alt="Photo" /></button>

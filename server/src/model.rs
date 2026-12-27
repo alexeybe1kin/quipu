@@ -251,6 +251,8 @@ pub enum Event {
     Ai { id: String, #[serde(skip_serializing_if = "Option::is_none")] text: Option<String>, done: bool,
         #[serde(skip_serializing_if = "Option::is_none")] error: Option<String>,
         #[serde(skip_serializing_if = "Option::is_none")] read: Option<String> },
+    /// A voice message being written out: all its words so far (each event replaces the last), then `done`.
+    Transcript { #[serde(rename = "chatId")] chat_id: String, #[serde(rename = "messageId")] message_id: String, text: String, lang: String, done: bool },
 }
 
 #[cfg(test)]

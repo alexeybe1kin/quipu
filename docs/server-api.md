@@ -34,7 +34,7 @@ homeserver and the mautrix bridges. This file is the whole contract: the client 
 | POST | `/chats/{id}/scheduled` | `{ text, at, typing?, delay? }` | `Message` (`sched: true`) | social-core sends it at `at`. `at` may be `when:reply`, `when:read` or `when:typing`: it then waits for the other person to do that, and `delay: [min, max]` (seconds, up to 3600) adds a wait after it happens: the same number twice is exact, a range picks a random time in it. `typing: { secs, rewrite }` (1 to 900 s): the other person sees "typing…" for that long first; `rewrite` adds pauses by itself; `pauses: [[from, to], …]` (seconds from the start) sets them exactly |
 | GET, PUT | `/speech/config` | `{ cloud?, url?, model?, key?, removeKey? }` | `{ cloud, url, model, hasKey, onServer, ready }` | Which engine turns sound into text. The key is never sent back |
 | POST | `/speech/dictate?lang=` | raw audio | `{ text, raw, tidied, lang }` | Dictation: the words, with filler sounds taken out by the AI model when one is set up |
-| POST | `/chats/{id}/messages/{mid}/transcript?lang=` | | `{ text, lang }` | The words of a voice message (kept after the first time) |
+| POST | `/chats/{id}/messages/{mid}/transcript?as=` | | `{ text, lang }` | The words of a voice message or audio file (kept after the first time). They also come live as `transcript` events. The language of each piece is worked out by itself; `as=he` hears it again in the language the owner picked |
 | POST | `/chats/{id}/typing` | `{ on }` | 204 | The owner is writing (or stopped). Nothing goes out while they appear offline or a show runs |
 | POST | `/typing/suggest` | `{ text }` | `{ secs, pauses, why, ai }` | A typing plan for this message: the AI model judges how long a person would write it and how much they would stop and start (`ai: false`: no model, from the length alone) |
 | POST | `/chats/{id}/typing/show` | `{ secs, rewrite }` | `{ until }` | Shows "typing…" with no message. GET reads it (`until: null` when none), DELETE stops it |
@@ -56,6 +56,7 @@ homeserver and the mautrix bridges. This file is the whole contract: the client 
 | `typing` | `chatId`, `typing` | The other side starts or stops typing |
 | `read` | `chatId`, `messageId` | They read your message |
 | `bridge` | `bridge` | A bridge goes down or comes back |
+| `transcript` | `chatId`, `messageId`, `text`, `lang`, `done` | A recording is being written out: all its words so far (each event replaces the last). The server cuts it at pauses into pieces of up to 30 seconds and sends one or two events for each |
 | `chat` | `chat` | Anything else about a chat changed (flags, AI state, unread count) |
 
 ## Blocking

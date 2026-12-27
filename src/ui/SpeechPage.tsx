@@ -24,7 +24,7 @@ export function SpeechPage() {
   const changed = url.trim() !== conf.url || model.trim() !== conf.model;
   return (
     <>
-      <p className="sd">Used when you dictate a message and when you tap “Show text” under a voice message.</p>
+      <p className="sd">Used when you dictate a message and when you tap the arrow on a voice message to read it.</p>
       <SRow icon="shield" t="On my server" d={conf.onServer ? "Free and private. The audio never leaves your server" : "Not installed on this server yet"}
         onClick={() => void save({ cloud: false })} right={<Radio on={!conf.cloud} />} />
       <SRow icon="cloud" t="Cloud service" d="Faster. The audio is sent to the service below, with your key"
