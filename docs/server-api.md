@@ -153,6 +153,28 @@ do not come through the bridge, so these live only in social-core. A chat can be
 - Names are 1 to 40 characters and unique ignoring case (400 with a readable reason); at most 30 lists.
   Unknown or hidden chats are skipped.
 
+## Hashtags
+
+The owner's own words on a chat ("gym", "landlord"), kept only in social-core. The one-to-one chats of a person's linked accounts
+share them. The app does the searching.
+
+- `GET /v1/chat-tags` → `{ [chatId]: ["gym", "judo"] }`: every chat that has some.
+- `PUT /v1/chat-tags/{chatId}` `{ tags }` replaces them on that chat and on the same person's other chats, and answers the tags as kept:
+  lower case, no leading `#`, no repeats. Up to 12, 24 letters each (400).
+
+## Photos of a person
+
+Pictures the owner adds to a contact. The main one takes the place of the photo from the app as `Contact.photo`, `Chat.photo` in the
+chats of all their linked accounts, and the face next to their messages in groups. Nothing is sent to the person or their app. The scam
+check and "Same person?" keep using the app's own photo, which also stays in `Contact.accounts`.
+
+- `GET /v1/people/{user}` has `photos: [{ id, photo, photoFull, main }]`, oldest first. No `main` among them: the app's own photo shows.
+- `POST /v1/people/{user}/photos` with the image as the body (JPEG, PNG or WebP, up to 5 MB) adds one; the first becomes the main one. Up to 12 (400).
+- `PUT /v1/people/{user}/photos/main` `{ id }` picks the main one; `{ "id": null }` goes back to the app's own photo.
+- `DELETE /v1/people/{user}/photos/{id}` removes one. Like the owner's old profile photos, the file itself stays in the Matrix server's storage.
+
+Each change answers with the whole `Contact` and sends a `chat` event for every chat it shows in. Linking two people joins their photos.
+
 ## Remembered dates
 
 The server reads fresh incoming messages in one-to-one chats the AI may read (never old history, hidden chats or

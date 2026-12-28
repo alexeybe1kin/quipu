@@ -32,10 +32,20 @@ export const currentList = (s: AppState) => (s.list ? s.lists.find(l => l.id ===
 /** Passes the app switches: a chat on several apps passes when any of its apps is on. */
 export const appsOn = (s: AppState, c: ChatView): boolean => !s.pfOff.length || pfsOf(c).some(p => !s.pfOff.includes(p));
 
-/** What to look for: lower case, without the "#" people type before a tag. */
-export const searchText = (q: string): string => q.trim().toLowerCase().replace(/^#/, "");
-const found = (c: ChatView, tags: string[] | undefined, q: string): boolean =>
-  c.name.toLowerCase().includes(q) || !!tags?.some(t => t.includes(q));
+/** What to look for, in lower case. */
+export const searchText = (q: string): string => q.trim().toLowerCase();
+/** One hashtag of a search. "#gym sam" also finds the tag "gym" on someone called Sam. */
+function hasTag(c: ChatView, tags: string[], part: string): boolean {
+  if (tags.some(t => t.includes(part))) return true;
+  const gap = part.indexOf(" ");
+  return gap > 0 && tags.some(t => t.includes(part.slice(0, gap))) && c.name.toLowerCase().includes(part.slice(gap + 1).trim());
+}
+/** Plain words look in names and tags. After a "#", only tags count, and several ("#gym #judo") must all be there. */
+export function found(c: ChatView, tags: string[] = [], q: string): boolean {
+  const [words, ...hash] = q.split("#").map(p => p.trim());
+  if (words && !c.name.toLowerCase().includes(words) && !tags.some(t => t.includes(words))) return false;
+  return !hash.length || (tags.length > 0 && hash.every(p => hasTag(c, tags, p)));
+}
 
 export function visibleChats(s: AppState): ChatView[] {
   /* Archived chats live only in the Archived list, as in WhatsApp. */

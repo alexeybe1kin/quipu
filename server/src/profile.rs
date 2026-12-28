@@ -14,7 +14,7 @@ use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 
 /// Photos are resized on the device first; this only stops runaway uploads.
-const MAX_PHOTO: usize = 5 * 1024 * 1024;
+pub(crate) const MAX_PHOTO: usize = 5 * 1024 * 1024;
 /// Size of the photo the apps get (a square thumbnail).
 const PHOTO_PX: u32 = 256;
 /// WhatsApp's own limits: a name of 25 characters, an About of 139.
@@ -57,11 +57,17 @@ async fn changed(app: &App) -> Res<Json<Me>> {
 /// GET /v1/me
 async fn me(State(app): State<Arc<App>>) -> Res<Json<Me>> { load(&app).await.map(Json).map_err(upstream) }
 
-/// PUT /v1/me/photo with the image bytes as the body (Content-Type image/jpeg, png or webp).
-async fn set_photo(State(app): State<Arc<App>>, headers: HeaderMap, body: Bytes) -> Res<Json<Me>> {
+/// The type of an uploaded photo; an error the owner can read when it is not a photo or too big.
+pub(crate) fn check_photo<'a>(headers: &'a HeaderMap, body: &Bytes) -> Res<&'a str> {
     let kind = headers.get(header::CONTENT_TYPE).and_then(|v| v.to_str().ok()).unwrap_or_default();
     if !matches!(kind, "image/jpeg" | "image/png" | "image/webp") { return Err(bad("The photo must be a JPEG, PNG or WebP image")) }
     if body.is_empty() || body.len() > MAX_PHOTO { return Err(bad("The photo must be under 5 MB")) }
+    Ok(kind)
+}
+
+/// PUT /v1/me/photo with the image bytes as the body (Content-Type image/jpeg, png or webp).
+async fn set_photo(State(app): State<Arc<App>>, headers: HeaderMap, body: Bytes) -> Res<Json<Me>> {
+    let kind = check_photo(&headers, &body)?;
     let mxc = app.mx.upload(body.to_vec(), kind, "photo").await.map_err(upstream)?;
     app.mx.set_avatar(&mxc).await.map_err(upstream)?;
     changed(&app).await

@@ -63,6 +63,7 @@ impl Store {
         let c = Connection::open(path)?;
         c.execute_batch(SCHEMA)?;
         c.execute_batch(crate::people::SCHEMA)?;
+        c.execute_batch(crate::photos::SCHEMA)?;
         c.execute_batch(crate::receipts::SCHEMA)?;
         c.execute_batch(crate::push::SCHEMA)?;
         c.execute_batch(crate::lists::SCHEMA)?;
@@ -186,7 +187,8 @@ impl Store {
         let trust = trust.filter(|t| !t.is_empty());
         let msgs = self.messages(room, &pf, group, signer)?;
         let time = if last > 0 { when::label(last, chrono::Local::now()) } else { String::new() };
-        let photo = photo.and_then(|p| signer.path(&p, Some((96, 96))));
+        let chosen = match &peer { Some(u) if !group => self.main_photo(u)?, _ => None }; // photos.rs
+        let photo = chosen.or(photo).and_then(|p| signer.path(&p, Some((96, 96))));
         let em_reason = self.open_emergency(room, when::now_ms())?;
         Ok(Some(Chat { id: room.to_string(), name, pf, photo, group, peer, prio, time, unread, muted, archived, msgs, pfs: vec![], rooms: vec![],
             ai_off, dnd_pass, no_receipts, trust, scam_hidden, flag: em_reason.as_ref().map(|_| "em".to_string()), em_reason }))

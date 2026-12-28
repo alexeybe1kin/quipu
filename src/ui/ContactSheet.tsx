@@ -5,6 +5,7 @@ import { getBackend } from "../core/backend";
 import type { Backend } from "../core/backend";
 import type { Contact, ContactAccount } from "../core/types";
 import { LinkPicker } from "./LinkPicker";
+import { PersonPhotos } from "./PersonPhotos";
 import { openChat, toast } from "../state/actions";
 import { openPhoto } from "../state/contactActions";
 import { cx } from "../state/selectors";
@@ -52,6 +53,7 @@ export function ContactSheet({ user }: { user: string }) {
         <button onClick={() => change(b => b.setContact(user, { muted: !c.muted }), c.muted ? "Unmuted everywhere" : "Muted everywhere")}>
           <Icon n="mute" c="s20" />{c.muted ? "Unmute all" : "Mute all"}</button>
       </div>
+      <PersonPhotos user={user} k={c} onChange={setC} />
       <div className="sec">Mute, per app</div>
       {c.accounts.map(a => <AccountRow key={a.user} user={user} a={a} who={c.name} many={c.accounts.length > 1} change={change} unlinked={reload} />)}
       <div className="sec">Same person on another app</div>

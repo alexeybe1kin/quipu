@@ -2,6 +2,7 @@
 import type { Backend } from "./backend";
 import { withVote } from "./poll";
 import type { ChatAbout, LookupState, DateNote, SavedSticker, BlockScope, Bridge, Chat, ChatListDef, Contact, Message, Modes, Platform, Reaction, Gif, ReplyRef, ServerEvent, Me, AiConfig, ScamCheck, GuardResult, KeyInfo, MatchAsk, Recap, Saved, StreakChat, StreakConf, StreakState } from "./types";
+import { mockPhotos } from "./mockPhotos";
 
 const SAMPLE_CHECK: ScamCheck = {
   score: 70, level: "high", photo: "searched", ai: true, at: Date.now(), guess: "male model", entities: ["Model", "Portrait photography"],
@@ -138,11 +139,11 @@ function toggleReaction(list: Reaction[] | undefined, k: string): Reaction[] {
   return cur.map(r => (r.k === k ? { ...r, n: r.n + 1, me: true } : r));
 }
 
-const withIds =(s: Seed): Chat => ({ ...s, msgs: s.msgs.map((m, i) => ({ ...m, id: `${s.id}-${i + 1}` })) });
+const withIds = (s: Seed): Chat => ({ ...s, ...(s.group ? {} : { peer: `@${s.pf}_${s.id}:sample` }), msgs: s.msgs.map((m, i) => ({ ...m, id: `${s.id}-${i + 1}` })) });
 
-function soloContact(user: string, photo?: string): Contact {
-  const name = user.replace(/^@/, "").split(":")[0];
-  return { id: 1, name, photo, photoFull: photo, muted: false, accounts: [{ user, pf: "wa", name, photo, photoFull: photo, muted: null, on: false }] };
+function soloContact(user: string, chat?: Chat): Contact {
+  const name = chat?.name ?? user.replace(/^@/, "").split(":")[0], photo = chat?.photo;
+  return { id: 1, name, photo, photoFull: photo, muted: false, accounts: [{ user, pf: chat?.pf ?? "wa", name, photo, photoFull: photo, muted: null, on: false, chat: chat?.id }] };
 }
 
 /* Look up sample: two accounts found, one site that will not say, one with no such account. */
@@ -240,7 +241,13 @@ export function mockBackend(): Backend {
     return msg;
   };
 
+  const seeded = structuredClone(chats); // with the photos from the apps
+  const solo = (user: string) => soloContact(user, seeded.find(c => !c.group && c.peer === user));
+  const photos = mockPhotos({ contact: solo, chats: () => chats, show: (chatId, p) => { patch(chatId, { photo: p }); emit({ type: "chat", chat: structuredClone(find(chatId)) }); } });
+  let tags: Record<string, string[]> = { maya: ["judo", "berlin"], sam: ["judo", "gym"], jonas: ["work"], priya: ["work", "berlin"], lena: ["school"] };
+
   return {
+    ...photos.calls,
     listChats: async () => structuredClone(chats),
     getChat: async id => structuredClone(find(id)),
     send: async (chatId, text, pf: Platform, replyTo?: string) =>
@@ -260,12 +267,12 @@ export function mockBackend(): Backend {
     },
     /* Contacts: the sample data has no linked accounts; each account is its own person. */
     dmWith: async user => chats.find(c => !c.group && c.peer === user)?.id ?? null,
-    contact: async user => soloContact(user, chats.find(c => !c.group && c.peer === user)?.photo),
-    setContact: async (user, patch) => ({ ...soloContact(user), ...patch }),
-    setAccountMute: async user => soloContact(user),
+    contact: async user => photos.withPhotos(user),
+    setContact: async (user, patch) => ({ ...photos.withPhotos(user), ...patch }),
+    setAccountMute: async user => photos.withPhotos(user),
     findPerson: async q => ({ user: `@whatsapp_${q.replace(/\D/g, "") || "0"}:sample`, pf: "wa", name: q.trim() }),
     linkCandidates: async () => [],
-    link: async user => soloContact(user),
+    link: async user => photos.withPhotos(user),
     unlink: async () => {},
     forward: async (chatId, msgId, pf) => {
       const o = chats.flatMap(c => c.msgs).find(m => m.id === msgId);
@@ -331,8 +338,8 @@ export function mockBackend(): Backend {
       await new Promise(r => window.setTimeout(r, 900));
       return { ...(abouts[chatId] = { text: sampleAbout(chatId), mine: false, at: Date.now() }) };
     },
-    chatTags: async () => ({}),
-    setChatTags: async (_chatId, tags) => tags,
+    chatTags: async () => structuredClone(tags),
+    setChatTags: async (chatId, next) => { tags = { ...tags, [chatId]: next }; return next; },
     translate: async (text, to) => ({ text: `(${to}) ${text}`, from: "" }),
     stickerTags: async () => ({ total: 0, tagged: 0, failed: 0, working: false, ready: true }),
     startStickerTags: async () => ({ total: 0, tagged: 0, failed: 0, working: false, ready: true }),
