@@ -1,5 +1,5 @@
-/* Settings > Translation (page body): the language to translate into, the other languages you read, and the two
-   switches. Languages are picked from a list with a search field, as in a phone's own language settings. */
+/* Settings > Translation (page body): the language to translate into, the other languages you read, and the
+   automatic switch. Languages are picked from a list with a search field, as in a phone's own language settings. */
 import { useState } from "react";
 import { LANGS, langName, setLangPrefs, useLang } from "../state/lang";
 import { Icon } from "./Icons";
@@ -63,8 +63,6 @@ export function LangPage() {
       <div className="grp">
         <SRow icon="globe" t="Translate automatically" d={`Messages in other languages open in ${langName(p.to)}. One tap shows the original`}
           onClick={() => setLangPrefs({ auto: !p.auto })} right={<Toggle on={p.auto} />} />
-        <SRow icon="pencil" t="Offer to translate what I write" d="A button above the message field puts your text into their language. Nothing is sent until you press Send"
-          onClick={() => setLangPrefs({ mine: !p.mine })} right={<Toggle on={p.mine} />} />
       </div>
       <p className="emnote">Translation is done by the AI model in Settings &gt; AI. The text of the message is sent to that model.</p>
     </>
