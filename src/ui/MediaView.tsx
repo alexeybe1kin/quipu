@@ -1,7 +1,7 @@
 /* What a message carries: photo (opens the viewer), video, voice/audio player, file link or sticker. */
 import { useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
-import type { Media } from "../core/types";
+import type { Heard, Media } from "../core/types";
 import { openViewer } from "../state/msgActions";
 import { humanSize, safeUrl } from "./format";
 import { Icon } from "./Icons";
@@ -19,9 +19,9 @@ function Picture({ m, alt }: { m: Media; alt: string }) {
 }
 
 /** `over` is the time line drawn on the media corner when there is no caption; `from` is the message it belongs to;
-    `words`: a recording gets the arrow that opens its transcript. */
-export function MediaView({ m, me, over, from, words }: { m: Media; me?: boolean; words?: boolean; over?: ReactNode; from?: { chatId: string; msgId: string } }) {
-  if (m.kind === "voice" || m.kind === "audio") return <VoicePlayer m={m} me={me} msg={words ? from : undefined} />;
+    `canRead`: a recording gets the arrow that opens its `words`. */
+export function MediaView({ m, me, over, from, canRead, words }: { m: Media; me?: boolean; canRead?: boolean; words?: Heard; over?: ReactNode; from?: { chatId: string; msgId: string } }) {
+  if (m.kind === "voice" || m.kind === "audio") return <VoicePlayer m={m} me={me} msg={canRead && from ? { ...from, words } : undefined} />;
   if (m.kind === "image") return (
     <div className="mm" style={ratio(m)}>
       <button className="mm-open" onClick={() => openViewer(m, from)} aria-label="Open photo"><Picture m={m} alt="Photo" /></button>

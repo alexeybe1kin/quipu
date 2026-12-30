@@ -1,16 +1,18 @@
-/* A recording's words: the arrow on the player opens them, and they appear while the server is still listening.
+/* A recording's words: the arrow on the player opens them, at once when the server has
+   written them out already (it does so as messages arrive), else they appear while it is listening.
    The language is worked out by itself; the buttons below set it right when it was heard wrong. */
+import type { Heard } from "../core/types";
 import { langName, useLang } from "../state/lang";
 import { hearVoice, toggleVoiceText, useVoiceText } from "../state/voiceText";
 import { Icon } from "./Icons";
 
 const MAIN = ["he", "ru", "en"];
 
-export function VoiceTextArrow({ chatId, msgId }: { chatId: string; msgId: string }) {
+export function VoiceTextArrow({ chatId, msgId, words }: { chatId: string; msgId: string; words?: Heard }) {
   const open = useVoiceText(msgId)?.open ?? false;
   return (
     <button type="button" className="vp-txt press" aria-expanded={open} aria-label={open ? "Hide the text" : "Show as text"}
-      onDoubleClick={e => e.stopPropagation()} onClick={e => { e.stopPropagation(); toggleVoiceText(chatId, msgId); }}>
+      onDoubleClick={e => e.stopPropagation()} onClick={e => { e.stopPropagation(); toggleVoiceText(chatId, msgId, words); }}>
       <Icon n="chev" c="s16" />
     </button>
   );

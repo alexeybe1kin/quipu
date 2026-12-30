@@ -2,7 +2,7 @@
    elapsed / total, and a speed switch (1x, 1.5x, 2x, 0.5x) that is remembered. One plays at a time. */
 import { useEffect, useRef, useState } from "react";
 import type { KeyboardEvent, PointerEvent } from "react";
-import type { Media } from "../core/types";
+import type { Heard, Media } from "../core/types";
 import { measureWave } from "./audioWave";
 import { clock } from "./format";
 import { Icon } from "./Icons";
@@ -49,7 +49,7 @@ function useWave(src: string, given?: number[]) {
   return { box, levels: bars(wave ?? given) };
 }
 
-export function VoicePlayer({ m, me, msg }: { m: Media; me?: boolean; msg?: { chatId: string; msgId: string } }) {
+export function VoicePlayer({ m, me, msg }: { m: Media; me?: boolean; msg?: { chatId: string; msgId: string; words?: Heard } }) {
   const audio = useRef<HTMLAudioElement>(null);
   const [on, setOn] = useState(false);
   const [pos, setPos] = useState(0);        // ms

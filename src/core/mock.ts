@@ -1,6 +1,6 @@
 /* Mock backend: the Smart Social mock's sample people, chats and messages, kept in memory, with live events. */
 import type { Backend } from "./backend";
-import { mockTranscript } from "./mockSpeech";
+import { SAID, mockTranscript } from "./mockSpeech";
 import { withVote } from "./poll";
 import type { ChatAbout, LookupState, DateNote, SavedSticker, BlockScope, Bridge, Chat, ChatListDef, Contact, Message, Modes, Platform, Reaction, Gif, ReplyRef, ServerEvent, Me, AiConfig, ScamCheck, GuardResult, KeyInfo, MatchAsk, Recap, Saved, StreakChat, StreakConf, StreakState } from "./types";
 
@@ -116,7 +116,7 @@ const CLUB: Seed = { id: "club", name: "Book club", group: true, pf: "wa", prio:
   { ...when(24, 18, 22), t: "Omer joined the group", notice: true },
   { ...when(24, 18, 31), who: "Omer", t: "", media: { kind: "image", src: COVER, w: 600, h: 800 } },
   { ...when(1, 21, 5), t: "Finished it last night 🙌", me: true, read: true, reacts: [{ k: "❤️", n: 2 }] },
-  { ...when(1, 21, 7), who: "Dana", t: "", media: { kind: "voice", src: toneWav(3, VOICE_WAVE), dur: 3000, wave: VOICE_WAVE } },
+  { ...when(1, 21, 7), who: "Dana", t: "", media: { kind: "voice", src: toneWav(3, VOICE_WAVE), dur: 3000, wave: VOICE_WAVE }, words: { text: SAID.en, lang: "en" } },
   { ...when(1, 21, 9), who: "Dana", t: "", media: { kind: "sticker", src: STICKER, w: 160, h: 160 } },
   { ...when(0, 9, 12), who: "Omer", t: OMER_HELLO },
   { ...when(0, 9, 15), who: "Dana", t: "Thursday at 8 works for me", edited: true,

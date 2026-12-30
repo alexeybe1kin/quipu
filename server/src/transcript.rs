@@ -1,5 +1,6 @@
 //! The words of a voice message or audio file. The recording is heard in pieces (audio_pieces.rs) and every open
 //! app gets the text so far as `transcript` events; the finished text is kept, so it is written out once.
+//! New recordings are written out as they arrive (listen.rs); the route here is for the others.
 
 use crate::api::{Res, bad, internal};
 use crate::audio_pieces::Pieces;
@@ -27,22 +28,26 @@ static BUSY: LazyLock<Busy> = LazyLock::new(Busy::default);
 
 fn kept(app: &App, mid: &str, lang: Option<&str>) -> Res<Option<Heard>> {
     let had = app.store().get(&cache_key(mid)).map_err(internal)?.and_then(|s| serde_json::from_str::<Heard>(&s).ok());
-    Ok(had.filter(|h| !h.text.is_empty() && lang.is_none_or(|l| l == h.lang)))
+    Ok(had.filter(|h| lang.is_none_or(|l| l == h.lang)))
 }
 
 async fn transcript(State(app): State<Arc<App>>, Path((id, mid)): Path<(String, String)>, Query(q): Query<Ask>) -> Res<Json<Heard>> {
     if q.r#as.as_deref().is_some_and(|l| !lang_ok(l)) { return Err(bad("Unknown language")) }
+    let _first = crate::listen::wanted(&mid);
     // On its own task: closing the chat or the app does not throw away what was heard.
-    tokio::spawn(async move {
-        let lock = BUSY.lock().unwrap_or_else(PoisonError::into_inner).entry(mid.clone()).or_default().clone();
-        let res = { let _turn = lock.lock().await; write_out(&app, &id, &mid, q.r#as.as_deref()).await };
-        let mut busy = BUSY.lock().unwrap_or_else(PoisonError::into_inner);
-        if Arc::strong_count(&lock) <= 2 { busy.remove(&mid); } // the map's and ours: nobody waits
-        res.map(Json)
-    }).await.map_err(internal)?
+    tokio::spawn(hear(app, id, mid, q.r#as, false)).await.map_err(internal)?.map(Json)
 }
 
-async fn write_out(app: &App, id: &str, mid: &str, lang: Option<&str>) -> Res<Heard> {
+/// The words of a message, from the store or by listening. `quiet`: nobody asked yet (listen.rs).
+pub(crate) async fn hear(app: Arc<App>, id: String, mid: String, lang: Option<String>, quiet: bool) -> Res<Heard> {
+    let lock = BUSY.lock().unwrap_or_else(PoisonError::into_inner).entry(mid.clone()).or_default().clone();
+    let res = { let _turn = lock.lock().await; write_out(&app, &id, &mid, lang.as_deref(), quiet).await };
+    let mut busy = BUSY.lock().unwrap_or_else(PoisonError::into_inner);
+    if Arc::strong_count(&lock) <= 2 { busy.remove(&mid); } // the map's and ours: nobody waits
+    res
+}
+
+async fn write_out(app: &App, id: &str, mid: &str, lang: Option<&str>, quiet: bool) -> Res<Heard> {
     let (audio, mime) = {
         let found = app.store().current_content(mid).map_err(internal)?;
         let Some((room, content)) = found else { return Err((StatusCode::NOT_FOUND, "No such message".into())) };
@@ -64,7 +69,8 @@ async fn write_out(app: &App, id: &str, mid: &str, lang: Option<&str>) -> Res<He
     let mut read = false;
     if let Some(mut pieces) = Pieces::open(&audio).await {
         while let Some(wav) = pieces.next().await {
-            // The first guess is shown at once; the Hebrew model may replace it a moment later.
+            if quiet { crate::listen::give_way(mid).await }
+            // The small model's guess is shown at once; the big one replaces it a moment later.
             let draft = |h: &Heard| tell(&joined(parts.iter().chain([h])), false);
             let h = transcribe(app, &wav, "audio/wav", lang, Some(&draft)).await?;
             parts.push(h);
@@ -76,9 +82,8 @@ async fn write_out(app: &App, id: &str, mid: &str, lang: Option<&str>) -> Res<He
     if !read { parts.push(transcribe(app, &audio, &mime, lang, None).await?) }
     let mut heard = joined(&parts);
     if let Some(l) = lang { heard.lang = l.into() }
-    if !heard.text.is_empty() {
-        app.store().set(&cache_key(mid), &serde_json::to_string(&heard).map_err(internal)?).map_err(internal)?;
-    }
+    // Kept even without words (music, silence), so nobody listens to it again.
+    app.store().set(&cache_key(mid), &serde_json::to_string(&heard).map_err(internal)?).map_err(internal)?;
     tell(&heard, true);
     Ok(heard)
 }

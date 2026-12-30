@@ -1,7 +1,7 @@
 /* Sample transcripts: the words come a few at a time, as from a server that is still listening. */
 import type { Heard, ServerEvent } from "./types";
 
-const SAID: Record<string, string> = {
+export const SAID: Record<string, string> = {
   en: "Hey, I finished the book last night and the ending surprised me. Can we talk about it on Thursday?",
   he: "היי, סיימתי את הספר אתמול בלילה והסוף הפתיע אותי. אפשר לדבר על זה ביום חמישי?",
   ru: "Привет, я вчера вечером дочитала книгу, и концовка меня удивила. Обсудим в четверг?",

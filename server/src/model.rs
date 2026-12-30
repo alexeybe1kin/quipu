@@ -29,6 +29,9 @@ pub struct Message {
     pub pf: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub media: Option<Media>,
+    /// A recording's words, once they are written out (listen.rs does that as it arrives).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub words: Option<crate::speech::Heard>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reply: Option<ReplyRef>,
     #[serde(skip_serializing_if = "Option::is_none")]

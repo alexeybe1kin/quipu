@@ -121,7 +121,7 @@ export function Bubble({ c, m, showName, tail }: BubbleProps) {
         ) : null}
         {m.fwd ? <div className="fwd"><Icon n="forward" c="s14" />Forwarded</div> : null}
         {m.reply ? <ReplyQuote c={c} m={m} /> : null}
-        {md && !clipOn ? <MediaView m={md} me={m.me} from={{ chatId: c.id, msgId: m.id }} words={canAct} over={<>{src}{overlay ? meta("over") : null}</>} /> : null}
+        {md && !clipOn ? <MediaView m={md} me={m.me} from={{ chatId: c.id, msgId: m.id }} canRead={canAct} words={m.words} over={<>{src}{overlay ? meta("over") : null}</>} /> : null}
         {md && (md.kind === "voice" || md.kind === "audio") && canAct ? <VoiceText chatId={c.id} msgId={m.id} /> : null}
         {out ? <div className="fwd"><Icon n="globe" c="s14" />{fromName ? `Translated from ${fromName}` : "Translated"}</div> : null}
         {shown ? <div className={cx("tx", onlyEmoji(shown) && "big", !newest && "old")} dir="auto"><Tagged t={out ? out.text : shown} tags={newest && !out ? m.tags : undefined} />{textLast ? meta() : null}</div>

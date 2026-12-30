@@ -1,8 +1,9 @@
-/* The words of a voice message, written out by the server's speech engine. Asked for by hand; they arrive while
-   the server is still listening ("transcript" events) and are kept for the session here and for good there. */
+/* The words of a voice message, written out by the server's speech engine as the message arrives, so they usually
+   come with it (`words`). When they are not there yet, opening them asks for them and they grow while the server
+   is still listening ("transcript" events). */
 import { useSyncExternalStore } from "react";
 import { getBackend } from "../core/backend";
-import type { TranscriptEvent } from "../core/types";
+import type { Heard, TranscriptEvent } from "../core/types";
 import { reason } from "./groupActions";
 
 /** `text` is what has been heard so far, also while busy and after a failure halfway; `as` is the language the owner picked. */
@@ -18,9 +19,10 @@ export function useVoiceText(msgId: string): VoiceText | undefined {
   return useSyncExternalStore(subscribe, () => all[msgId]);
 }
 
-/** Opens or closes the words; the first time (or after a failure) it asks the server for them. */
-export function toggleVoiceText(chatId: string, msgId: string): void {
+/** Opens or closes the words: at once when they came with the message, else (or after a failure) by asking for them. */
+export function toggleVoiceText(chatId: string, msgId: string, words?: Heard): void {
   const v = all[msgId];
+  if (words && (!v || (v.s === "err" && !v.open))) { put(msgId, { open: true, s: "ok", ...words }); return; }
   if (v && (v.open || v.s !== "err")) { put(msgId, { ...v, open: !v.open }); return; }
   hearVoice(chatId, msgId);
 }
@@ -37,9 +39,9 @@ export function hearVoice(chatId: string, msgId: string, as?: string): void {
   );
 }
 
-/** A live piece. Only for messages asked for here: another device may be the one reading along. */
+/** A live piece. For a message nobody opened here only the finished text matters: it is kept for the first tap. */
 export function voiceTextPiece(e: TranscriptEvent): void {
-  const v = all[e.messageId];
-  if (!v || v.s === "ok") return;
+  const v = all[e.messageId] ?? { open: false, s: "busy", text: "", lang: "" };
+  if (v.s === "ok" ? !e.done : !e.done && !all[e.messageId]) return;
   put(e.messageId, { open: v.open, as: v.as, s: e.done ? "ok" : "busy", text: e.text, lang: e.lang });
 }

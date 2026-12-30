@@ -70,6 +70,7 @@ export interface Message {
   sched?: boolean;     // scheduled, not sent yet
   pf?: Platform;       // which app it came through, when a person is on several
   media?: Media;
+  words?: Heard;       // a recording's words, once the server has written them out
   reply?: ReplyRef;
   preview?: LinkPreview;
   clip?: string;       // a TikTok or Instagram video link the server can fetch and play here

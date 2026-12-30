@@ -22,6 +22,10 @@ const LIMIT: Duration = Duration::from_secs(300);
 /// On this machine: a model tuned for Hebrew (it cannot tell languages apart) and one for everything else.
 const HE_MODEL: &str = "ivrit-ai/whisper-large-v3-turbo-ct2";
 const ANY_MODEL: &str = "deepdml/faster-whisper-large-v3-turbo-ct2";
+/// A small model listens first, only to tell the language: the big ones take the whole time twice when they have to
+/// work it out themselves. It is believed for the languages it tells apart well; for others the big one decides.
+const QUICK_MODEL: &str = "Systran/faster-whisper-small";
+const QUICK_LANGS: [&str; 3] = ["he", "ru", "en"];
 const CLOUD_URL: &str = "https://api.groq.com/openai/v1";
 const CLOUD_MODEL: &str = "whisper-large-v3-turbo";
 
@@ -40,6 +44,26 @@ fn local_url() -> Option<String> {
 
 fn load(app: &App) -> Conf {
     app.store().get(CONF_KEY).ok().flatten().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default()
+}
+
+/// Whether the audio goes to a service outside this server.
+pub(crate) fn cloud(app: &App) -> bool { load(app).cloud }
+
+/// Asks the engine on this machine to download the models it does not have yet; those it has are left alone.
+pub(crate) async fn fetch_models() {
+    let Some(url) = local_url() else { return };
+    let Ok(http) = reqwest::Client::builder().timeout(Duration::from_secs(3600)).build() else { return };
+    for model in [QUICK_MODEL, ANY_MODEL, HE_MODEL] {
+        for wait in [15, 60, 300, 900] {
+            match http.post(format!("{url}/models/{model}")).send().await {
+                Ok(r) if r.status().is_success() => break,
+                Ok(r) => tracing::warn!("speech model {model}: {}", r.status()),
+                Err(e) => tracing::warn!("speech model {model}: {}", e.without_url()),
+            }
+            tokio::time::sleep(Duration::from_secs(wait)).await; // the engine may still be starting
+        }
+    }
+    crate::listen::wake();
 }
 
 #[derive(Serialize)]
@@ -85,6 +109,7 @@ async fn get_conf(State(app): State<Arc<App>>) -> Json<View> { Json(view(&load(&
 async fn put_conf(State(app): State<Arc<App>>, Json(p): Json<Patch>) -> Res<Json<View>> {
     let next = apply(&load(&app), p).map_err(bad)?;
     app.store().set(CONF_KEY, &serde_json::to_string(&next).map_err(internal)?).map_err(internal)?;
+    crate::listen::wake();
     Ok(Json(view(&next)))
 }
 
@@ -165,6 +190,17 @@ pub async fn transcribe(app: &App, audio: &[u8], mime: &str, lang: Option<&str>,
     }
     let Some(url) = local_url() else { return Err((StatusCode::CONFLICT, "Set up speech in Settings".into())) };
     if lang == Some("he") { return hear(&http, &url, "", HE_MODEL, lang, audio, mime).await }
+    if lang.is_none() {
+        // Not downloaded yet, or it failed: the slower way below still works.
+        if let Ok(quick) = hear(&http, &url, "", QUICK_MODEL, None, audio, mime).await {
+            if quick.text.is_empty() { return Ok(quick) }
+            if QUICK_LANGS.contains(&quick.lang.as_str()) {
+                if let Some(f) = draft { f(&quick) }
+                let model = if quick.lang == "he" { HE_MODEL } else { ANY_MODEL };
+                return hear(&http, &url, "", model, Some(&quick.lang), audio, mime).await;
+            }
+        }
+    }
     let first = hear(&http, &url, "", ANY_MODEL, lang, audio, mime).await?;
     // Hebrew nobody announced: the Hebrew model hears it better, so it gets the last word.
     if lang.is_none() && first.lang == "he" {
@@ -207,6 +243,7 @@ struct Dictated { text: String, raw: String, tidied: bool, lang: String }
 fn mime_of(h: &HeaderMap) -> String { h.get(header::CONTENT_TYPE).and_then(|v| v.to_str().ok()).unwrap_or("audio/webm").to_string() }
 
 async fn dictate(State(app): State<Arc<App>>, Query(q): Query<Ask>, headers: HeaderMap, body: Bytes) -> Res<Json<Dictated>> {
+    let _first = crate::listen::wanted("dictation");
     let heard = transcribe(&app, &body, &mime_of(&headers), q.lang.as_deref(), None).await?;
     if heard.text.is_empty() { return Err((StatusCode::UNPROCESSABLE_ENTITY, "I heard no words. Try again a bit closer to the microphone".into())) }
     let tidy = tidy(&app, &heard.text).await;

@@ -26,6 +26,7 @@ mod ai_context;
 mod ai_match;
 mod ai_model;
 mod keys;
+mod listen;
 mod matches;
 mod streak;
 mod clips;
@@ -169,6 +170,7 @@ async fn main() {
     tokio::spawn(matches::run(app.clone()));
     tokio::spawn(streak::run(app.clone()));
     tokio::spawn(dates::run(app.clone()));
+    tokio::spawn(listen::run(app.clone()));
     tokio::spawn(about::run(app.clone()));
 
     let listener = match tokio::net::TcpListener::bind(cfg.listen).await { Ok(l) => l, Err(e) => { eprintln!("listen {}: {e}", cfg.listen); std::process::exit(1) } };
