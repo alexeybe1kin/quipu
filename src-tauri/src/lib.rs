@@ -3,6 +3,8 @@
 //! layer; the core keeps the on-device cache so the app opens instantly and searches offline.
 
 mod cache;
+#[cfg(target_os = "android")]
+mod contacts;
 #[cfg(desktop)]
 mod feed;
 
@@ -85,7 +87,12 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
     tauri::generate_handler![cache_save, cache_load, cache_search, push_service, feed::feed_show, feed::feed_hide, feed::feed_site, feed::feed_save]
 }
 
-#[cfg(mobile)]
+#[cfg(target_os = "android")]
+fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
+    tauri::generate_handler![cache_save, cache_load, cache_search, push_service, contacts::phone_contacts]
+}
+
+#[cfg(target_os = "ios")]
 fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
     tauri::generate_handler![cache_save, cache_load, cache_search, push_service]
 }
@@ -98,6 +105,9 @@ pub fn run() {
     // Fingerprint / face unlock for the app lock (src/state/lock.ts); the plugin exists only on phones.
     #[cfg(mobile)]
     let builder = builder.plugin(tauri_plugin_biometric::init());
+    // The phone's address book, read only after the owner asks for it.
+    #[cfg(target_os = "android")]
+    let builder = builder.plugin(contacts::init());
     builder
         .setup(|app| {
             let dir = app.path().app_data_dir()?;

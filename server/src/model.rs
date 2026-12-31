@@ -141,6 +141,9 @@ pub struct Chat {
     pub pf: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub photo: Option<String>,
+    /// One-to-one: they are in an app's or the phone's address book, so the name is the owner's (address_book.rs).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub saved: bool,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub group: bool,
     pub prio: i64,

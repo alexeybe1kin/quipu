@@ -1,5 +1,6 @@
 /* Mock backend: the Smart Social mock's sample people, chats and messages, kept in memory, with live events. */
 import type { Backend } from "./backend";
+import { MORE_CHATS } from "./mockMore";
 import { mockContacts, sampleUser } from "./mockContacts";
 import { withVote } from "./poll";
 import type { ChatAbout, LookupState, DateNote, SavedSticker, BlockScope, Bridge, Chat, ChatListDef, Message, Modes, Platform, Reaction, Gif, ReplyRef, ServerEvent, Me, AiConfig, ScamCheck, GuardResult, KeyInfo, MatchAsk, Recap, Saved, StreakChat, StreakConf, StreakState } from "./types";
@@ -32,28 +33,28 @@ const photo = (p: string) => `https://randomuser.me/api/portraits/${p}.jpg`;
 /** Display time the mock uses for anything sent now (the sample scene is set at 19:12). */
 const NOW = "19:12";
 
-type Seed = Omit<Chat, "msgs"> & { msgs: Omit<Message, "id">[] };
+export type Seed = Omit<Chat, "msgs"> & { msgs: Omit<Message, "id">[] };
 
 const SEED: Seed[] = [
-  { id: "irina", name: "Irina", photo: photo("women/68"), pf: "wa", pfs: ["wa", "tg"], prio: 5, label: "Family", dndPass: true, time: "08:30", unread: 4, flag: "em", msgs: [
+  { id: "irina", name: "Irina", saved: true, photo: photo("women/68"), pf: "wa", pfs: ["wa", "tg"], prio: 5, label: "Family", dndPass: true, time: "08:30", unread: 4, flag: "em", msgs: [
     { at: "07:55", t: "Are you awake?" }, { at: "08:02", t: "Please call me" },
     { at: "08:29", t: "I'm at the hospital with Dad. Call me when you see this" }, { at: "08:30", t: "He's ok, they're doing tests" }] },
-  { id: "maya", name: "Maya", photo: photo("women/44"), pf: "wa", pfs: ["wa", "ig"], prio: 5, label: "Friends", time: "19:10", unread: 2, flag: "urg", pinned: true, typing: true,
+  { id: "maya", name: "Maya", saved: true, photo: photo("women/44"), pf: "wa", pfs: ["wa", "ig"], prio: 5, label: "Friends", time: "19:10", unread: 2, flag: "urg", pinned: true, typing: true,
     suggest: ["Yes, 8 works, see you there", "Running late, 8:30?"], msgs: [
     { at: "13:02", t: "you still up for tonight?", pf: "wa" }, { at: "13:03", t: "Jules got us a table at 8", pf: "wa" }, { at: "19:10", t: "so are we doing tonight or not", pf: "ig" }] },
-  { id: "priya", name: "Priya", photo: photo("women/90"), pf: "tg", prio: 4, label: "Work", time: "18:45", unread: 2, flag: "wait", wait: "Waiting 2 h",
+  { id: "priya", name: "Priya", saved: true, photo: photo("women/90"), pf: "tg", prio: 4, label: "Work", time: "18:45", unread: 2, flag: "wait", wait: "Waiting 2 h",
     suggest: ["Yes, which version do you need?", "On it, before 10"], msgs: [
     { at: "18:44", t: "Can you send the slides before 10 tomorrow?" }, { at: "18:45", t: "Also can you add the Q3 numbers from the sheet Ben sent on Tuesday" }] },
   { id: "tomas", name: "Tomás", photo: photo("men/46"), pf: "ig", prio: 3, label: "Friends", time: "16:10", unread: 0, flag: "seen", seen: "3 h", msgs: [
     { at: "15:55", t: "loved your story" }, { at: "16:10", t: "are you coming on saturday?" }] },
-  { id: "jonas", name: "Jonas", photo: photo("men/12"), pf: "tg", prio: 3, label: "Work", time: "17:15", unread: 0, msgs: [
+  { id: "jonas", name: "Jonas", saved: true, photo: photo("men/12"), pf: "tg", prio: 3, label: "Work", time: "17:15", unread: 0, msgs: [
     { at: "17:10", t: "pushed the fix, can you check?" }, { at: "17:15", t: "on it tomorrow morning", me: true, read: true },
     { at: "Tomorrow 09:00", t: "checked it, looks good", me: true, sched: true }] },
   { id: "alex", name: "Alex", photo: photo("men/22"), pf: "ig", prio: 1, label: "", time: "Yesterday", unread: 3, flag: "new", receipts: "hold", msgs: [
     { at: "21:02", t: "hey" }, { at: "21:20", t: "???" }, { at: "21:41", t: "why aren't you answering me. answer me now" }] },
-  { id: "kenji", name: "Kenji", photo: photo("men/75"), pf: "tg", prio: 2, label: "Friends", time: "17:45", unread: 7, muted: true, msgs: [
+  { id: "kenji", name: "Kenji", saved: true, photo: photo("men/75"), pf: "tg", prio: 2, label: "Friends", time: "17:45", unread: 7, muted: true, msgs: [
     { at: "17:44", t: "anyone up for a game?" }, { at: "17:45", t: "in, give me 10 min", me: true, read: false }] },
-  { id: "sam", name: "Sam", photo: photo("men/32"), pf: "wa", prio: 4, label: "Friends", time: "Wed", unread: 0, flag: "quiet", msgs: [
+  { id: "sam", name: "Sam", saved: true, photo: photo("men/32"), pf: "wa", prio: 4, label: "Friends", time: "Wed", unread: 0, flag: "quiet", msgs: [
     { at: "Wed", t: "hey, all good? haven't heard from you", me: true, read: true }] },
   { id: "lena", name: "Lena", photo: photo("women/26"), pf: "tt", prio: 4, label: "Friends", time: "18:35", unread: 0, streak: 23, msgs: [
     { at: "18:34", t: "that video is you", me: true, read: true }, { at: "18:35", t: "rude but accurate" }] },
@@ -61,7 +62,7 @@ const SEED: Seed[] = [
     { at: "Mon", t: "this one got me", me: true, read: true }] },
   { id: "mila", name: "Mila", photo: photo("women/52"), pf: "tt", prio: 2, label: "", time: "Sat", unread: 0, streak: 8, msgs: [
     { at: "Sat", t: "😂😂" }] },
-  { id: "zoe", name: "Zoe", photo: photo("women/17"), pf: "tg", prio: 2, label: "", time: "Sun", unread: 1, msgs: [
+  { id: "zoe", name: "Zoe", saved: true, photo: photo("women/17"), pf: "tg", prio: 2, label: "", time: "Sun", unread: 1, msgs: [
     { at: "Sun", t: "see you next week", me: true, read: true }, { at: "Sun", t: "sent you the photos" }] },
 ];
 
@@ -164,7 +165,7 @@ function sampleGuard(text: string): GuardResult {
 }
 
 export function mockBackend(): Backend {
-  let chats: Chat[] = [...SEED, CLUB].map(withIds);
+  let chats: Chat[] = [...SEED, CLUB, ...MORE_CHATS].map(withIds);
   let modes: Modes = { reach: "all", until: "Until I turn it off", offline: false, softLanding: true };
   /* "Same person?" sample: Sam on WhatsApp and Tomás on Instagram share a photo. */
   const homeClosed: Record<string, number> = {};

@@ -235,8 +235,8 @@ async fn unlink(State(app): State<Arc<App>>, Path(user): Path<String>) -> Res<St
     Ok(StatusCode::NO_CONTENT)
 }
 
-/// Chats whose mute changed reach every app.
-fn push_chats(app: &App, rooms: &[String]) {
+/// Chats whose mute or contact changed reach every app.
+pub(crate) fn push_chats(app: &App, rooms: &[String]) {
     for r in rooms {
         let chat = app.store().chat(r, &app.signer).ok().flatten();
         if let Some(chat) = chat { app.emit(crate::model::Event::Chat { chat }) }

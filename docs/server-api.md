@@ -143,6 +143,20 @@ open and shows the server's `notify` events (`{type:"notify", chatId, id, title,
 every push, already checked against mutes and Modes) while the app is off screen. It reconnects
 with backoff, restarts after a reboot, and asks once to be exempt from battery saving.
 
+## Saved contacts
+
+`Chat.saved` (omitted when false) is true for a one-to-one chat with someone the owner saved, in that app's address book or
+the phone's. The app lists them before strangers wherever the owner picks people. social-core asks each bridge for its
+contacts shortly after start and then every hour, keeps the last good answer, and sends a `chat` event for each chat that
+changed. WhatsApp and Telegram have an address book; the Instagram and TikTok bridges offer none.
+
+- `GET /v1/contacts` → `[{ name, pf?, user?, photo?, chat?, phone? }]` (`SavedContact`), by name. `chat` is missing for someone
+  the owner never wrote to; `user` too when only the phone knows them. Open a chat with `POST /v1/people/{user}/chat`
+  `{ other: user }`, after `POST /v1/people/find` `{ q: phone, pf: "wa" }` when there is no `user`.
+- `PUT /v1/contacts/phone` `{ contacts: [{ name, phone }] }` → 204. The phone's whole address book, replacing the last one; an
+  empty list forgets it. The Android app sends it after the owner allows it. Numbers need a country code. A chat with one of
+  these numbers takes the phone's name when the app itself has none saved. Numbers are never looked up in bulk.
+
 ## Archived chats
 
 `Chat.archived` (omitted when false). `PATCH /v1/chats/{id} { archived }` archives or unarchives in

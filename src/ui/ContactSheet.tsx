@@ -3,20 +3,21 @@
 import { useEffect, useState } from "react";
 import { getBackend } from "../core/backend";
 import type { Backend } from "../core/backend";
-import type { Contact, ContactAccount } from "../core/types";
+import type { Contact, ContactAccount, Platform } from "../core/types";
 import { LinkPicker } from "./LinkPicker";
 import { openChat, toast } from "../state/actions";
 import { openPhoto } from "../state/contactActions";
 import { cx } from "../state/selectors";
+import { Blank } from "./Avatar";
 import { Icon, PF, Pfb } from "./Icons";
 import { SRow } from "./SRow";
 import { Emo } from "./Emoji";
 
 type Change = (fn: (b: Backend) => Promise<Contact>, done?: string) => Promise<void>;
 
-export function Face({ photo, name, cls }: { photo?: string; name: string; cls: string }) {
+export function Face({ photo, name, cls, pf }: { photo?: string; name: string; cls: string; pf?: Platform }) {
   const [broken, setBroken] = useState(false);
-  return <span className={cx("av", cls)}>{photo && !broken ? <img src={photo} alt="" onError={() => setBroken(true)} /> : name[0]}</span>;
+  return <span className={cx("av", cls)}>{photo && !broken ? <img src={photo} alt="" onError={() => setBroken(true)} /> : <Blank id={name} />}{pf ? <Pfb pf={pf} /> : null}</span>;
 }
 
 export function ContactSheet({ user }: { user: string }) {
