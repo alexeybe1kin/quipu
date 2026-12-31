@@ -1,6 +1,6 @@
 /* Composer: sticker suggestions for what you type, pictures waiting to be sent, and the message box: emoji button, field
    with the grey AI suggestion (Tab / Use / Next), paperclip, camera (phones, while the field is empty), and beside it
-   the round button that dictates or sends. */
+   the round button that dictates, records a voice message or sends (MicButton). */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { MouseEvent } from "react";
 import { onKeyboardImage } from "../core/keyboardImage";
@@ -17,7 +17,9 @@ import type { Kind } from "./AttachMenu";
 import { AttachSheet } from "./AttachSheet";
 import type { AttachHandle } from "./AttachSheet";
 import { touch } from "./hooks";
+import { MicButton } from "./MicButton";
 import { MsgField } from "./MsgField";
+import { RecordBar, RecordBin, RecordPanel } from "./RecordPanel";
 import { PastedImages } from "./PastedImages";
 import { useWaiting } from "./waiting";
 import { sendFiles } from "../state/attachActions";
@@ -30,6 +32,7 @@ import { cancelReply, replyTarget } from "../state/msgActions";
 import { KIND_LABEL } from "./format";
 import { savedFor, useSaved } from "../state/savedActions";
 import { noteTyping, stopLive } from "../state/typing";
+import { leaveRec, useRecPhase } from "../state/recorder";
 import { cancelDictation, startDictation, stopDictation, useDictation } from "../state/dictate";
 
 /** "Replying to …" above the field, with cancel. */
@@ -80,6 +83,7 @@ export function Composer({ c }: { c: ChatView }) {
   const saved = savedFor(useSaved(), c.id).length;
   const checking = !!guard?.checking;
   const dict = useDictation();
+  const rec = useRecPhase(c.id);
   const wait = useWaiting();
   const { items, setItems, add } = wait;
   const ready = !!draft || items.length > 0;
@@ -129,7 +133,7 @@ export function Composer({ c }: { c: ChatView }) {
   const keepKeyboard = (e: MouseEvent) => { if (phone) e.preventDefault(); }; // until the panel is under it
   /** Pictures wait for Send, like pasted ones; documents and audio go out at once. */
   const onFiles = (k: Kind["k"], files: File[]) => (k === "media" || k === "camera" ? add(files) : void sendFiles(c, files));
-  useEffect(() => { setPop(null); return stopLive; }, [c.id]);
+  useEffect(() => { setPop(null); return () => { stopLive(); leaveRec(c.id); }; }, [c.id]);
   useEffect(() => { if (!draft) stopLive(); }, [draft]);
 
   const note = dict === "rec" ? "Listening… tap the button when you are done" : dict === "work" ? "Writing it down…" : sug && sugs ? sugs[0] : undefined;
@@ -145,8 +149,9 @@ export function Composer({ c }: { c: ChatView }) {
         {!guard ? <DraftTranslate c={c} draft={draft} /> : null}
         {!guard && !pop ? <StickerHints c={c} draft={draft} /> : null}
         <PastedImages items={items} onRemove={w => setItems(old => old.filter(x => x !== w))} />
-        <div className="crow">
-          <div className={cx("field glass", sug && "ghost")}>
+        {rec === "locked" || rec === "paused" ? <RecordPanel paused={rec === "paused"} /> : <div className="crow">
+          {rec === "hold" ? <RecordBar /> : rec === "bin" ? <RecordBin /> : null}
+          <div className={cx("field glass", sug && "ghost", rec === "bin" && "binning")}>
             <button className={cx("ib", !phone && pop === "pick" && "on")} onClick={smile} onMouseDown={keepKeyboard} aria-expanded={pop === "pick"} aria-haspopup="dialog"
               aria-label={phone && pop === "pick" ? "Keyboard" : "Emoji, GIFs and stickers"}><Icon n={!phone ? "smile" : pop === "pick" ? "keyboard" : "sticker"} /></button>
             <MsgField value={draft} label={label} note={note} group={!!c.group} pf={cur} onText={t => { setDraft(t); noteTyping(c.id, t); }}
@@ -164,10 +169,8 @@ export function Composer({ c }: { c: ChatView }) {
                 <input ref={camera} type="file" hidden accept="image/*" capture="environment" onChange={e => { add([...(e.target.files ?? [])]); e.target.value = ""; }} /></button>
             ) : null}
           </div>
-          <button className={cx("mic", ready && dict !== "rec" && "has", checking && "checking", dict === "rec" && "rec", dict === "work" && "work")} onClick={micTap} disabled={checking || dict === "work"}
-            aria-busy={checking || dict === "work"} aria-label={checking ? "Checking your message" : dict === "rec" ? "Finish dictation" : dict === "work" ? "Writing it down" : ready ? "Send" : "Dictate"}>
-            <Icon n="mic" c="ic-mic" /><Icon n="send" c="ic-send" /></button>
-        </div>
+          <MicButton c={c} ready={ready} checking={checking} dict={dict} rec={rec} onTap={micTap} onHold={closePop} />
+        </div>}
       </div>
     </>
   );

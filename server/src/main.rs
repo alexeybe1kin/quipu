@@ -12,6 +12,7 @@ mod profile;
 mod groups;
 mod gifs;
 mod forward;
+mod ffmpeg;
 mod files;
 mod scam;
 mod scam_signs;
@@ -53,6 +54,7 @@ mod tags;
 mod translate;
 mod typing;
 mod chat_tags;
+mod voice;
 mod when;
 mod ws;
 

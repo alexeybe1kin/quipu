@@ -11,6 +11,7 @@ import "./styles/base.css";
 import "./styles/list.css";
 import "./styles/chrome.css";
 import "./styles/chat.css";
+import "./styles/record.css";
 import "./styles/sheets.css";
 import "./styles/spage.css";
 
