@@ -115,6 +115,8 @@ export interface Backend {
   sendSavedSticker(chatId: string, id: string, pf?: Platform, replyTo?: string): Promise<Message>;
   /** Sends a photo, video, audio or any other file into a chat (the attach button). */
   sendFile(chatId: string, file: Blob, opts: FileOpts): Promise<Message>;
+  /** Sends a recording as a voice message; `wave`: its loudness, up to 100 numbers 0..1. */
+  sendVoice(chatId: string, audio: Blob, opts: VoiceOpts): Promise<Message>;
   /** Sends a new poll into a chat; `multi` lets people pick several options. */
   sendPoll(chatId: string, q: string, opts: string[], multi: boolean, pf?: Platform): Promise<Message>;
   block(chatId: string, scope: BlockScope): Promise<void>;
@@ -178,6 +180,8 @@ let current: Backend | null = null;
 /** A server (typed on this device, or the one this build came with: core/conn.ts) -> server backend, otherwise the mock. */
 /** What goes with a sent file: its name, a caption, a picture's size, and the app to send through. */
 export interface FileOpts { name: string; text?: string; w?: number; h?: number; pf?: Platform; replyTo?: string }
+
+export interface VoiceOpts { wave: number[]; dur: number; pf?: Platform; replyTo?: string }
 
 export async function getBackend(): Promise<Backend> {
   if (current) return current;

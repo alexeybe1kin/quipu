@@ -36,6 +36,8 @@ const P = {
  reply:'<path d="M10 8.5L5 13l5 4.5"/><path d="M5.5 13H14a5 5 0 0 1 5 5v1"/>',
  forward:'<path d="M14 8.5l5 4.5-5 4.5"/><path d="M18.5 13H10a5 5 0 0 0-5 5v1"/>', close:'<path d="M6 6l12 12M18 6L6 18"/>',
  archive:'<rect x="3.5" y="4.5" width="17" height="4" rx="1"/><path d="M5 8.5v10a1.5 1.5 0 0 0 1.5 1.5h11a1.5 1.5 0 0 0 1.5-1.5v-10M10 12.5h4"/>',
+ lock:'<rect x="5.5" y="10.5" width="13" height="9.5" rx="2.5" fill="currentColor"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/>',
+ trash:'<path d="M4.5 6.5h15M9.5 6.5V4.5h5v2M6.5 6.5l.8 12a1.5 1.5 0 0 0 1.5 1.5h6.4a1.5 1.5 0 0 0 1.5-1.5l.8-12M10.2 10.5v5.5M13.8 10.5v5.5"/>',
  clip:'<path d="M19 11.5l-7.2 7.2a4.5 4.5 0 0 1-6.4-6.4l7.6-7.6a3 3 0 0 1 4.3 4.3l-7.5 7.5a1.5 1.5 0 0 1-2.2-2.2l6.7-6.6"/>',
  smile:'<circle cx="12" cy="12" r="8.5"/><path d="M8.5 14a4 4 0 0 0 7 0M9 9.8h.01M15 9.8h.01"/>',
  keyboard:'<rect x="3" y="6" width="18" height="12.5" rx="2.5"/><path d="M7 10h.01M10.3 10h.01M13.7 10h.01M17 10h.01M7 13h.01M17 13h.01M9.5 15.3h5"/>',

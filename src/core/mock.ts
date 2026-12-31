@@ -377,6 +377,12 @@ export function mockBackend(): Backend {
       chats.find(c => c.id === chatId)?.msgs.push(m);
       return m;
     },
+    sendVoice: async (chatId, audio, o) => {
+      const m: Message = { id: `voice-${Date.now()}`, at: "now", ts: Date.now(), t: "", me: true,
+        media: { kind: "voice", src: URL.createObjectURL(audio), mime: audio.type, dur: o.dur, wave: o.wave }, reply: quote(find(chatId), o.replyTo) };
+      chats.find(c => c.id === chatId)?.msgs.push(m);
+      return m;
+    },
     sendGif: async (chatId, gif, title, replyTo) => {
       const m: Message = { id: `gif-${Date.now()}`, at: "now", t: "", me: true, media: { kind: "sticker", src: `https://media.giphy.com/media/${gif}/giphy.webp`, w: 200, h: 200, name: title }, reply: quote(find(chatId), replyTo) };
       chats.find(c => c.id === chatId)?.msgs.push(m);

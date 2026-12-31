@@ -5,16 +5,15 @@
 
 use crate::App;
 use crate::api::{Res, bad, internal};
+use crate::ffmpeg;
 use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use std::process::Stdio;
 use std::sync::Arc;
 use std::time::Duration;
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
 const API: &str = "https://api.giphy.com/v1";
 const CDN: &str = "https://media.giphy.com/media";
@@ -31,7 +30,8 @@ const STICKER_MAX: usize = 500 * 1024;
 /// Apps where a GIF goes out as a sticker.
 const STICKER_APPS: &[&str] = &["wa", "tg"];
 const FETCH_LIMIT: Duration = Duration::from_secs(30);
-const CONVERT_LIMIT: Duration = Duration::from_secs(60);
+const STICKER_SLOW: &str = "Making the sticker took too long. Try a shorter GIF";
+const STICKER_FAILED: &str = "Couldn't turn that GIF into a sticker";
 /// Tried in order until the sticker is small enough: frames per second, WebP quality, longest seconds.
 const TRIES: [(u32, u32, u32); 4] = [(15, 60, 8), (12, 45, 6), (10, 30, 5), (8, 20, 4)];
 
@@ -181,12 +181,10 @@ async fn fetch(url: &str) -> Res<Vec<u8>> {
     Ok(out)
 }
 
-fn ffmpeg() -> String { std::env::var("QUIPU_FFMPEG").ok().filter(|f| !f.is_empty()).unwrap_or_else(|| "ffmpeg".into()) }
-
 /// A GIF as WhatsApp's animated sticker: 512×512 (fitted, transparent edges), looping, at most 500 KB.
 async fn to_sticker(gif: &[u8]) -> Res<Vec<u8>> {
     for (fps, quality, secs) in TRIES {
-        let out = run_ffmpeg(gif, &sticker_args(fps, quality, secs)).await?;
+        let out = ffmpeg::run(gif, &sticker_args(fps, quality, secs), STICKER_SLOW, STICKER_FAILED).await?;
         if out.len() <= STICKER_MAX { return Ok(out) }
     }
     Err(bad("That GIF is too long or detailed for a sticker. Try a shorter one"))
@@ -199,31 +197,6 @@ fn sticker_args(fps: u32, quality: u32, secs: u32) -> Vec<String> {
     ["-hide_banner", "-loglevel", "error", "-f", "gif", "-i", "pipe:0", "-t", &secs.to_string(), "-vf", &filter,
         "-c:v", "libwebp_anim", "-lossless", "0", "-quality", &quality.to_string(), "-compression_level", "3", // 6 is 30× slower for 3% less
         "-loop", "0", "-an", "-f", "webp", "pipe:1"].iter().map(|a| a.to_string()).collect()
-}
-
-async fn run_ffmpeg(input: &[u8], args: &[String]) -> Res<Vec<u8>> {
-    let mut child = tokio::process::Command::new(ffmpeg()).args(args).kill_on_drop(true)
-        .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn()
-        .map_err(|e| { tracing::error!("ffmpeg: {e}"); internal("ffmpeg is missing on the server (QUIPU_FFMPEG)") })?;
-    let (mut stdin, mut stdout, mut stderr) = (child.stdin.take(), child.stdout.take(), child.stderr.take());
-    let data = input.to_vec();
-    // Feed and read at once: ffmpeg blocks when either pipe is full.
-    let writer = tokio::spawn(async move { if let Some(w) = stdin.as_mut() { let _ = w.write_all(&data).await; } drop(stdin) });
-    let work = async {
-        let (mut out, mut err) = (Vec::new(), Vec::new());
-        if let Some(o) = stdout.as_mut() { o.read_to_end(&mut out).await.map_err(internal)?; }
-        if let Some(e) = stderr.as_mut() { let _ = e.read_to_end(&mut err).await; }
-        let status = child.wait().await.map_err(internal)?;
-        Ok::<_, (StatusCode, String)>((status, out, err))
-    };
-    let (status, out, err) = tokio::time::timeout(CONVERT_LIMIT, work).await
-        .map_err(|_| bad("Making the sticker took too long. Try a shorter GIF"))??;
-    let _ = writer.await;
-    if !status.success() || out.is_empty() {
-        tracing::warn!("ffmpeg failed: {}", String::from_utf8_lossy(&err));
-        return Err(bad("Couldn't turn that GIF into a sticker"));
-    }
-    Ok(out)
 }
 
 #[cfg(test)]
@@ -255,8 +228,8 @@ mod tests {
     /// Converts a real GIF when ffmpeg is installed (skipped otherwise).
     #[tokio::test]
     async fn makes_a_small_animated_sticker() {
-        if std::process::Command::new(ffmpeg()).arg("-version").output().is_err() { return }
-        let gif = std::process::Command::new(ffmpeg()).args(["-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i",
+        if std::process::Command::new(ffmpeg::program()).arg("-version").output().is_err() { return }
+        let gif = std::process::Command::new(ffmpeg::program()).args(["-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i",
             "testsrc=size=320x180:rate=10:duration=2", "-f", "gif", "pipe:1"]).output().unwrap().stdout;
         let webp = to_sticker(&gif).await.unwrap();
         assert!(webp.len() <= STICKER_MAX && &webp[..4] == b"RIFF" && &webp[8..12] == b"WEBP");

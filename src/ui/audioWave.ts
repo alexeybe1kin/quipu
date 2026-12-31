@@ -17,12 +17,17 @@ export function measureWave(src: string, n: number): Promise<number[] | null> {
 
 async function decode(src: string): Promise<AudioBuffer | null> {
   const res = await fetch(src);
-  if (!res.ok) return null;
-  ctx ??= new OfflineAudioContext(1, 1, 16000); // only used to decode, never to play
-  return ctx.decodeAudioData(await res.arrayBuffer());
+  return res.ok ? decodeSound(await res.arrayBuffer()) : null;
 }
 
-function shape(buf: AudioBuffer, n: number): number[] {
+/** The samples of a sound file, at 16 kHz: enough to draw it and to listen back to speech. */
+export function decodeSound(data: ArrayBuffer): Promise<AudioBuffer> {
+  ctx ??= new OfflineAudioContext(1, 1, 16000); // only used to decode, never to play
+  return ctx.decodeAudioData(data);
+}
+
+/** `n` bars of 0..1 from decoded sound. */
+export function shape(buf: AudioBuffer, n: number): number[] {
   const data = buf.getChannelData(0);
   const per = Math.max(1, Math.floor(data.length / n));
   const rms = Array.from({ length: n }, (_, i) => {
