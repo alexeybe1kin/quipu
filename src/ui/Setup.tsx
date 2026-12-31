@@ -1,5 +1,5 @@
 /* First-run setup, shown once after the app is installed: your name, your language, the daily feed time (desktop
-   app only), then AI and connected apps. Every step can be skipped and changed later in Settings. */
+   and Android apps), then AI and connected apps. Every step can be skipped and changed later in Settings. */
 import { useState } from "react";
 import { getBackend } from "../core/backend";
 import { openPage, toast } from "../state/actions";

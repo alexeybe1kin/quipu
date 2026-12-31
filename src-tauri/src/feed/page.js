@@ -1,4 +1,4 @@
-// Runs inside TikTok's and Instagram's own pages in Quipu's Feed tab (see feed.rs). It hides clutter, skips ads, and
+// Runs inside TikTok's and Instagram's own pages in Quipu's Feed tab (see src/feed.rs). It hides clutter, skips ads, and
 // when the owner taps Quipu's "Save for…" (or presses S) reads the link of the video on screen; nothing else.
 (() => {
   if (window.__quipuFeed) return;
@@ -62,6 +62,8 @@
     location.href = "https://save.quipu.invalid/?url=" + encodeURIComponent(link);
   }
   window.__quipuSave = save;
+  /** The Android app asks for the link itself (FeedPlugin.kt). */
+  window.__quipuLink = () => { const link = currentLink(); if (!link) note("No video here"); return link; };
 
   /* Ads: a video marked Sponsored / Ad (English, Hebrew or Russian), or with an ad's call-to-action button, is
      skipped as soon as it reaches the middle of the screen. */

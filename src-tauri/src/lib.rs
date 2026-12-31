@@ -3,7 +3,7 @@
 //! layer; the core keeps the on-device cache so the app opens instantly and searches offline.
 
 mod cache;
-#[cfg(desktop)]
+#[cfg(not(target_os = "ios"))]
 mod feed;
 #[cfg(any(target_os = "android", test))]
 mod gallery;
@@ -84,13 +84,18 @@ fn tray(app: &tauri::App) -> tauri::Result<()> {
 
 #[cfg(desktop)]
 fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
-    tauri::generate_handler![cache_save, cache_load, cache_search, push_service, feed::feed_show, feed::feed_hide, feed::feed_site, feed::feed_save]
+    use feed::desktop::*;
+    tauri::generate_handler![cache_save, cache_load, cache_search, push_service, feed_show, feed_hide, feed_site, feed_save]
 }
 
 #[cfg(target_os = "android")]
 fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
+    use feed::phone::*;
     use gallery::phone::*;
-    tauri::generate_handler![cache_save, cache_load, cache_search, push_service, gallery_access, gallery_ask, gallery_shots, gallery_albums, gallery_read]
+    tauri::generate_handler![
+        cache_save, cache_load, cache_search, push_service, gallery_access, gallery_ask, gallery_shots, gallery_albums, gallery_read,
+        feed_show, feed_hide, feed_site, feed_save, feed_back
+    ]
 }
 
 #[cfg(target_os = "ios")]
@@ -109,6 +114,9 @@ pub fn run() {
     // The phone's photos, for the panel under the message box.
     #[cfg(target_os = "android")]
     let builder = builder.plugin(gallery::phone::init());
+    // TikTok and Instagram in a WebView of their own, for the Feed tab.
+    #[cfg(target_os = "android")]
+    let builder = builder.plugin(feed::phone::init());
     builder
         .setup(|app| {
             let dir = app.path().app_data_dir()?;
