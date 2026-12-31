@@ -7,11 +7,12 @@ import { createPortal } from "react-dom";
 import { QUICK_REACTS, closeMsgMenu, copyText, openForward, openInfo, react, startReply } from "../state/msgActions";
 import { saveSticker } from "../state/gifActions";
 import { isForeign, toggleTr, trOf, useLang, wantOf } from "../state/lang";
-import { chatById } from "../state/selectors";
+import { chatById, cx } from "../state/selectors";
 import { useStore } from "../state/store";
 import { toCss } from "../state/uiSize";
 import { withoutLink } from "./ClipView";
 import { Icon } from "./Icons";
+import { LEAVE_MS, useLinger } from "./motion";
 import { Emo } from "./Emoji";
 
 const EDGE = 8;
@@ -21,8 +22,8 @@ export function MsgMenu() {
   const lang = useLang();
   const box = useRef<HTMLDivElement>(null);
   const pressed = useRef(false); // a new press began on the menu or the scrim
-  const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
-  const mm = s.msgMenu;
+  const [pos, setPos] = useState<{ left: number; top: number; transformOrigin: string } | null>(null);
+  const { shown: mm, phase } = useLinger(s.msgMenu, LEAVE_MS);
   const m = mm ? chatById(s, mm.chatId)?.msgs.find(x => x.id === mm.msgId) : undefined;
 
   /* Keep the menu inside the window: flip above the pointer when it would run off the bottom. */
@@ -33,7 +34,7 @@ export function MsgMenu() {
     const w = el.offsetWidth, h = el.offsetHeight, x = toCss(mm.x), y = toCss(mm.y);
     const left = Math.min(Math.max(EDGE, x - w / 2), toCss(window.innerWidth) - w - EDGE);
     const top = y + h + EDGE > toCss(window.innerHeight) ? Math.max(EDGE, y - h - EDGE) : y + EDGE;
-    setPos({ left, top });
+    setPos({ left, top, transformOrigin: `${x - left}px ${y - top}px` });
   }, [mm]);
   useEffect(() => { if (pos) box.current?.querySelector<HTMLButtonElement>("button")?.focus({ preventScroll: true }); }, [pos]);
 
@@ -46,10 +47,10 @@ export function MsgMenu() {
   const onClickCapture = (e: MouseEvent) => { if (leftover(e)) e.stopPropagation(); };
   /* In the top layer, outside the chat pane, so focusing it never scrolls the pane. */
   return createPortal(
-    <div onPointerDownCapture={onPress} onClickCapture={onClickCapture}>
+    <div inert={phase === "out"} onPointerDownCapture={onPress} onClickCapture={onClickCapture}>
       <div className="mscrim" onClick={closeMsgMenu} onContextMenu={e => { e.preventDefault(); if (pressed.current) closeMsgMenu(); }} />
-      <div ref={box} className="mmenu glass" role="menu" aria-label="Message"
-        style={pos ? { left: pos.left, top: pos.top } : { left: -9999, top: 0 }}>
+      <div ref={box} className={cx("mmenu glass", phase)} role="menu" aria-label="Message"
+        style={pos ? pos : { left: -9999, top: 0 }}>
         <div className="mm-rx" role="group" aria-label="React">
           {QUICK_REACTS.map(k => (
             <button key={k} role="menuitem" className={mine.has(k) ? "on" : ""} aria-label={mine.has(k) ? `Remove ${k}` : `React ${k}`}

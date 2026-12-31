@@ -6,7 +6,7 @@ import { TrustPicker } from "./TrustPicker";
 import { AboutEditor } from "./AboutEditor";
 import { TagEditor } from "./TagEditor";
 import { ContactSheet } from "./ContactSheet";
-import { useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 import type { PointerEvent as RPointerEvent } from "react";
 import { closeSheet, endModes, openChat, openPage, openSheet, peek, peekNext, sendSeen, setOffline, setReach, setUntil, toggleSoft } from "../state/actions";
 import { archive, hidePerson, markRead, mute, pin, setPrio, toggleAi, toggleDndPass, toggleReceipts, toggleSug } from "../state/chatActions";
@@ -28,6 +28,7 @@ import { AiSheet } from "./AiSheet";
 import { ForwardSheet } from "./ForwardSheet";
 import { LookupSheet } from "./LookupSheet";
 import { CheckSheet } from "./CheckSheet";
+import { LEAVE_MS, play, useLinger } from "./motion";
 
 const CLOSE_DRAG = 110;
 
@@ -137,9 +138,11 @@ function ChatMenuSheet({ c }: { c: ChatView }) {
   );
 }
 
-function Body({ sh }: { sh: SheetState }) {
+function Body({ sh, leaving }: { sh: SheetState; leaving: boolean }) {
   const s = useStore();
-  const c = chatById(s, sh.id);
+  const now = chatById(s, sh.id), kept = useRef(now);
+  if (now) kept.current = now;
+  const c = now ?? (leaving ? kept.current : undefined); // a chat blocked or hidden from its own sheet
   switch (sh.k) {
     case "modes": return <ModesSheet />;
     case "sort": return <SortSheet />;
@@ -174,8 +177,15 @@ function Body({ sh }: { sh: SheetState }) {
 }
 
 export function Sheets({ wide }: { wide: boolean }) {
-  const { sheet } = useStore();
+  const { shown: sheet, phase } = useLinger(useStore().sheet, LEAVE_MS);
   const el = useRef<HTMLDivElement>(null);
+  /* Leaves from wherever it is, also from under the finger that dragged it. */
+  useLayoutEffect(() => {
+    const sh = el.current;
+    if (phase !== "out" || !sh) return;
+    const a = play(sh, wide ? { opacity: 0, transform: "translate(-50%,-50%) scale(.97)" } : { transform: "translateY(calc(100% + 40px))" }, LEAVE_MS, { fill: "forwards" });
+    return () => { a?.cancel(); sh.style.transform = sh.style.transition = sh.style.animation = ""; };
+  }, [phase, wide]);
   if (!sheet) return null;
 
   /* Phone: drag the sheet down by its grabber or title to close it. */
@@ -192,9 +202,9 @@ export function Sheets({ wide }: { wide: boolean }) {
       document.removeEventListener("pointermove", move);
       document.removeEventListener("pointerup", up);
       document.removeEventListener("pointercancel", up);
+      if (dy > CLOSE_DRAG) { closeSheet(); return; }
       sh.style.transition = "transform .45s var(--spring)";
-      if (dy > CLOSE_DRAG) { sh.style.transform = "translateY(110%)"; window.setTimeout(closeSheet, 260); }
-      else sh.style.transform = "";
+      sh.style.transform = "";
     };
     document.addEventListener("pointermove", move);
     document.addEventListener("pointerup", up);
@@ -204,9 +214,9 @@ export function Sheets({ wide }: { wide: boolean }) {
   const key = sheet.k + (sheet.id || "");
   return (
     <>
-      <div key={"scrim" + key} className="scrim" onClick={closeSheet} />
-      <div key={key} ref={el} className="sheet glass" role="dialog" aria-modal="true" onPointerDown={onPointerDown}>
-        <div className="sheet-in"><div className="grab" /><Body sh={sheet} /></div>
+      <div className={cx("scrim", phase)} onClick={closeSheet} />
+      <div ref={el} inert={phase === "out"} className="sheet glass" role="dialog" aria-modal="true" onPointerDown={onPointerDown}>
+        <div key={key} className="sheet-in"><div className="grab" /><Body sh={sheet} leaving={phase === "out"} /></div>
       </div>
     </>
   );

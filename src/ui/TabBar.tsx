@@ -9,6 +9,7 @@ import { useStore } from "../state/store";
 import type { Tab } from "../state/store";
 import { MyPhoto } from "./Avatar";
 import { Icon } from "./Icons";
+import { visible } from "./motion";
 
 export function TabBar({ tab, wide }: { tab: Tab; wide: boolean }) {
   const s = useStore();
@@ -19,7 +20,7 @@ export function TabBar({ tab, wide }: { tab: Tab; wide: boolean }) {
   /* Slide to the active tab; `instant` jumps without the spring (first place, resize). */
   const place = (instant: boolean) => {
     const tb = bar.current, el = ind.current;
-    if (!tb || !el || !tb.offsetParent) return;
+    if (!tb || !el || !visible(tb)) return;
     const on = tb.querySelector<HTMLButtonElement>("button.on");
     if (!on) { el.style.width = "0"; return; }
     if (instant) el.style.transition = "none";
