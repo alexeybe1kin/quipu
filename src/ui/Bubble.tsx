@@ -10,6 +10,7 @@ import { openMsgMenu, startReply } from "../state/msgActions";
 import { cx } from "../state/selectors";
 import type { ChatView, MsgView } from "../state/store";
 import { LinkCard, PollCard, Reactions, ReplyQuote, Tagged } from "./BubbleParts";
+import { CallCard } from "./CallCard";
 import { ClipSource, ClipView, withoutLink } from "./ClipView";
 import { nameColor } from "./format";
 import { openContact, openDmWith } from "../state/contactActions";
@@ -53,7 +54,7 @@ export function Bubble({ c, m, showName, tail }: BubbleProps) {
   const [clipOn, setClipOn] = useState(false); // the video player replaces the picture and link card
   // Translation: the button shows by itself on a language the owner does not read; the menu can ask for any message.
   const lang = useLang();
-  const canTr = !!shown && !closed && !m.sched;
+  const canTr = !!shown && !m.call && !closed && !m.sched;
   const foreign = canTr && !m.me && isForeign(shown, lang);
   const asked = wantOf(m.id);
   const showing = canTr && (asked ?? (lang.auto && foreign));
@@ -111,6 +112,7 @@ export function Bubble({ c, m, showName, tail }: BubbleProps) {
       </div>
     );
   }
+  else if (m.call) body = <CallCard c={c} m={m} meta={meta()} />;
   else {
     const textLast = !!shown && !m.preview && !m.clip;
     body = (

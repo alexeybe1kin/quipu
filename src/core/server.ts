@@ -165,6 +165,7 @@ export function serverBackend(base: string, token?: string): Backend {
     connectWait: (pf, loginId, step) => call<LoginStep>("POST", `/bridges/${pf}/login/${id(loginId)}/wait`, step ? { step } : {}),
     messageInfo: (chatId, messageId) => call<MessageInfo>("GET", `/chats/${id(chatId)}/messages/${id(messageId)}/info`)
       .then(i => ({ ...i, people: i.people?.map(p => ({ ...p, photo: abs(p.photo) })) })),
+    callLink: (chatId, messageId) => call<{ url: string }>("GET", `/chats/${id(chatId)}/messages/${id(messageId)}/call-link`).then(r => r.url),
     lookup: chatId => call<LookupState>("GET", `/chats/${id(chatId)}/lookup`),
     runLookup: (chatId, handle) => call<LookupState>("POST", `/chats/${id(chatId)}/lookup`, handle ? { handle } : {}),
     linkAccount: (chatId, url) => call<LookupState>("POST", `/chats/${id(chatId)}/lookup/links`, { url }),

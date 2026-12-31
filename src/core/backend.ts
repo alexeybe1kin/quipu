@@ -126,6 +126,8 @@ export interface Backend {
   /** Connect an app account: start shows a QR; wait returns when it is scanned or the QR changes. */
   connectStart(pf: Platform, flow?: string): Promise<LoginStep>;
   connectWait(pf: Platform, loginId: string, step?: string): Promise<LoginStep>;
+  /** The address that opens the person of a call in their own app, where you can call them. */
+  callLink(chatId: string, messageId: string): Promise<string>;
   /** Scam check of a one-to-one chat: the saved result, and running it again. */
   scamCheck(chatId: string): Promise<CheckState>;
   runScamCheck(chatId: string): Promise<ScamCheck>;

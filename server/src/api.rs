@@ -55,7 +55,7 @@ pub fn router(app: Arc<App>, origins: &[String]) -> Router {
         .merge(crate::profile::routes())
         .merge(crate::groups::routes())
         .merge(crate::gifs::routes()).merge(crate::stickers::routes()).merge(crate::sticker_tags::routes()).merge(crate::translate::routes()).merge(crate::chat_tags::routes()).merge(crate::typing::routes()).merge(crate::speech::routes()).merge(crate::dates::routes()).merge(crate::lookup::routes())
-        .merge(crate::files::routes())
+        .merge(crate::files::routes()).merge(crate::calls::routes())
         .merge(crate::poll::routes())
         .merge(crate::forward::routes()).merge(crate::scam::routes()).merge(crate::guard::routes())
         .merge(crate::ai::routes()).merge(crate::about::routes())
@@ -99,7 +99,7 @@ fn rooms_of(app: &App, id: &str) -> Res<Vec<String>> {
 }
 
 /// The room a message lives in (in a merged chat it may not be the chat's own room).
-fn msg_room(app: &App, chat: &str, mid: &str) -> Res<String> {
+pub(crate) fn msg_room(app: &App, chat: &str, mid: &str) -> Res<String> {
     let found = app.store().message(mid, &app.signer).map_err(internal)?;
     Ok(found.map(|(r, _)| r).filter(|r| rooms_of(app, chat).is_ok_and(|rs| rs.contains(r))).unwrap_or_else(|| chat.to_string()))
 }

@@ -4,6 +4,7 @@
 //! phone numbers or people-search sites are used. A match is a lead, not proof: the owner links an account to
 //! the contact by hand (lookup_links). Sites that refuse such questions are listed for the owner to open.
 
+use crate::identity::{Who, known_ids};
 use crate::api::{Res, bad, internal};
 use crate::store::{R, Store};
 use crate::{App, ai_model, emergency, when};
@@ -72,13 +73,7 @@ pub struct Lookup { handles: Vec<String>, hits: Vec<Hit>, #[serde(default)] summ
 #[derive(Serialize, Deserialize, Clone)]
 struct Link { site: String, handle: String, url: String, #[serde(default)] title: String }
 
-struct Who { name: String, pf: String, peer: Option<String>, group: bool, ai_off: bool }
-
 impl Store {
-    fn who(&self, room: &str) -> R<Option<Who>> {
-        self.0.query_row("SELECT name, pf, peer, grp, coalesce(ai_off,0) FROM rooms WHERE id=?1", [room],
-            |r| Ok(Who { name: r.get(0)?, pf: r.get(1)?, peer: r.get(2)?, group: r.get(3)?, ai_off: r.get(4)? })).optional()
-    }
     fn saved_lookup(&self, room: &str) -> R<Option<Lookup>> {
         let text: Option<String> = self.0.query_row("SELECT result FROM lookups WHERE room=?1", [room], |r| r.get(0)).optional()?;
         Ok(text.and_then(|t| serde_json::from_str(&t).ok()))
@@ -117,15 +112,7 @@ fn handles_in(ids: &[String]) -> Vec<String> {
 
 /// The user names the contact's own app knows them by.
 async fn known_handles(app: &App, who: &Who) -> Vec<String> {
-    let (Some(peer), Some(bridge)) = (who.peer.as_deref(), app.bridges.find(&who.pf)) else { return Vec::new() };
-    let ids = |v: &serde_json::Value| -> Vec<String> { v["identifiers"].as_array().into_iter().flatten().filter_map(|x| x.as_str().map(str::to_string)).collect() };
-    // "@instagram_123:server" is account 123 on the app.
-    let net_id = peer.trim_start_matches('@').split(':').next().and_then(|l| l.split_once('_')).map(|p| p.1).unwrap_or_default();
-    if let Ok(v) = app.bridges.resolve(bridge, net_id).await { let h = handles_in(&ids(&v)); if !h.is_empty() { return h } }
-    let mine = |list: &[serde_json::Value]| list.iter().find(|v| v["mxid"].as_str() == Some(peer)).map(|v| handles_in(&ids(v))).unwrap_or_default();
-    if let Ok(list) = app.bridges.contacts(bridge).await { let h = mine(&list); if !h.is_empty() { return h } }
-    // Instagram names an account's user name only in a search: search their name and take the entry that is this account.
-    app.bridges.search(bridge, &who.name).await.map(|list| mine(&list)).unwrap_or_default()
+    handles_in(&known_ids(app, who, |ids| !handles_in(ids).is_empty()).await)
 }
 
 /// Letters and digits only, lower case: "Dana K." and "dana_k" compare equal.

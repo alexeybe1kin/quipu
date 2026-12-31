@@ -1,6 +1,7 @@
 /* Mock backend: the Smart Social mock's sample people, chats and messages, kept in memory, with live events. */
 import type { Backend } from "./backend";
 import { withVote } from "./poll";
+import { CALLS, WA_CALL } from "./mockCalls";
 import type { ChatAbout, LookupState, DateNote, SavedSticker, BlockScope, Bridge, Chat, ChatListDef, Contact, Message, Modes, Platform, Reaction, Gif, ReplyRef, ServerEvent, Me, AiConfig, ScamCheck, GuardResult, KeyInfo, MatchAsk, Recap, Saved, StreakChat, StreakConf, StreakState } from "./types";
 
 const SAMPLE_CHECK: ScamCheck = {
@@ -35,7 +36,7 @@ type Seed = Omit<Chat, "msgs"> & { msgs: Omit<Message, "id">[] };
 
 const SEED: Seed[] = [
   { id: "irina", name: "Irina", photo: photo("women/68"), pf: "wa", pfs: ["wa", "tg"], prio: 5, label: "Family", dndPass: true, time: "08:30", unread: 4, flag: "em", msgs: [
-    { at: "07:55", t: "Are you awake?" }, { at: "08:02", t: "Please call me" },
+    { at: "07:55", t: "Are you awake?" }, { at: "08:02", t: "Please call me" }, WA_CALL,
     { at: "08:29", t: "I'm at the hospital with Dad. Call me when you see this" }, { at: "08:30", t: "He's ok, they're doing tests" }] },
   { id: "maya", name: "Maya", photo: photo("women/44"), pf: "wa", pfs: ["wa", "ig"], prio: 5, label: "Friends", time: "19:10", unread: 2, flag: "urg", pinned: true, typing: true,
     suggest: ["Yes, 8 works, see you there", "Running late, 8:30?"], msgs: [
@@ -126,7 +127,7 @@ const CLUB: Seed = { id: "club", name: "Book club", group: true, pf: "wa", prio:
     preview: { url: REVIEW, title: "Winter, and the people who live in it", img: CARD_IMG,
       desc: "Fifty years on, the novel about the planet Gethen still asks what changes when nobody is fixed as one thing." } },
   { ...when(0, 9, 34), t: "Love that idea, I'll bring snacks", me: true, read: false, reply: { id: "club-5", who: "Dana", t: "", kind: "voice" } },
-  { ...when(0, 9, 40), t: "Missed voice call from Omer", notice: true },
+  { ...when(0, 9, 40), who: "Omer", t: "Incoming voice call. Use the WhatsApp app to answer.", call: { kind: "voice" } },
   { ...when(0, 9, 41), who: "Omer", t: "", media: { kind: "video", src: "", thumb: VIDEO_THUMB, w: 640, h: 360, dur: 42000 } },
 ] };
 
@@ -168,7 +169,7 @@ function sampleGuard(text: string): GuardResult {
 }
 
 export function mockBackend(): Backend {
-  let chats: Chat[] = [...SEED, CLUB].map(withIds);
+  let chats: Chat[] = [...SEED, CALLS, CLUB].map(withIds);
   let modes: Modes = { reach: "all", until: "Until I turn it off", offline: false, softLanding: true };
   /* "Same person?" sample: Sam on WhatsApp and Tomás on Instagram share a photo. */
   const homeClosed: Record<string, number> = {};
@@ -276,6 +277,7 @@ export function mockBackend(): Backend {
     speechConfig: async () => ({ cloud: false, url: "", model: "", hasKey: false, onServer: true, ready: true }),
     setSpeechConfig: async p => ({ cloud: !!p.cloud, url: p.url ?? "", model: p.model ?? "", hasKey: !!p.key, onServer: true, ready: true }),
     dictate: async () => ({ text: "This is what you said.", raw: "um this is what you said", tidied: true, lang: "en" }),
+    callLink: async () => "https://t.me/telegram",
     transcript: async () => ({ text: "Hey, call me when you get this.", lang: "en" }),
     typing: async () => undefined,
     showTyping: async (_c, ask) => Date.now() + ask.secs * 1000,

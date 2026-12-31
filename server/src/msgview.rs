@@ -57,7 +57,8 @@ pub fn build(r: &Row, cx: &Ctx) -> Message {
     m.was = r.history.iter().filter(|h| !h.starts_with(UNREAD_NOTICE))
         .map(|h| unforward(&shown_text(&strip_reply_fallback(h))).1).collect();
     let Some(c) = &r.content else { m.t = r.body.clone(); return m };
-    m.notice = c["msgtype"] == "m.notice";
+    m.call = crate::calls::of(c, &r.body);
+    m.notice = c["msgtype"] == "m.notice" && m.call.is_none();
     m.media = media(c, cx.signer);
     let text = if m.media.is_some() { shown_text(&caption(c)) } else { shown_text(&strip_reply_fallback(&r.body)) };
     (m.fwd, m.t) = unforward(&text);
@@ -81,6 +82,9 @@ pub fn name_of(user: &str, names: &HashMap<String, String>) -> String {
 fn reply_ref(t: &Row, names: &HashMap<String, String>) -> ReplyRef {
     let who = Some(if t.me { "You".to_string() } else { name_of(&t.sender, names) });
     if t.deleted { return ReplyRef { id: t.id.clone(), who, t: "Deleted message".into(), kind: None } }
+    if let Some(call) = t.content.as_ref().and_then(|c| crate::calls::of(c, &t.body)) {
+        return ReplyRef { id: t.id.clone(), who, t: call.label(), kind: None }
+    }
     let (text, kind) = match &t.content {
         Some(c) => match media_kind(c) {
             Some(k) => (shown_text(&caption(c)), Some(k)),
