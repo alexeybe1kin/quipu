@@ -1,0 +1,57 @@
+/* Lists of people and chats to pick from (PeopleList): header, big photo rows, sections, and full screen on phones. */
+.av.md{width:48px;height:48px;font-size:18px}
+.av.md .pfb{width:18px;height:18px;right:-3px;bottom:-3px;box-shadow:0 0 0 2px var(--pl-bg,var(--bg))}
+/* No photo: a person or group glyph on a quiet tint that stays the same for that chat. */
+.av .blank{width:100%;height:100%;border-radius:50%;display:grid;place-items:center;background:var(--b);color:var(--f)}
+.av .blank svg{width:54%;height:54%;fill:currentColor;stroke:none}
+.blank.t0{--b:#3a1c2b;--f:#f27ba5} .blank.t1{--b:#14303f;--f:#6fbbe8} .blank.t2{--b:#3a251c;--f:#f5a07a}
+.blank.t3{--b:#1c3527;--f:#74cf96} .blank.t4{--b:#2b2547;--f:#a99af0} .blank.t5{--b:#38301a;--f:#e6bf62}
+
+.pl{display:flex;flex-direction:column;min-height:100%}
+.pl-head{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:8px;height:64px;flex:none;padding:0 8px;background:var(--pl-bg);border-bottom:1px solid rgba(255,255,255,.07)}
+.pl-ib{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;flex:none}
+.pl-ib:hover{background:rgba(255,255,255,.07)}
+.pl-title{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.pl-title b{font:500 19px/1.2 var(--font);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pl-title span{font-size:14px;color:var(--text-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pl-head input{flex:1;min-width:0;height:48px;font-size:17px;outline:none}
+.pl-head input::placeholder{color:var(--text-2)}
+.pl-row{display:flex;align-items:center;gap:20px;width:100%;min-height:72px;padding:8px 20px;text-align:left;flex:none}
+.pl-row:hover,.pl-fold:hover{background:rgba(255,255,255,.035)}
+.pl-row:active{background:rgba(255,255,255,.07)}
+:is(.pl-row,.pl-fold,.pl-ib):focus-visible{outline-offset:-2px}
+.pl-name{flex:1;min-width:0;font-size:17px;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pl-two{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.pl-two .pl-name{flex:none}
+.pl-sub{font-size:14.5px;color:var(--text-2)}
+.pl-row.act .pl-name{font-weight:500}
+.pl-ic{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;flex:none;background:#fff;color:#000}
+.pl-ic svg.i{fill:currentColor;stroke-width:1}
+.pl-tick{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;flex:none;box-shadow:inset 0 0 0 1.5px #5a5a60}
+.pl-tick.on{background:#fff;color:#000;box-shadow:none}
+.pl-tick svg.i{stroke-width:3}
+.pl-sec{padding:18px 20px 6px;color:var(--text-2);font-size:14.5px;font-weight:500}
+.pl-fold{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:56px;padding:8px 22px 8px 20px;margin-top:8px;color:var(--text-2);font-size:14.5px;font-weight:500;text-align:left}
+.pl-fold svg{transition:transform .25s var(--ease)}
+.pl-fold svg.rot{transform:rotate(180deg)}
+.pl-more{align-self:center;margin:8px auto;height:44px;padding:0 20px;border-radius:22px;background:rgba(255,255,255,.08);font-weight:500;display:block}
+.pl-none{margin:0;padding:32px 20px;text-align:center;color:var(--text-2);font-size:15px;overflow-wrap:anywhere}
+.pl-foot{position:sticky;bottom:0;z-index:2;margin-top:auto;padding:6px 0 10px;background:var(--pl-bg);border-top:1px solid rgba(255,255,255,.07)}
+.pl .fwd-what{margin-top:12px}
+
+.sheet.pick{--pl-bg:#1b1b1e;background:var(--pl-bg);padding:0}
+.sheet.pick .sheet-in{flex:1}
+.sheet.pick .grab{display:none}
+.spage-body .pl{--pl-bg:var(--bg)}
+/* On a Settings page the page has its own title and Back. */
+.spage-body .pl-back,.spage-body .pl-title b{display:none}
+.spage-body .pl-head{padding-left:20px}
+/* Nothing shows between the button and the tab bar. */
+.spage-body .pl-foot{box-shadow:0 55px 0 var(--bg),0 110px 0 var(--bg)}
+@media (max-width:699px){
+ .sheet.pick{--pl-bg:var(--bg);inset:0;max-height:none;border-radius:0;box-shadow:none;animation:fade .15s;
+  padding:var(--sa-top,env(safe-area-inset-top,0px)) 0 var(--sa-bottom,env(safe-area-inset-bottom,0px))}
+ .sheet.pick::before,.sheet.pick::after{display:none}
+}
+@media (min-width:700px){.sheet.pick{height:min(720px,86vh)}}
+.pl .pfpick{padding-top:14px}

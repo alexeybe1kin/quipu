@@ -1,5 +1,5 @@
 import { currentConn } from "./conn";
-import type { ChatAbout, LookupState, DateNote, TypingAsk, TypingPlan, SpeechConfig, SpeechChange, Dictated, Heard, SavedSticker, StickerSearch, StickerTagStatus, ScamCheck, GuardResult, CheckState, NewPerson, MatchAsk, RecapState, Saved, BlockScope, Bridge, Chat, ChatListDef, Clip, Contact, MessageInfo, ContactCandidate, LoginStep, Message, Modes, Platform, ServerEvent, Me, AppMe, AiChange, AiConfig, AiTurn, Gif, KeyInfo, ChatFlags, EmergencyEntry, StreakState, StreakConf, StreakChatChange } from "./types";
+import type { ChatAbout, LookupState, DateNote, TypingAsk, TypingPlan, SpeechConfig, SpeechChange, Dictated, Heard, SavedSticker, StickerSearch, StickerTagStatus, ScamCheck, GuardResult, CheckState, NewPerson, MatchAsk, RecapState, Saved, BlockScope, Bridge, Chat, ChatListDef, Clip, Contact, MessageInfo, ContactCandidate, SavedContact, LoginStep, Message, Modes, Platform, ServerEvent, Me, AppMe, AiChange, AiConfig, AiTurn, Gif, KeyInfo, ChatFlags, EmergencyEntry, StreakState, StreakConf, StreakChatChange } from "./types";
 
 /**
  * Everything the UI asks of the outside world goes through this interface.
@@ -24,6 +24,10 @@ export interface Backend {
   setContact(user: string, patch: { muted?: boolean; name?: string }): Promise<Contact>;
   /** An account's own mute; null follows the person. */
   setAccountMute(user: string, account: string, muted: boolean | null): Promise<Contact>;
+  /** Everyone saved in the apps' and the phone's address books, also people without a chat. */
+  savedContacts(): Promise<SavedContact[]>;
+  /** Replaces the phone's address book on the server; an empty list forgets it. */
+  setPhoneContacts(contacts: { name: string; phone: string }[]): Promise<void>;
   linkCandidates(user: string): Promise<ContactCandidate[]>;
   /** The person a pasted phone number or profile link points at, looked up on that app. With `pf`, `q` is their
    *  user name or number on that app. */

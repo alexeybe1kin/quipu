@@ -74,6 +74,7 @@ impl Store {
         c.execute_batch(crate::dates::SCHEMA)?;
         c.execute_batch(crate::lookup::SCHEMA)?;
         c.execute_batch(crate::about::SCHEMA)?;
+        c.execute_batch(crate::address_book::SCHEMA)?;
         let version: i64 = c.query_row("PRAGMA user_version", [], |r| r.get(0))?;
         if version < VERSION {
             c.execute_batch("DROP TABLE IF EXISTS messages; DROP TABLE IF EXISTS reactions; DROP TABLE IF EXISTS members;
@@ -187,8 +188,10 @@ impl Store {
         let msgs = self.messages(room, &pf, group, signer)?;
         let time = if last > 0 { when::label(last, chrono::Local::now()) } else { String::new() };
         let photo = photo.and_then(|p| signer.path(&p, Some((96, 96))));
+        let (saved, given) = if group { (false, None) } else { self.contact_in(room, peer.as_deref())? }; // address_book.rs
+        let name = given.unwrap_or(name);
         let em_reason = self.open_emergency(room, when::now_ms())?;
-        Ok(Some(Chat { id: room.to_string(), name, pf, photo, group, peer, prio, time, unread, muted, archived, msgs, pfs: vec![], rooms: vec![],
+        Ok(Some(Chat { id: room.to_string(), name, pf, photo, saved, group, peer, prio, time, unread, muted, archived, msgs, pfs: vec![], rooms: vec![],
             ai_off, dnd_pass, no_receipts, trust, scam_hidden, flag: em_reason.as_ref().map(|_| "em".to_string()), em_reason }))
     }
 }

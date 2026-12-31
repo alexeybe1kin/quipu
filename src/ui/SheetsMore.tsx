@@ -1,14 +1,16 @@
 /* The remaining sheets: send later / scheduled, block, sort, waiting on you, connected apps, priorities, new message. */
-import { closeSheet, openChat, openSheet, setNewPf, setSort } from "../state/actions";
+import { closeSheet, openChat, openSheet, setSort } from "../state/actions";
 import { blockGo, sayHi } from "../state/chatActions";
 import { chatById, cx, downSince, isDown, pfsOf } from "../state/selectors";
 import { useStore } from "../state/store";
 import type { ChatView, SortKey } from "../state/store";
 import { Avatar } from "./Avatar";
 import { Icon, PF, PF_KEYS, Pfb } from "./Icons";
-import { Radio, SRow } from "./SRow";
+import { PeopleList, PickAction } from "./PeopleList";
+import { Radio, SRow, Toggle } from "./SRow";
 import { Connect } from "./Connect";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { addPhone, dropPhone, loadContacts, talkTo, useContacts } from "../state/contactList";
 import type { Platform } from "../core/types";
 
 export function BlockSheet({ c }: { c: ChatView }) {
@@ -55,6 +57,7 @@ export function AttnSheet() {
 
 export function AppsSheet() {
   const s = useStore();
+  const { phone } = useContacts();
   const [linking, setLinking] = useState<Platform | null>(null);
   return (
     <>
@@ -77,6 +80,10 @@ export function AppsSheet() {
           </div>
         );
       })}
+      {phone === "none" ? null : <>
+        <div className="sec">Contacts</div>
+        <SRow icon="phone" t="Phone contacts" d="Names from this phone's contact list, kept on your own server" onClick={() => void (phone === "on" ? dropPhone() : addPhone())} right={<Toggle on={phone === "on"} />} />
+      </>}
     </>
   );
 }
@@ -96,20 +103,13 @@ export function PriosSheet() {
 
 export function NewSheet() {
   const s = useStore();
+  const { list, phone } = useContacts();
+  useEffect(() => { void loadContacts(); }, []);
+  const here = new Set(s.chats.map(c => c.id));
   return (
-    <>
-      <h3>New message</h3>
-      <label className="srch"><Icon n="search" c="s20" /><input placeholder="Name or number" aria-label="Name or number" /></label>
-      <SRow icon="chats" t="New group" d="On WhatsApp or Instagram" onClick={() => openSheet("group")} />
-      <div className="sec">People</div>
-      {s.chats.slice().sort((a, b) => a.name.localeCompare(b.name)).map(c => (
-        <button key={c.id} className="li" onClick={() => openChat(c.id)}><Avatar c={c} cls="xs" pf={c.cur || c.pf} ring={false} />
-          <div className="tx"><div className="a"><b>{c.name}</b></div><div className="b">On {pfsOf(c).map(x => PF[x].name).join(" and ")}</div></div></button>
-      ))}
-      <div className="sec">Someone new? Pick the app</div>
-      <div className="pfpick">{PF_KEYS.map(p => (
-        <button key={p} className={cx(s.newPf === p && "on")} onClick={() => setNewPf(p)} aria-label={PF[p].name}><Pfb pf={p} size={44} />{PF[p].name}</button>
-      ))}</div>
-    </>
+    <PeopleList title="New message" chats={s.chats} onPick={id => openChat(id)} more={list.filter(x => !x.chat || !here.has(x.chat))} onMore={x => void talkTo(x)}>
+      <PickAction icon="people" t="New group" onClick={() => openSheet("group")} />
+      {phone === "off" ? <PickAction icon="phone" t="Add your phone's contacts" onClick={() => void addPhone()} /> : null}
+    </PeopleList>
   );
 }
