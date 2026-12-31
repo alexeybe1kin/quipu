@@ -3,12 +3,10 @@
 import { useLayoutEffect, useRef } from "react";
 import type { ClipboardEvent, KeyboardEvent } from "react";
 import type { Platform } from "../core/types";
+import { touch } from "./hooks";
 import { LineLogo, PF } from "./Icons";
 
 const MAX_LINES = 6;
-
-/** Phones and tablets: Enter on the on-screen keyboard starts a new line, and the button sends. */
-const touch = () => window.matchMedia("(pointer:coarse)").matches;
 
 interface Props {
   value: string;

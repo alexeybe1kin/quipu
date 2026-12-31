@@ -5,6 +5,8 @@
 mod cache;
 #[cfg(desktop)]
 mod feed;
+#[cfg(any(target_os = "android", test))]
+mod gallery;
 
 use cache::{Cache, Hit};
 use serde_json::Value;
@@ -85,7 +87,13 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
     tauri::generate_handler![cache_save, cache_load, cache_search, push_service, feed::feed_show, feed::feed_hide, feed::feed_site, feed::feed_save]
 }
 
-#[cfg(mobile)]
+#[cfg(target_os = "android")]
+fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
+    use gallery::phone::*;
+    tauri::generate_handler![cache_save, cache_load, cache_search, push_service, gallery_access, gallery_ask, gallery_shots, gallery_albums, gallery_read]
+}
+
+#[cfg(target_os = "ios")]
 fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
     tauri::generate_handler![cache_save, cache_load, cache_search, push_service]
 }
@@ -98,6 +106,9 @@ pub fn run() {
     // Fingerprint / face unlock for the app lock (src/state/lock.ts); the plugin exists only on phones.
     #[cfg(mobile)]
     let builder = builder.plugin(tauri_plugin_biometric::init());
+    // The phone's photos, for the panel under the message box.
+    #[cfg(target_os = "android")]
+    let builder = builder.plugin(gallery::phone::init());
     builder
         .setup(|app| {
             let dir = app.path().app_data_dir()?;

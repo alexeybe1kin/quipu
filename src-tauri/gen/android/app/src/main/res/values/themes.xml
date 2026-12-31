@@ -1,6 +1,7 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
     <!-- Base application theme. -->
     <style name="Theme.quipu" parent="Theme.Material3.DayNight.NoActionBar">
-        <!-- Customize your theme here. -->
+        <!-- Seen for a moment where the keyboard slides in and out -->
+        <item name="android:windowBackground">@android:color/black</item>
     </style>
 </resources>
