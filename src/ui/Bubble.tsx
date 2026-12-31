@@ -9,7 +9,7 @@ import { LANGS, detect, isForeign, requestTr, trOf, useLang, wantOf } from "../s
 import { openMsgMenu, startReply } from "../state/msgActions";
 import { cx } from "../state/selectors";
 import type { ChatView, MsgView } from "../state/store";
-import { LinkCard, PollCard, Reactions, ReplyQuote, Tagged } from "./BubbleParts";
+import { Corrected, LinkCard, PollCard, Reactions, ReplyQuote, Tagged } from "./BubbleParts";
 import { ClipSource, ClipView, withoutLink } from "./ClipView";
 import { nameColor } from "./format";
 import { openContact, openDmWith } from "../state/contactActions";
@@ -48,6 +48,8 @@ export function Bubble({ c, m, showName, tail }: BubbleProps) {
   const at = versions ? Math.min(ver ?? versions.length - 1, versions.length - 1) : 0;
   const newest = !versions || at === versions.length - 1;
   const shown = versions ? versions[at] : text;
+  // Words a starred message corrected are marked in the newest text and in the one just before it.
+  const marks = !versions || !m.fixes ? undefined : newest ? m.fixes.map(f => f.now) : at === versions.length - 2 ? m.fixes.map(f => f.was) : undefined;
   const [revealed, setRevealed] = useState(false); // a deleted message Quipu still has, opened by "Show"
   const closed = m.deleted && !(kept && revealed);
   const [clipOn, setClipOn] = useState(false); // the video player replaces the picture and link card
@@ -120,7 +122,7 @@ export function Bubble({ c, m, showName, tail }: BubbleProps) {
         {md && !clipOn ? <MediaView m={md} me={m.me} from={{ chatId: c.id, msgId: m.id }} over={<>{src}{overlay ? meta("over") : null}</>} /> : null}
         {md && (md.kind === "voice" || md.kind === "audio") && canAct ? <VoiceTextRow c={c} m={m} /> : null}
         {out ? <div className="fwd"><Icon n="globe" c="s14" />{fromName ? `Translated from ${fromName}` : "Translated"}</div> : null}
-        {shown ? <div className={cx("tx", onlyEmoji(shown) && "big", !newest && "old")} dir="auto"><Tagged t={out ? out.text : shown} tags={newest && !out ? m.tags : undefined} />{textLast ? meta() : null}</div>
+        {shown ? <div className={cx("tx", onlyEmoji(shown) && "big", !newest && "old")} dir="auto">{marks && !out && !m.tags?.length ? <Corrected t={shown} at={marks} old={!newest} /> : <Tagged t={out ? out.text : shown} tags={newest && !out ? m.tags : undefined} />}{textLast ? meta() : null}</div>
           : versions ? <div className="tx old">(no text)</div> : null}
         {m.preview && !clipOn ? <LinkCard p={m.preview} /> : null}
         {m.clip && !sentVideo && canAct ? <ClipView url={m.clip} onOpen={setClipOn} /> : null}

@@ -1,9 +1,10 @@
 /* The app store: one state object, immutable updates, read in components with useSyncExternalStore. */
 import { useSyncExternalStore } from "react";
+import type { Fix } from "../core/fixes";
 import type { Bridge, Chat, ChatListDef, Media, Message, Modes, Platform, Me, AiTurn, AiConfig } from "../core/types";
 
-/** UI-only additions to a message: `fresh` plays the grow animation once. */
-export interface MsgView extends Message { fresh?: boolean }
+/** UI-only additions to a message: `fresh` plays the grow animation once, `fixes` marks words a starred message corrected. */
+export interface MsgView extends Message { fresh?: boolean; fixes?: Fix[] }
 
 /** UI-only additions to a chat (not in the contract): reply app, peeked, suggestions off. */
 export interface ChatView extends Omit<Chat, "msgs"> {
