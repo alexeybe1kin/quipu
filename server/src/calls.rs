@@ -41,7 +41,8 @@ pub fn of(c: &Value, body: &str) -> Option<Call> {
     if action["type"] == "call" {
         let kind = match action["call_type"].as_str() { Some("video") => Some("video"), Some("voice" | "audio") => Some("voice"), _ => None };
         let secs = in_brackets(&low).and_then(clock_secs);
-        let end = if low.contains("missed") { Some("missed") } else if secs.is_some() { Some("ended") } else { None };
+        let end = if low.contains("missed") { Some("missed") } else if low.contains("declined") { Some("declined") }
+            else if secs.is_some() || low.ends_with(" ended") { Some("ended") } else { None };
         return Some(Call { kind, end, secs });
     }
     // Telegram's bridge marks nothing: its notices read "Call missed" or "Video call ended (1 minute and 5 seconds)".
@@ -109,6 +110,8 @@ mod tests {
         assert_eq!(act(json!({ "type": "call", "call_type": "video" }), "Incoming video call. Use the WhatsApp app to answer."), call(Some("video"), None, None));
         assert_eq!(act(json!({ "type": "call", "call_type": "voice" }), "Missed audio call"), call(Some("voice"), Some("missed"), None));
         assert_eq!(act(json!({ "type": "call", "call_type": "voice" }), "Audio call (1:02:03)"), call(Some("voice"), Some("ended"), Some(3723)));
+        assert_eq!(act(json!({ "type": "call", "call_type": "voice" }), "Declined voice call"), call(Some("voice"), Some("declined"), None));
+        assert_eq!(act(json!({ "type": "call", "call_type": "voice" }), "Voice call ended"), call(Some("voice"), Some("ended"), None));
         let note = |body: &str| of(&json!({ "msgtype": "m.notice" }), body);
         assert_eq!(note("Call missed"), call(Some("voice"), Some("missed"), None));
         assert_eq!(note("Call rejected"), call(Some("voice"), Some("declined"), None));
