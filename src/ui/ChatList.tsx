@@ -12,6 +12,7 @@ import { Icon } from "./Icons";
 import { LiveCapsule } from "./LiveCapsule";
 import { openListEditor } from "../state/listActions";
 import { AppsMenu } from "./AppsMenu";
+import { Reorder } from "./Reorder";
 import { HeadNav, MeButton } from "./HeadNav";
 
 /** One scrolling row of filter chips; the right edge fades while more chips are hidden. */
@@ -122,7 +123,7 @@ export function ChatList() {
       {!q && waiting.length ? <button className="waitline" onClick={() => openSheet("attn")}><Icon n="clock" c="s18" />
         <span><b>{waiting.length} waiting on you</b> · {waiting.map(c => c.name).join(", ")}</span><Icon n="chev" c="s18 rot" /></button> : null}
       {!q && s.folder === "all" && !s.list && !s.pfOff.length ? <ArchivedRow /> : null}
-      {shown.map(c => <ChatRow key={c.id} c={c} />)}
+      <Reorder order={shown.map(c => c.id).join()} scope={[s.folder, s.list, q, ...s.pfOff].join()}>{shown.map(c => <ChatRow key={c.id} c={c} />)}</Reorder>
       <p className="hint">{q ? (shown.length ? "Found by name or tag" : "No chat with that name or tag") : "Swipe a chat to mark read or mute. Hold it for more"}</p>
     </div>
   );

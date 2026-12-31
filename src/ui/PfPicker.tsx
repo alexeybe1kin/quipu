@@ -9,6 +9,7 @@ import { getState, useStore } from "../state/store";
 import type { ChatView } from "../state/store";
 import type { Platform } from "../core/types";
 import { PF, PF_KEYS, Pfb } from "./Icons";
+import type { Phase } from "./motion";
 
 /** The person's chats on their other linked apps (their contact card), by app. Each app's chat stays its own chat. */
 function useLinkedChats(c: ChatView): Partial<Record<Platform, string>> {
@@ -39,15 +40,15 @@ function switchChat(to: string, pf: Platform) {
 
 /** The column of app logos under the button: this chat's app first, then the person's other apps, then the rest.
     It sits beside the top bar, not inside it, so it covers the pinned bar and its scrim covers the whole chat. */
-export function PfColumn({ c }: { c: ChatView }) {
+export function PfColumn({ c, phase }: { c: ChatView; phase: Phase }) {
   const cur = c.cur || c.pf;
   const linked = useLinkedChats(c);
   const on = [...pfsOf(c), ...(Object.keys(linked) as Platform[]).filter(p => !pfsOf(c).includes(p))];
   const items = [cur, ...on.filter(p => p !== cur), ...PF_KEYS.filter(p => !on.includes(p))];
   return (
     <>
-      <div className="pfscrim" onClick={closePfMenu} />
-      <div className="pfcol glass" role="menu" aria-label="Reply on">
+      <div className={cx("pfscrim", phase)} onClick={closePfMenu} />
+      <div className={cx("pfcol glass", phase)} inert={phase === "out"} role="menu" aria-label="Reply on">
         {items.map(p => {
           const has = on.includes(p);
           const to = linked[p];

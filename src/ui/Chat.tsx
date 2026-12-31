@@ -10,6 +10,7 @@ import { Composer } from "./Composer";
 import { PfColumn, PfPicker } from "./PfPicker";
 import { Icon, PF } from "./Icons";
 import { MsgMenu } from "./MsgMenu";
+import { LEAVE_MS, useLinger, useThreadGlide } from "./motion";
 import { Thread } from "./Thread";
 import { dayStart } from "./format";
 import { Emo } from "./Emoji";
@@ -58,7 +59,11 @@ export function Chat({ c }: { c: ChatView }) {
   const today = dayStart(Date.now()); // the day lines say "Today" and "Yesterday"
   const msgs = useMemo(() => <Thread c={c} />, [c, today]); // redrawn when the chat or the day changes, not for all else
   const multi = !!c.pfs;
-  const pin = isEm(c, s) ? "em" : s.peek === c.id ? "peek" : c.streak ? "streak" : null;
+  const pinned = useRef<"em" | "peek" | "streak" | null>(null);
+  if (s.open === c.id) pinned.current = isEm(c, s) ? "em" : s.peek === c.id ? "peek" : c.streak ? "streak" : null; // closed: as it was, while the chat slides away
+  const pin = pinned.current;
+  const glide = useThreadGlide();
+  const apps = useLinger(s.pfMenu || null, LEAVE_MS);
   const sug = !c.sugOff && !!c.suggest && !hasDraft;
   const cur = c.cur || c.pf;
   const status = c.typing ? "typing…" : c.group ? "Group" : multi ? `on ${pfsOf(c).map(p => PF[p].name).join(" and ")}`
@@ -66,7 +71,9 @@ export function Chat({ c }: { c: ChatView }) {
   const careful = !c.group && c.trust === "careful" && !c.typing;
   useLayoutEffect(() => {
     const t = thread.current;
-    if (t) t.scrollTop = t.scrollHeight;
+    if (!t) return;
+    t.scrollTop = t.scrollHeight;
+    glide(t, c.msgs);
   }, [c.msgs.length, c.typing, pin, c.flag]);
   return (
     <>
@@ -83,7 +90,7 @@ export function Chat({ c }: { c: ChatView }) {
         </div>
       </div>
       {pin ? <PinBar c={c} kind={pin} /> : null}
-      {s.pfMenu ? <PfColumn c={c} /> : null}
+      {apps.shown ? <PfColumn c={c} phase={apps.phase} /> : null}
       <Composer c={c} />
       <MsgMenu />
     </>

@@ -6,6 +6,7 @@ import { cx, pfsOf } from "../state/selectors";
 import { useStore } from "../state/store";
 import type { Platform } from "../core/types";
 import { Icon, Logo, PF, PF_KEYS } from "./Icons";
+import { LEAVE_MS, useLinger } from "./motion";
 
 /** The colour a switch takes when its app is on (TikTok: its cyan-to-pink; its black tile is styled by `.pf-tt`). */
 const ON: Record<Platform, string> = {
@@ -16,6 +17,7 @@ const ON: Record<Platform, string> = {
 export function AppsMenu() {
   const s = useStore();
   const [open, setOpen] = useState(false);
+  const pop = useLinger(open || null, LEAVE_MS);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
@@ -45,8 +47,8 @@ export function AppsMenu() {
     <div className="am" ref={box}>
       <button className={cx("gc glass press", hidden > 0 && "am-some")} onClick={() => setOpen(o => !o)} aria-expanded={open} aria-haspopup="true"
         aria-label={hidden ? `Apps, ${hidden} hidden` : "Apps"}><Icon n="grid" />{hidden ? <span className="am-dot" /> : null}</button>
-      {open ? (
-        <div className="am-pop" role="group" aria-label="Apps shown in the Inbox">
+      {pop.shown ? (
+        <div className={cx("am-pop", pop.phase)} inert={pop.phase === "out"} role="group" aria-label="Apps shown in the Inbox">
           <p className="am-h">Show in Inbox</p>
           {PF_KEYS.map(row)}
         </div>

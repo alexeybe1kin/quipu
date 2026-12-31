@@ -4,6 +4,7 @@
    With `room`, `full` leaves that much of the chat free: the message box rides on top of the panel and stays in view, and
    the panel gets its visible height in --h. */
 import { keyboardNow } from "./keyboardSpace";
+import { calm } from "./motion";
 
 const SLOP = 6;          // px a finger may move and still be a tap
 const FLICK = 0.45;      // px per ms that counts as throwing the panel
@@ -14,7 +15,6 @@ export const OPEN_MS = 250;
 export type Stop = "closed" | "rest" | "full";
 interface Parts { pane: HTMLElement; sheet: HTMLElement; scroller?: HTMLElement }
 
-const calm = () => window.matchMedia("(prefers-reduced-motion:reduce)").matches;
 const between = (n: number, a: number, b: number) => Math.min(b, Math.max(a, n));
 
 export class SheetMotion {

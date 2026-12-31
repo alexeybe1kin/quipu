@@ -1,0 +1,59 @@
+/* Motion between screens and for what opens and closes (the script side is ui/motion.ts, with the same lengths).
+   Only transform and opacity move. sheets.css turns every animation off for "reduce motion". */
+:root{--slide:.26s;--leave:.2s}
+@keyframes fade-out{to{opacity:0}}
+.app{animation:fade .2s}
+
+/* ---------- Phones: a chat slides over the list and back; the list drifts a little under it ---------- */
+@media (max-width:699px){
+ .app{position:relative}
+ .app.open .mid{display:block;position:absolute;inset:0;z-index:1}
+ /* Under an open chat the list is not drawn or laid out, and it keeps its place for the way back. */
+ .app.open .left{display:block;visibility:hidden;content-visibility:hidden}
+ .app.open:is(.in,.out) .left{visibility:visible;content-visibility:visible}
+ .app.in .mid{animation:chat-in var(--slide) var(--ease)}
+ .app.out .mid{animation:chat-in var(--slide) var(--ease-back) reverse both}
+ .app.in .left{animation:list-under var(--slide) var(--ease) both}
+ .app.out .left{animation:list-under var(--slide) var(--ease-back) reverse both}
+}
+/* `reverse` also plays the curve backwards; this one, played backwards, is --ease again. */
+:root{--ease-back:cubic-bezier(.8,0,.8,.2)}
+@keyframes chat-in{from{transform:translateX(100%)}}
+@keyframes list-under{to{transform:translateX(-24%);opacity:.4}}
+/* Blurred glass is the costliest thing to draw again for every frame, so it is plain while the panes move. */
+.app:is(.in,.out) .glass{-webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(30,30,33,.94)}
+
+/* ---------- Wide screens: what opens in the right pane settles into place ---------- */
+@media (min-width:700px){
+ .mid :is(.msgs,.home-pad,.ask,.spage){animation:settle .2s var(--ease)}
+}
+@keyframes settle{from{opacity:0;transform:translateY(8px)}}
+
+/* ---------- Leaving: sheets (the sheet itself moves in Sheets.tsx), toast, menus, photos ---------- */
+.sheet-in{animation:fade .18s}
+.scrim.out,.viewer.out,.viewer.full.out>:not(.vw-stage),.pfscrim.out{animation:fade-out var(--leave) both;pointer-events:none}
+/* Around a photo from a chat everything fades but the photo, which travels (useZoom in motion.ts). */
+.viewer.full{animation:vw-back .2s}
+.viewer.full.out{animation:vw-back var(--leave) reverse both}
+.viewer.full>:not(.vw-stage),.vw-nav{animation:fade .2s}
+@keyframes vw-back{from{background-color:transparent}}
+.toast.out{animation:toast-out var(--leave) ease-in both;pointer-events:none}
+@keyframes toast-out{to{opacity:0;transform:translate(-50%,16px) scale(.96)}}
+.am-pop{transform-origin:calc(100% - 20px) 0}
+.pfcol.out,.am-pop.out,.mmenu.glass.out{animation:menu-out .12s ease-in both;pointer-events:none}
+@keyframes menu-out{to{opacity:0;transform:scale(.94)}}
+/* The message menu grows from the finger (its origin is set in MsgMenu.tsx). */
+.mmenu.glass{animation:menu-in .18s var(--ease)}
+@keyframes menu-in{from{opacity:0;transform:scale(.86)}}
+.mm-rx button{animation:popin .3s var(--spring) backwards}
+.mm-rx button:nth-child(2){animation-delay:.02s}.mm-rx button:nth-child(3){animation-delay:.04s}
+.mm-rx button:nth-child(4){animation-delay:.06s}.mm-rx button:nth-child(5){animation-delay:.08s}
+.mm-rx button:nth-child(n+6){animation-delay:.1s}
+
+/* ---------- Small things in a chat ---------- */
+.m.typing{animation:menu-in .2s var(--ease);transform-origin:0 100%}
+.rbar,.savedchip{animation:rise .2s var(--ease)}
+.pinb{animation:fade .2s}
+
+/* ---------- Rows answer the finger ---------- */
+.chat:active,.srow:active,.li:active,.archrow:active,.waitline:active{background:var(--surf-2);transition-duration:0s}

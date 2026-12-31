@@ -6,13 +6,14 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { Media } from "../core/types";
 import { QUICK_REACTS, closeViewer, jumpTo, openForward, openInfo, openViewer, react, startReply } from "../state/msgActions";
-import { chatById } from "../state/selectors";
+import { chatById, cx } from "../state/selectors";
 import { useStore } from "../state/store";
 import type { MsgView } from "../state/store";
 import { clock } from "./Bubble";
 import { Emo } from "./Emoji";
 import { clock as length } from "./format";
 import { Icon } from "./Icons";
+import { LEAVE_MS, useLinger, useZoom } from "./motion";
 import { VideoPlayer } from "./VideoPlayer";
 import "../styles/viewer.css";
 
@@ -38,7 +39,9 @@ function Big({ m, id }: { m: Media; id: string }) {
 
 export function Viewer() {
   const s = useStore();
-  const v = s.viewer;
+  const { shown: v, phase } = useLinger(s.viewer, LEAVE_MS);
+  const box = useRef<HTMLDivElement>(null);
+  useZoom(box, v?.msgId, phase);
   const close = useRef<HTMLButtonElement>(null);
   const strip = useRef<HTMLDivElement>(null);
   const [rx, setRx] = useState(false);
@@ -46,7 +49,7 @@ export function Viewer() {
   const items = chat ? chat.msgs.filter(x => x.media && SHOWN.has(x.media.kind) && !x.deleted && !x.sched) : [];
   const at = items.findIndex(x => x.id === v?.msgId);
   const msg = at >= 0 ? items[at] : undefined;
-  const open = !!v;
+  const open = !!s.viewer;
   const go = (i: number) => {
     const x = items[i];
     if (x?.media && chat) { setRx(false); openViewer(x.media, { chatId: chat.id, msgId: x.id }); }
@@ -72,7 +75,7 @@ export function Viewer() {
   if (!msg || !chat) {
     const src = v.m.src || v.m.thumb;
     return createPortal(
-      <div className="viewer" role="dialog" aria-modal="true" aria-label="Photo" onClick={closeViewer}>
+      <div ref={box} inert={!open} className={cx("viewer", phase)} role="dialog" aria-modal="true" aria-label="Photo" onClick={closeViewer}>
         <button ref={close} className="gc glass vw-x" onClick={closeViewer} aria-label="Close photo"><Icon n="close" /></button>
         {src ? <img src={src} alt="Photo" /> : <span className="mm-miss">Photo didn't load</span>}
       </div>,
@@ -86,7 +89,7 @@ export function Viewer() {
   const act = (fn: () => void) => () => { closeViewer(); fn(); };
   const kind = v.m.kind === "image" ? "photo" : "video";
   return createPortal(
-    <div className="viewer full" role="dialog" aria-modal="true" aria-label={`${who}'s ${kind}`}>
+    <div ref={box} inert={!open} className={cx("viewer full", phase)} role="dialog" aria-modal="true" aria-label={`${who}'s ${kind}`}>
       <header className="vw-top">
         <span className="av xs">{face ? <img src={face} alt="" /> : [...who][0]}</span>
         <span className="vw-who"><b dir="auto"><Emo t={who} /></b><span>{when(msg)}</span></span>
