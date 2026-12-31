@@ -1,4 +1,4 @@
-/* Message menu at the pointer: quick reactions over a row of icon actions. Esc or a tap outside closes it.
+/* Message menu at the pointer: quick reactions over a list of actions, one per row. Esc or a tap outside closes it.
  * A press counts only when it began after the menu opened. Android sends its own long-press event (contextmenu) while the
  * finger that opened the menu is still down; it lands on the scrim under the finger and used to close the menu at once. */
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -62,9 +62,9 @@ export function MsgMenu() {
           {m.sched || m.deleted || m.poll || m.notice ? null
             : <button role="menuitem" onClick={() => openForward(mm.chatId, m.id)}><Icon n="forward" c="s20" />Forward</button>}
           {text && !m.sched && !m.deleted
-            ? <button role="menuitem" onClick={() => { toggleTr(m.id, text, translated); closeMsgMenu(); }}><Icon n="globe" c="s20" />{translated ? "Original" : "Translate"}</button> : null}
+            ? <button role="menuitem" onClick={() => { toggleTr(m.id, text, translated); closeMsgMenu(); }}><Icon n="globe" c="s20" />{translated ? "Show original" : "Translate"}</button> : null}
           {m.media?.kind === "sticker" && !m.sched && !m.deleted
-            ? <button role="menuitem" onClick={() => void saveSticker(m.id)}><Icon n="star" c="s20" />Save</button> : null}
+            ? <button role="menuitem" onClick={() => void saveSticker(m.id)}><Icon n="star" c="s20" />Save sticker</button> : null}
           {m.sched ? null : <button role="menuitem" onClick={() => openInfo(mm.chatId, m.id)}><Icon n="info" c="s20" />Info</button>}
         </div>
       </div>

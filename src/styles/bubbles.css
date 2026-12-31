@@ -118,14 +118,14 @@ a.mf:hover .mf-n{text-decoration:underline}
 
 /* Message menu */
 .mscrim{position:fixed;inset:0;z-index:30}
-.mmenu.glass{position:fixed;z-index:31;width:max-content;min-width:236px;padding:6px;border-radius:20px;display:flex;flex-direction:column;animation:fade .15s}
-.mm-rx{display:flex;gap:2px;padding:2px 2px 6px;border-bottom:1px solid rgba(255,255,255,.08);margin-bottom:4px}
+.mmenu.glass{background:rgba(30,30,33,.97);position:fixed;z-index:31;width:max-content;min-width:236px;max-height:calc(100dvh/var(--ui) - 16px);padding:6px;border-radius:20px;display:flex;flex-direction:column;animation:fade .15s}
+.mm-rx{flex:none;display:flex;gap:2px;padding:2px 2px 6px;border-bottom:1px solid rgba(255,255,255,.08);margin-bottom:4px}
 .mm-rx button{flex:none;width:36px;height:36px;border-radius:50%;font-size:21px;line-height:1;display:grid;place-items:center;transition:transform .35s var(--spring),background .2s}
 .mm-rx button:hover{background:rgba(255,255,255,.1);transform:scale(1.12)}
 .mm-rx button.on{background:rgba(143,194,255,.25)}
-.mm-acts{display:flex;gap:2px}
-.mm-acts button{flex:1;min-width:52px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 2px 6px;border-radius:12px;font-size:12px;color:var(--text-2)}
-.mm-acts button svg{color:var(--text)}
+.mm-acts{display:flex;flex-direction:column;min-height:0;overflow-y:auto}
+.mm-acts button{flex:none;min-height:44px;display:flex;align-items:center;gap:14px;padding:0 12px;border-radius:14px;font-size:15px;text-align:start}
+.mm-acts button svg{flex:none;color:var(--text-2)}
 .mm-acts button:hover,.mm-acts button:focus-visible{background:rgba(255,255,255,.08)}
 
 /* Photo viewer */
