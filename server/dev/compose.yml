@@ -16,6 +16,7 @@ services:
       CONTINUWUITY_ALLOW_REGISTRATION: "true"
       CONTINUWUITY_REGISTRATION_TOKEN: ${MATRIX_REGISTRATION_TOKEN:?set it in server/.env}
   # WhatsApp bridge. Prepare it first with `node dev/bridge-setup.mjs` (writes dev/whatsapp/, git-ignored).
+  # To show missed calls and call length, build the image in bridges/whatsapp/ (see its README) and use it here instead.
   # Port 29318 is published on 127.0.0.1 only, for social-core's calls to the provisioning API.
   whatsapp:
     image: dock.mau.dev/mautrix/whatsapp:v0.2611.0
