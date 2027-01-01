@@ -26,7 +26,6 @@ import { sendFiles } from "../state/attachActions";
 import { Picker } from "./Picker";
 import { PickerSheet } from "./PickerSheet";
 import { PollForm } from "./PollForm";
-import { DraftTranslate } from "./DraftTranslate";
 import { StickerHints } from "./StickerHints";
 import { cancelReply, replyTarget } from "../state/msgActions";
 import { KIND_LABEL, callTitle } from "./format";
@@ -146,7 +145,6 @@ export function Composer({ c }: { c: ChatView }) {
       <div className="cbot" ref={bottom}>
         {guard ? <GuardBar g={guard} /> : s.replyTo ? <ReplyBar c={c} /> : null}
         {saved && !guard ? <button className="savedchip glass" onClick={() => openSheet("saved", c.id)}><Icon n="play" c="s16" />Saved for {c.name} · {saved}</button> : null}
-        {!guard ? <DraftTranslate c={c} draft={draft} /> : null}
         {!guard && !pop ? <StickerHints c={c} draft={draft} /> : null}
         <PastedImages items={items} onRemove={w => setItems(old => old.filter(x => x !== w))} />
         {rec === "locked" || rec === "paused" ? <RecordPanel paused={rec === "paused"} /> : <div className="crow">

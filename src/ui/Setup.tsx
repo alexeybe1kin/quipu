@@ -29,7 +29,7 @@ type Step = "name" | "lang" | "feed" | "more";
 const TITLE: Record<Step, string> = { name: "What should we call you?", lang: "Which language do you read?", feed: "How long on the feed each day?", more: "Two more things" };
 const NOTE: Record<Step, string> = {
   name: "Your name in Quipu. People in your chats still see the name from each app.",
-  lang: "Messages in other languages get a Translate button.",
+  lang: "To translate a message, hold it (or right-click it) and pick Translate.",
   feed: "You confirm it when you open the feed. When the time is up, the feed stays closed until tomorrow.",
   more: "Both can wait. You find them in Settings.",
 };

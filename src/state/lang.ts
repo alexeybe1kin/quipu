@@ -28,19 +28,18 @@ export interface LangPrefs {
   to: string;      // the language to translate into
   read: string[];  // other languages the owner reads: never translated by themselves
   auto: boolean;   // messages in other languages open already translated
-  mine: boolean;   // offer to put the owner's draft into the other person's language
 }
 const KEY = "quipu.lang";
 
 function initial(): LangPrefs {
   const sys = (typeof navigator === "undefined" ? "en" : navigator.language).slice(0, 2).toLowerCase();
-  const base: LangPrefs = { to: LANGS.some(l => l.code === sys) ? sys : "en", read: [], auto: false, mine: true };
+  const base: LangPrefs = { to: LANGS.some(l => l.code === sys) ? sys : "en", read: [], auto: false };
   try {
     const v = JSON.parse(localStorage.getItem(KEY) ?? "null") as Partial<LangPrefs> | null;
     if (!v || typeof v !== "object") return base;
     const known = (c: unknown): c is string => typeof c === "string" && LANGS.some(l => l.code === c);
     const to = known(v.to) ? v.to : base.to;
-    return { to, read: Array.isArray(v.read) ? v.read.filter(known).filter(c => c !== to) : [], auto: v.auto === true, mine: v.mine !== false };
+    return { to, read: Array.isArray(v.read) ? v.read.filter(known).filter(c => c !== to) : [], auto: v.auto === true };
   } catch { return base; }
 }
 
@@ -176,10 +175,4 @@ export function toggleTr(msgId: string, text: string, showing: boolean): void {
   want.set(msgId, !showing);
   if (!showing) requestTr(text, true);
   changed();
-}
-
-/** The owner's draft in another language, or null when it failed (a toast says why). */
-export async function translateDraft(text: string, to: string): Promise<string | null> {
-  try { return (await (await getBackend()).translate(text, to)).text; }
-  catch (e) { toast(why(e)); return null; }
 }

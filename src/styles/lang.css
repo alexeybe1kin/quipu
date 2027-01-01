@@ -1,5 +1,5 @@
-/* Settings > Translation: the language rows and the picker list. Message and composer parts of translation live
-   in bubbles.css and chrome.css. */
+/* Settings > Translation: the language rows and the picker list. The message part of translation lives
+   in bubbles.css. */
 .lng-row{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:48px;padding:0 16px;font-size:16px;text-align:left}
 button.lng-row:hover{background:rgba(255,255,255,.05)}
 button.lng-row:focus-visible,.lng-x:focus-visible,.lng-back:focus-visible{outline:2px solid #8fc2ff;outline-offset:-2px}
