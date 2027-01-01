@@ -1,11 +1,12 @@
 //! Emergencies: the AI reads new incoming messages and decides when one must reach the owner right now, even in
 //! Do not disturb (someone in danger, hurt, missing, a family crisis, an explicit urgent call for help). Every 30 s
-//! social-core rates the newest unrated messages of a few chats with the model chosen in Settings > AI
+//! social-core (em_watch.rs) rates the newest unrated messages of a few chats with the model chosen in Settings > AI
 //! (ai_model.rs), once each. An emergency is kept in a log, flags its chat ("em" on the Chat) for 24 hours or until
 //! the owner handles it, and is pushed to the phone whatever the Modes say. Chats with AI off are never read,
 //! and messages older than two hours (backfilled history) are never rated.
 
 use crate::App;
+use crate::ai_health::Trouble;
 use crate::ai_context::{Line, Talk, talk};
 use crate::ai_model::{Conf, LOCAL_CTX, authed};
 use crate::api::{Res, internal};
@@ -18,7 +19,6 @@ use axum::{Json, Router};
 use rusqlite::{OptionalExtension, params};
 use serde::Serialize;
 use serde_json::{Value, json};
-use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -26,16 +26,14 @@ pub const SCHEMA: &str = "CREATE TABLE IF NOT EXISTS emergencies(id INTEGER PRIM
   ts INTEGER NOT NULL, reason TEXT NOT NULL, quote TEXT NOT NULL, handled INTEGER NOT NULL DEFAULT 0);
 CREATE INDEX IF NOT EXISTS emergencies_room ON emergencies(room, handled, ts);";
 
-const TICK: Duration = Duration::from_secs(30);
-const PER_TICK: i64 = 6;
+/// Chats rated per round.
+pub(crate) const PER_TICK: i64 = 6;
 /// Only messages that arrived in the last two hours are rated (never old history loaded from Matrix).
 const FRESH_MS: i64 = 2 * 3600 * 1000;
 /// An unhandled emergency flags its chat this long.
 const OPEN_MS: i64 = 24 * 3600 * 1000;
 /// Messages of the chat the model sees, new and earlier ones together.
 const WINDOW: i64 = 10;
-/// After this many failed tries for a room its messages count as rated, so one bad room cannot loop forever.
-const MAX_FAILS: u32 = 3;
 /// A small model on a plain processor may need a while.
 const LIMIT: Duration = Duration::from_secs(120);
 const MAX_REASON: usize = 200;
@@ -45,7 +43,7 @@ const LIST: i64 = 100;
 /// An incoming message worth rating: someone else's text, not deleted, not scheduled, not a bridge notice.
 const INCOMING: &str = "m.me=0 AND m.deleted=0 AND m.sched=0 AND m.body<>'' AND coalesce(m.content,'') NOT LIKE '%\"m.notice\"%'";
 
-const SYSTEM: &str = "You watch the owner's incoming messages and decide whether something is an EMERGENCY: \
+pub(crate) const SYSTEM: &str = "You watch the owner's incoming messages and decide whether something is an EMERGENCY: \
 something that must reach the owner right now, even in Do not disturb. Emergencies: someone is in danger, injured or \
 ill; an accident; a crime; a missing person; a family crisis; an explicit urgent call for help (\"call me now, it's \
 urgent\", \"please answer, something happened\"). NOT emergencies: ordinary urgency, deadlines, plans, work, sales, \
@@ -56,26 +54,26 @@ answer false. Answer with JSON only, exactly: {\"emergency\": true or false, \"r
 English>\", \"quote\": \"<the key words from the message, at most 120 characters>\"}";
 
 /// A chat to rate: how far it was rated, and its last messages (oldest first) with the text the model reads.
-struct Window { rated: i64, talk: Talk }
+pub(crate) struct Window { rated: i64, pub talk: Talk }
 
 fn is_new(l: &Line, rated: i64, now: i64) -> bool { !l.me && l.ts > rated && l.ts > now - FRESH_MS }
 
 impl Window {
     /// Incoming messages the model has not rated yet (and fresh enough to rate).
-    fn new_lines(&self, now: i64) -> Vec<&Line> {
+    pub fn new_lines(&self, now: i64) -> Vec<&Line> {
         self.talk.lines.iter().filter(|l| is_new(l, self.rated, now)).collect()
     }
 }
 
 #[derive(Debug, PartialEq)]
-struct Verdict { emergency: bool, reason: String, quote: String }
+pub(crate) struct Verdict { pub emergency: bool, pub reason: String, pub quote: String }
 
 #[derive(Serialize)]
 struct Logged { id: i64, chat: String, name: String, pf: String, ts: i64, reason: String, quote: String, handled: bool }
 
 impl Store {
     /// Chats with unrated fresh incoming messages, newest first.
-    fn em_due(&self, now: i64) -> R<Vec<String>> {
+    pub(crate) fn em_due(&self, now: i64) -> R<Vec<String>> {
         let sql = format!("SELECT r.id FROM rooms r WHERE r.hidden=0 AND r.ai_off=0
             AND EXISTS(SELECT 1 FROM messages m WHERE m.room=r.id AND {INCOMING} AND m.ts>r.em_rated AND m.ts>?1)
             ORDER BY r.last_ts DESC LIMIT ?2");
@@ -83,7 +81,7 @@ impl Store {
     }
 
     /// The end of a chat, the messages to judge marked NEW; None when it is hidden or has AI off.
-    fn em_window(&self, room: &str, now: i64) -> R<Option<Window>> {
+    pub(crate) fn em_window(&self, room: &str, now: i64) -> R<Option<Window>> {
         let rated: Option<i64> = self.0.query_row("SELECT em_rated FROM rooms WHERE id=?1", [room], |r| r.get(0)).optional()?;
         let Some(rated) = rated else { return Ok(None) };
         let clock = self.owner_clock(None, now)?;
@@ -91,12 +89,12 @@ impl Store {
         Ok(talk.map(|talk| Window { rated, talk }))
     }
 
-    fn set_em_rated(&self, room: &str, ts: i64) -> R<()> {
+    pub(crate) fn set_em_rated(&self, room: &str, ts: i64) -> R<()> {
         self.0.execute("UPDATE rooms SET em_rated=max(em_rated,?2) WHERE id=?1", params![room, ts]).map(|_| ())
     }
 
     /// Keeps an emergency; false when that message was already logged.
-    fn add_emergency(&self, room: &str, msg: &str, ts: i64, v: &Verdict) -> R<bool> {
+    pub(crate) fn add_emergency(&self, room: &str, msg: &str, ts: i64, v: &Verdict) -> R<bool> {
         Ok(self.0.execute("INSERT OR IGNORE INTO emergencies(room,msg,ts,reason,quote) VALUES(?1,?2,?3,?4,?5)",
             params![room, msg, ts, v.reason, v.quote])? > 0)
     }
@@ -139,13 +137,7 @@ fn clip(s: &str, max: usize) -> String {
 }
 
 /// What the model reads.
-fn prompt(w: &Window, owner: &str) -> String { format!("{owner}\n\n{}", w.talk.text) }
-
-/// The new message the verdict is about: the one its quote comes from, else the newest.
-fn meant<'a>(new: &[&'a Line], quote: &str) -> Option<&'a Line> {
-    let q = quote.trim().trim_end_matches('…').to_lowercase();
-    new.iter().rev().find(|l| q.chars().count() >= 4 && l.text.to_lowercase().contains(&q)).or(new.last()).copied()
-}
+pub(crate) fn prompt(w: &Window, owner: &str) -> String { format!("{owner}\n\n{}", w.talk.text) }
 
 /// The first balanced {...} in a reply (models wrap JSON in prose or code fences).
 pub(crate) fn first_object(text: &str) -> Option<&str> {
@@ -167,7 +159,7 @@ pub(crate) fn first_object(text: &str) -> Option<&str> {
 }
 
 /// Reads the model's answer leniently; None when it holds no verdict.
-fn parse_verdict(text: &str) -> Option<Verdict> {
+pub(crate) fn parse_verdict(text: &str) -> Option<Verdict> {
     let v: Value = serde_json::from_str(first_object(text)?).ok()?;
     let emergency = match &v["emergency"] {
         Value::Bool(b) => *b,
@@ -184,13 +176,17 @@ fn reply_text(v: &Value, local: bool) -> Option<&str> {
 }
 
 /// One non-streaming question to the saved model, answered with a JSON object.
-pub(crate) async fn ask_model(conf: &Conf, system: &str, user: &str) -> Result<String, String> { ask(conf, system, user, true).await }
+pub(crate) async fn ask_model(conf: &Conf, system: &str, user: &str) -> Result<String, String> { ask_checked(conf, system, user).await.map_err(Trouble::text) }
+
+/// The same, telling a provider that is down from a question that failed.
+pub(crate) async fn ask_checked(conf: &Conf, system: &str, user: &str) -> Result<String, Trouble> { ask(conf, system, user, true).await }
 
 /// The same for plain text. (Ollama's JSON mode forces braces around any answer.)
-pub(crate) async fn ask_text(conf: &Conf, system: &str, user: &str) -> Result<String, String> { ask(conf, system, user, false).await }
+pub(crate) async fn ask_text(conf: &Conf, system: &str, user: &str) -> Result<String, String> { ask(conf, system, user, false).await.map_err(Trouble::text) }
 
-async fn ask(conf: &Conf, system: &str, user: &str, object: bool) -> Result<String, String> {
-    let http = reqwest::Client::builder().timeout(LIMIT).build().map_err(|e| e.to_string())?;
+async fn ask(conf: &Conf, system: &str, user: &str, object: bool) -> Result<String, Trouble> {
+    let gone = |e: reqwest::Error| Trouble::Provider(None, format!("{}: {}", conf.name(), e.without_url()));
+    let http = reqwest::Client::builder().timeout(LIMIT).build().map_err(gone)?;
     let msgs = json!([{ "role": "system", "content": system }, { "role": "user", "content": user }]);
     let local = conf.is_local();
     let req = if local {
@@ -201,70 +197,14 @@ async fn ask(conf: &Conf, system: &str, user: &str, object: bool) -> Result<Stri
         // No temperature: newer models refuse it (Anthropic answers 400), see ai.rs.
         authed(http.post(format!("{}/chat/completions", conf.url)), conf).json(&json!({ "model": conf.model, "stream": false, "messages": msgs }))
     };
-    let res = req.send().await.map_err(|e| format!("{}: {}", conf.name(), e.without_url()))?;
+    let res = req.send().await.map_err(gone)?;
     let status = res.status();
-    let v: Value = res.json().await.map_err(|e| format!("{}: {}", conf.name(), e.without_url()))?;
+    // A refusal is not always JSON.
+    let v: Value = serde_json::from_str(&res.text().await.map_err(gone)?).unwrap_or_default();
     if !status.is_success() {
-        return Err(format!("{} answered {status}: {}", conf.name(), v["error"]["message"].as_str().or(v["error"].as_str()).unwrap_or("")));
+        return Err(Trouble::of(status.as_u16(), format!("{} answered {status}: {}", conf.name(), v["error"]["message"].as_str().or(v["error"].as_str()).unwrap_or(""))));
     }
-    reply_text(&v, local).map(str::to_string).ok_or_else(|| format!("{} sent no answer", conf.name()))
-}
-
-/// Logs a new emergency, shows the flag in every open app and pushes it to the phone.
-fn raise(app: &App, room: &str, msg: &Line, v: &Verdict) {
-    match app.store().add_emergency(room, &msg.id, msg.ts, v) {
-        Ok(true) => {}
-        Ok(false) => return,
-        Err(e) => return tracing::error!("emergency log: {e}"),
-    }
-    tracing::info!("emergency in {room}: {}", v.reason);
-    let chat = app.store().chat(room, &app.signer).ok().flatten();
-    let Some(chat) = chat else { return };
-    let (id, title) = (chat.id.clone(), format!("Emergency: {}", chat.name));
-    app.emit(Event::Chat { chat });
-    let body = if v.reason.is_empty() { v.quote.as_str() } else { v.reason.as_str() };
-    crate::push::notify_emergency(app, &id, &msg.id, &title, body);
-}
-
-/// Rates one chat's new messages. A failed try leaves them unrated (tried next tick) up to MAX_FAILS times.
-async fn rate(app: &App, conf: &Conf, owner: &str, room: &str, now: i64, fails: &mut HashMap<String, u32>) -> R<()> {
-    let w = app.store().em_window(room, now)?;
-    let Some(w) = w else { return Ok(()) };
-    let newest = w.talk.lines.iter().map(|l| l.ts).max().unwrap_or(now);
-    let new = w.new_lines(now);
-    if new.is_empty() { return app.store().set_em_rated(room, newest) }
-    match ask_model(conf, SYSTEM, &prompt(&w, owner)).await.and_then(|t| parse_verdict(&t).ok_or_else(|| format!("no verdict in {t:.200}"))) {
-        Ok(v) => {
-            fails.remove(room);
-            app.store().set_em_rated(room, newest)?;
-            if let Some(msg) = meant(&new, &v.quote).filter(|_| v.emergency) { raise(app, room, msg, &v) }
-        }
-        Err(e) => {
-            tracing::warn!("emergency check {room}: {e}");
-            let n = fails.entry(room.to_string()).or_insert(0);
-            *n += 1;
-            if *n >= MAX_FAILS { fails.remove(room); app.store().set_em_rated(room, newest)?; }
-        }
-    }
-    Ok(())
-}
-
-/// Rates new messages as they arrive.
-pub async fn run(app: Arc<App>) {
-    let mut fails = HashMap::new();
-    loop {
-        tokio::time::sleep(TICK).await;
-        let now = crate::when::now_ms();
-        let due = match app.store().em_due(now) { Ok(d) => d, Err(e) => { tracing::error!("{e}"); continue } };
-        if due.is_empty() { continue }
-        let conf = crate::ai_model::load(&app);
-        // Nothing to ask yet: leave the messages unrated until a model is set up.
-        if conf.missing_key() || conf.model.trim().is_empty() || conf.url.is_empty() { continue }
-        let owner = crate::ai_names::owner(&app);
-        for room in due {
-            if let Err(e) = rate(&app, &conf, &owner, &room, now, &mut fails).await { tracing::error!("emergency check {room}: {e}") }
-        }
-    }
+    reply_text(&v, local).map(str::to_string).ok_or_else(|| Trouble::Question(format!("{} sent no answer", conf.name())))
 }
 
 /// `GET /v1/emergencies`: the log, newest 100.
@@ -335,9 +275,6 @@ mod tests {
         let p = prompt(&w, "Me is Alexey.");
         assert!(p.contains("## Anna\nWhatsApp, one-to-one chat") && p.contains(" Me: how are you") && p.contains(" x: dad fell") && p.starts_with("Me is Alexey."));
         assert_eq!(p.matches("NEW ").count(), 1);
-        let (all, new) = (w.talk.lines.iter().collect::<Vec<_>>(), w.new_lines(NOW));
-        assert_eq!(meant(&new, "call me now").map(|l| l.id.as_str()), Some("a2"));
-        assert_eq!(meant(&all, "How are").map(|l| l.id.as_str()), Some("a1"), "the quoted message, not the newest");
         s.set_em_rated("!a", NOW - 30_000).unwrap();
         assert!(s.em_due(NOW).unwrap().is_empty(), "each message is rated once");
         s.set_em_rated("!a", 5).unwrap();
