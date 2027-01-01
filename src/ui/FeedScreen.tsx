@@ -63,11 +63,13 @@ export function FeedScreen() {
     const place = () => {
       showFeed(el.getBoundingClientRect()).then(() => setError(null), e => setError(String(e)));
     };
-    place();
-    const ro = new ResizeObserver(place);
-    ro.observe(el);
+    /* While the screen slides in, the box is not at its place yet: the feed appears when it is. */
+    let gone = false;
+    const sliding = document.getAnimations().filter(a => a.effect instanceof KeyframeEffect && a.effect.target?.contains(el));
+    const ro = new ResizeObserver(place); // also calls once at the start
+    void Promise.allSettled(sliding.map(a => a.finished)).then(() => { if (!gone) ro.observe(el); });
     window.addEventListener("resize", place);
-    return () => { ro.disconnect(); window.removeEventListener("resize", place); };
+    return () => { gone = true; ro.disconnect(); window.removeEventListener("resize", place); };
   }, [visible, site]);
 
   useEffect(() => () => { void hideFeed(); }, []);
