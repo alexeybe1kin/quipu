@@ -1,11 +1,14 @@
-/* Feed (third tab of the right pane, desktop app): TikTok or Instagram, signed in by you, with the clutter hidden
+/* Feed (third tab of the right pane; on phones a screen of its own from the bottom bar): TikTok or Instagram, signed in by you, with the clutter hidden
    and a "Save for…" button on each video. You pick how long today; Pause stops the clock and covers the feed;
    when the time is used up the feed is closed until tomorrow. */
 import { useEffect, useRef, useState } from "react";
-import { FEED_CHOICES_MIN, addUsed, feedSite, feedSupported, hideFeed, lastLimitMin, limitToday, saveFromFeed, setLimitToday, showFeed, usedToday } from "../state/feed";
+import { closeSheet, goBase } from "../state/actions";
+import { FEED_CHOICES_MIN, addUsed, feedBack, feedSite, feedSupported, hideFeed, lastLimitMin, limitToday, saveFromFeed, setFeedSite, setLimitToday, showFeed, usedToday } from "../state/feed";
+import { useLock } from "../state/lock";
 import { Icon } from "./Icons";
-import { useStore } from "../state/store";
+import { getState, useStore } from "../state/store";
 import { cx } from "../state/selectors";
+import { useBack } from "./useBack";
 
 const SITES = ["TikTok", "Instagram"] as const;
 const TICK_MS = 1_000;
@@ -41,14 +44,15 @@ function LimitPicker({ used, now, onPick, onCancel }: { used: number; now: numbe
 export function FeedScreen() {
   const s = useStore();
   const box = useRef<HTMLDivElement>(null);
-  const [site, setSite] = useState(0);
+  const [site, setSite] = useState(feedSite);
   const [used, setUsed] = useState(usedToday);
   const [error, setError] = useState<string | null>(null);
   const [limit, setLimit] = useState(limitToday);
   const [paused, setPaused] = useState(false);
   const [picking, setPicking] = useState(false);
   const done = limit !== null && used >= limit;
-  const covered = !!s.sheet || !!s.msgMenu; // a sheet or menu on top: the native feed would hide it
+  const locked = useLock().locked;
+  const covered = !!s.sheet || !!s.msgMenu || locked; // a sheet, menu or the app lock on top: the native feed would hide it
   const open = limit !== null && !done && !paused && !picking;
   const visible = feedSupported() && open && !covered;
 
@@ -57,14 +61,15 @@ export function FeedScreen() {
     const el = box.current;
     if (!visible || !el) { void hideFeed(); return; }
     const place = () => {
-      const r = el.getBoundingClientRect();
-      showFeed(site, { x: r.left, y: r.top, w: r.width, h: r.height }).then(() => setError(null), e => setError(String(e)));
+      showFeed(el.getBoundingClientRect()).then(() => setError(null), e => setError(String(e)));
     };
-    place();
-    const ro = new ResizeObserver(place);
-    ro.observe(el);
+    /* While the screen slides in, the box is not at its place yet: the feed appears when it is. */
+    let gone = false;
+    const sliding = document.getAnimations().filter(a => a.effect instanceof KeyframeEffect && a.effect.target?.contains(el));
+    const ro = new ResizeObserver(place); // also calls once at the start
+    void Promise.allSettled(sliding.map(a => a.finished)).then(() => { if (!gone) ro.observe(el); });
     window.addEventListener("resize", place);
-    return () => { ro.disconnect(); window.removeEventListener("resize", place); };
+    return () => { gone = true; ro.disconnect(); window.removeEventListener("resize", place); };
   }, [visible, site]);
 
   useEffect(() => () => { void hideFeed(); }, []);
@@ -84,11 +89,11 @@ export function FeedScreen() {
   function pick(i: number) {
     if (i === site) return;
     setSite(i);
-    void feedSite(i).catch(() => undefined);
+    setFeedSite(i);
   }
 
   if (!feedSupported()) {
-    return <div className="feed"><p className="feed-msg">The Feed works in the Quipu app on Windows for now. The phone version is next.</p></div>;
+    return <div className="feed"><p className="feed-msg">The Feed works in the Quipu app on Windows and Android.</p></div>;
   }
   return (
     <div className="feed">
@@ -101,11 +106,12 @@ export function FeedScreen() {
           <>
             <button type="button" className="feed-time" onClick={() => setPicking(true)} title="Change today's limit">{left(used, limit)}</button>
             <button type="button" className="feed-pause glass" onClick={() => setPaused(p => !p)} aria-pressed={paused}
+              aria-label={paused ? "Resume" : "Pause"}
               title={paused ? "Resume: the clock runs again" : "Pause: the clock stops and the feed is covered"}>
-              <Icon n={paused ? "play" : "pause"} c="s18" />{paused ? "Resume" : "Pause"}</button>
+              <Icon n={paused ? "play" : "pause"} c="s18" /><span>{paused ? "Resume" : "Pause"}</span></button>
           </>
         )}
-        {open ? <button className="feed-save glass" onClick={() => void saveFromFeed().catch(() => undefined)} title="Save the video on screen for someone (S)">
+        {open ? <button className="feed-save glass" onClick={() => void saveFromFeed()} aria-label="Save for…" title="Save the video on screen for someone (S)">
           <Icon n="star" c="s18" />Save for…</button> : null}
       </div>
       {limit === null ? <LimitPicker used={used} now={null} onPick={choose} />
@@ -122,4 +128,14 @@ export function FeedScreen() {
         )}
     </div>
   );
+}
+
+/** Phones: the feed as a whole screen. Back closes a sheet, then goes back inside the site, then leaves the feed. */
+export function PhoneFeed() {
+  useBack(() => {
+    if (getState().sheet) closeSheet();
+    else void feedBack().then(went => { if (!went) goBase(); });
+    return true;
+  });
+  return <FeedScreen />;
 }

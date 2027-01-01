@@ -13,7 +13,7 @@ export interface ChatView extends Omit<Chat, "msgs"> {
   sugOff?: boolean;
 }
 
-export type Tab = "chats" | "home" | "ai" | "settings" | "profile";
+export type Tab = "chats" | "home" | "ai" | "feed" | "settings" | "profile"; // home, ai and feed: phones only, wide screens have them in the right pane
 /** What the right pane shows on wide screens when no chat is open. */
 export type Pane = "home" | "ai" | "feed";
 /** The middle filter row (All / Unread / Groups), plus the Archived list. */
@@ -33,7 +33,7 @@ export interface AppState {
   q: string;            // what is typed in "Search chats"
   chatTags: Record<string, string[]>; // the owner's tags, by chat id
   tab: Tab;
-  base: "home" | "chats"; // phones: the bottom bar's screen that AI, Settings and Profile were opened from
+  base: "home" | "chats"; // phones: the bottom bar's screen that AI, Feed, Settings and Profile were opened from
   pane: Pane;
   open: string | null;
   folder: Folder;

@@ -1,4 +1,4 @@
-/* Phones: the bottom bar holds only Home and Chats. AI and Settings are buttons at the top of both (your photo opens
+/* Phones: the bottom bar holds Home and Chats (and Feed in the Android app). AI and Settings are buttons at the top of both (your photo opens
    your profile), and each of those screens has Back to where you came from. Wide screens have their own places for them. */
 import { goBase, goTab } from "../state/actions";
 import { MyPhoto } from "./Avatar";
