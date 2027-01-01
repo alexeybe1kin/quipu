@@ -9,7 +9,7 @@ import { applySuggestion, cycleSuggestion, setDraft } from "../state/chatActions
 import { dismissGuard, guardedSend, sendAnyway, takeSafer, talkItOver, useGuard } from "../state/guardActions";
 import type { GuardView } from "../state/guardActions";
 import { cx } from "../state/selectors";
-import { getState, useStore } from "../state/store";
+import { getState, useDraft, useStore } from "../state/store";
 import type { ChatView } from "../state/store";
 import { Icon, PF } from "./Icons";
 import { AttachMenu } from "./AttachMenu";
@@ -70,18 +70,19 @@ const NEAR_END = 40; // px from the thread's end that still count as being there
 
 export function Composer({ c }: { c: ChatView }) {
   const s = useStore();
+  const draft = useDraft();
   const cur = c.cur || c.pf;
   const sugs = !c.sugOff && c.suggest ? c.suggest : null;
-  const sug = !!sugs && !s.draft;
-  const sIx = sugs ? sugs.indexOf(s.draft) : -1;
+  const sug = !!sugs && !draft;
+  const sIx = sugs ? sugs.indexOf(draft) : -1;
   const nextSug = sugs && sug ? sugs[0] : sugs && sIx >= 0 && sugs.length > 1 ? sugs[(sIx + 1) % sugs.length] : null;
-  const guard = useGuard(c.id, s.draft);
+  const guard = useGuard(c.id, draft);
   const saved = savedFor(useSaved(), c.id).length;
   const checking = !!guard?.checking;
   const dict = useDictation();
   const wait = useWaiting();
   const { items, setItems, add } = wait;
-  const ready = !!s.draft || items.length > 0;
+  const ready = !!draft || items.length > 0;
   useEffect(() => onKeyboardImage(f => { if (document.activeElement?.id === "msg") add([f]); }), [add]);
 
   /** Pictures first, then the text, as separate messages; a picture that fails comes back above the field. */
@@ -129,7 +130,7 @@ export function Composer({ c }: { c: ChatView }) {
   /** Pictures wait for Send, like pasted ones; documents and audio go out at once. */
   const onFiles = (k: Kind["k"], files: File[]) => (k === "media" || k === "camera" ? add(files) : void sendFiles(c, files));
   useEffect(() => { setPop(null); return stopLive; }, [c.id]);
-  useEffect(() => { if (!s.draft) stopLive(); }, [s.draft]);
+  useEffect(() => { if (!draft) stopLive(); }, [draft]);
 
   const note = dict === "rec" ? "Listening… tap the button when you are done" : dict === "work" ? "Writing it down…" : sug && sugs ? sugs[0] : undefined;
   const label = `Message on ${PF[cur].name}${sug && sugs ? `. Suggested reply: ${sugs[0]}. Press Tab to use it` : ""}`;
@@ -141,14 +142,14 @@ export function Composer({ c }: { c: ChatView }) {
       <div className="cbot" ref={bottom}>
         {guard ? <GuardBar g={guard} /> : s.replyTo ? <ReplyBar c={c} /> : null}
         {saved && !guard ? <button className="savedchip glass" onClick={() => openSheet("saved", c.id)}><Icon n="play" c="s16" />Saved for {c.name} · {saved}</button> : null}
-        {!guard ? <DraftTranslate c={c} draft={s.draft} /> : null}
-        {!guard && !pop ? <StickerHints c={c} draft={s.draft} /> : null}
+        {!guard ? <DraftTranslate c={c} draft={draft} /> : null}
+        {!guard && !pop ? <StickerHints c={c} draft={draft} /> : null}
         <PastedImages items={items} onRemove={w => setItems(old => old.filter(x => x !== w))} />
         <div className="crow">
           <div className={cx("field glass", sug && "ghost")}>
             <button className={cx("ib", !phone && pop === "pick" && "on")} onClick={smile} onMouseDown={keepKeyboard} aria-expanded={pop === "pick"} aria-haspopup="dialog"
               aria-label={phone && pop === "pick" ? "Keyboard" : "Emoji, GIFs and stickers"}><Icon n={!phone ? "smile" : pop === "pick" ? "keyboard" : "sticker"} /></button>
-            <MsgField value={s.draft} label={label} note={note} group={!!c.group} pf={cur} onText={t => { setDraft(t); noteTyping(c.id, t); }}
+            <MsgField value={draft} label={label} note={note} group={!!c.group} pf={cur} onText={t => { setDraft(t); noteTyping(c.id, t); }}
               onSend={() => void submit()} onTab={cycleSuggestion} onImages={add} onBlur={stopLive} />
             {nextSug && sugs ? (
               <button className="usebtn" onClick={() => applySuggestion(nextSug)} aria-label={sug ? "Use suggested reply" : "Next suggested reply"}>
