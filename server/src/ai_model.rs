@@ -21,6 +21,8 @@ const LIST_LIMIT: Duration = Duration::from_secs(20);
 /// How far back Ask AI reads, in days (0 = everything), and how much it reads per question.
 pub const DAYS: &[u32] = &[1, 7, 30, 90, 365, 0];
 pub const SIZES: &[&str] = &["small", "medium", "large"];
+/// Ollama's window (tokens), the same for every feature: Ollama loads the model again whenever it changes.
+pub const LOCAL_CTX: u32 = 4096;
 fn default_days() -> u32 { 30 }
 fn default_size() -> String { "medium".into() }
 

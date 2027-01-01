@@ -29,7 +29,8 @@ app. Read the messages and answer only with JSON: {\"summary\": \"one or two pla
 [{\"chat\": \"the chat name exactly as written after ##\", \"line\": \"what happened there, one short sentence\", \
 \"reply\": true if that person asked or is waiting for something from the owner, else false}]}. At most 12 items, \
 the most important first: people waiting for the owner, plans, questions, news; skip chats where nothing \
-meaningful happened (stickers, ok, thanks). Write in English, whatever language the messages are in. Never invent \
+meaningful happened (stickers, ok, thanks). Messages signed \"Me\" are the owner's: call them \"you\". `reply` is false when the \
+owner already answered. The name before the colon wrote the message; [forwarded] text is not the sender's own. Write in English, whatever language the messages are in. Never invent \
 anything that is not in the messages.";
 
 #[derive(Serialize, Deserialize, Clone, Default)]
@@ -73,6 +74,17 @@ fn closed(store: &Store) -> HashMap<String, i64> {
     store.get(CLOSED).ok().flatten().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default()
 }
 
+/// The chat the model means: its exact name, else the only one that is the same without emoji, signs and capitals
+/// (small models leave those out).
+fn chat_named<'a>(name: &str, rooms: &'a [(String, String)]) -> Option<&'a (String, String)> {
+    let plain = |s: &str| s.to_lowercase().split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).collect::<Vec<_>>().join(" ");
+    let want = plain(name);
+    rooms.iter().find(|(_, n)| n.trim() == name).or_else(|| {
+        let mut like = rooms.iter().filter(|(_, n)| !want.is_empty() && plain(n) == want);
+        like.next().filter(|_| like.next().is_none())
+    })
+}
+
 /// The model's answer as recap items, each tied to a chat by its exact name (unknown names are dropped).
 pub fn parse(text: &str, rooms: &[(String, String)], at: i64) -> Option<Recap> {
     let v: Value = serde_json::from_str(crate::emergency::first_object(text)?).ok()?;
@@ -81,7 +93,7 @@ pub fn parse(text: &str, rooms: &[(String, String)], at: i64) -> Option<Recap> {
     for it in v["items"].as_array().into_iter().flatten() {
         let name = it["chat"].as_str().unwrap_or("").trim();
         let line = it["line"].as_str().unwrap_or("").trim();
-        let Some((id, real)) = rooms.iter().find(|(_, n)| n.trim() == name) else { continue };
+        let Some((id, real)) = chat_named(name, rooms) else { continue };
         if line.is_empty() || items.iter().any(|i: &Item| &i.chat == id) { continue }
         items.push(Item { chat: id.clone(), name: real.clone(), line: line.to_string(), reply: it["reply"].as_bool().unwrap_or(false) });
         if items.len() == MAX_ITEMS { break }
@@ -94,9 +106,15 @@ async fn make(app: Arc<App>) {
     let conf = crate::ai_model::load(&app); // before taking the store: load locks it, and the lock is not re-entrant
     let now = crate::when::now_ms();
     let since = now - WINDOW_MS;
+    let owner = crate::ai_names::owner(&app);
     let prep = {
         let store = app.store();
-        crate::ai_context::recent(&store, &conf, since).and_then(|m| store.recap_rooms(since).map(|r| (m, r)))
+        crate::ai_context::recent(&store, &conf, since).and_then(|m| {
+            let names = crate::ai_context::room_names(&store)?;
+            let rooms = store.recap_rooms(since)?.into_iter().filter_map(|(id, _)| names.get(&id).map(|n| (id, n.clone()))).collect::<Vec<_>>();
+            let clock = store.owner_clock(None, now)?;
+            Ok((format!("{owner}\nNow it is {}.\n\n{m}", clock.stamp(now)), rooms))
+        })
     };
     let result = match prep {
         Err(e) => Err(e.to_string()),
@@ -166,6 +184,9 @@ mod tests {
     #[test]
     fn items_keep_only_known_chats_once() {
         let rooms = vec![("!a".to_string(), "Dana".to_string()), ("!b".to_string(), "Work group".to_string())];
+        let named = |n: &str| chat_named(n, &[("!j".into(), "🥋 Judo Kids 2026".into()), ("!1".into(), "Dana!".into()), ("!2".into(), "Dana?".into())]).map(|r| r.0.clone());
+        assert_eq!(named("judo kids 2026").as_deref(), Some("!j"), "models drop the emoji");
+        assert_eq!((named("dana"), named("🥋")), (None, None), "never a guess between two");
         let text = r#"Sure: {"summary":"A calm day.","items":[{"chat":"Dana","line":"Asked about Friday","reply":true},
             {"chat":"Nobody","line":"x"},{"chat":"Dana","line":"again"},{"chat":"Work group","line":"Shared the plan"}]}"#;
         let r = parse(text, &rooms, 5).unwrap();

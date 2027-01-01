@@ -11,7 +11,6 @@ use rusqlite::{OptionalExtension, params};
 use serde_json::Value;
 
 const FIRST_MSGS: i64 = 20;
-const MAX_MSG: usize = 300;
 const MAX_LINKS: usize = 8;
 const MAX_SIGNS: usize = 6;
 const MAX_TITLE: usize = 60;
@@ -32,6 +31,8 @@ pub(crate) struct Facts {
     theirs: i64,
     mine: i64,
     first: Vec<(i64, String)>,
+    /// How the chat began, both sides, as the model reads it.
+    talk: String,
 }
 
 impl Store {
@@ -47,7 +48,8 @@ impl Store {
         )?;
         let first = self.0.prepare("SELECT ts, body FROM messages WHERE room=?1 AND me=0 AND deleted=0 AND body<>'' ORDER BY ts LIMIT ?2")?
             .query_map(params![room, FIRST_MSGS], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<R<_>>()?;
-        Ok(Some(Facts { name, pf, started, theirs: theirs.unwrap_or(0), mine: mine.unwrap_or(0), first }))
+        let talk = crate::ai_context::beginning(self, room, FIRST_MSGS, self.owner_clock(None, crate::when::now_ms())?)?;
+        Ok(Some(Facts { name, pf, started, theirs: theirs.unwrap_or(0), mine: mine.unwrap_or(0), first, talk }))
     }
 }
 
@@ -112,8 +114,7 @@ pub(crate) fn fact_sheet(f: &Facts, c: &Check, now: i64) -> String {
         let signs: Vec<String> = c.signs.iter().map(|s| format!("{} ({})", s.t, s.w)).collect();
         out.push_str(&format!("Warning signs the rules found: {}\n", signs.join("; ")));
     }
-    out.push_str("Their first messages:\n");
-    for (ts, t) in &f.first { out.push_str(&format!("[{}] {}\n", ago(now, *ts), clip(t, MAX_MSG))) }
+    out.push_str(&format!("How the chat began (\"Me\" is the owner):\n{}", f.talk));
     out
 }
 
@@ -166,7 +167,7 @@ mod tests {
         assert!(sheet.contains("Anna") && sheet.contains("WhatsApp") && sheet.contains("Chat started: 2 h ago"));
         assert!(sheet.contains("they sent 2, the owner sent 1"));
         assert!(sheet.contains("Links they sent: https://bit.ly/x"));
-        assert!(sheet.contains("No profile photo") && sheet.contains("[1 h ago] invest with me"));
+        assert!(sheet.contains("No profile photo") && sheet.contains(": invest with me\n") && sheet.contains(" Me: who is this?"));
     }
 
     #[test]

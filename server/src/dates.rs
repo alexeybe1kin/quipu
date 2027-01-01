@@ -3,6 +3,7 @@
 //! a reminder. Only one-to-one chats the AI may read; a cheap word check decides which messages the
 //! model sees at all.
 
+use crate::ai_context::{Clock, talk};
 use crate::api::{Res, internal};
 use crate::store::Store;
 use crate::{App, ai_model, emergency, when};
@@ -10,7 +11,7 @@ use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::routing::{delete, get};
 use axum::{Json, Router};
-use chrono::{Datelike, Local, NaiveDate, TimeZone, Timelike};
+use chrono::{Datelike, Local, NaiveDate, NaiveDateTime, Timelike};
 use rusqlite::{Result as R, params};
 use serde::Serialize;
 use serde_json::Value;
@@ -25,6 +26,8 @@ const TICK: Duration = Duration::from_secs(60);
 /// Old history a bridge loads is never read for dates.
 const FRESH_MS: i64 = 24 * 3600 * 1000;
 const PER_TICK: i64 = 30;
+/// The message itself and those before it.
+const CONTEXT: i64 = 4;
 const MAX_TEXT: usize = 600;
 /// A one-time date further away than this is most likely misread.
 const AHEAD_DAYS: i64 = 370;
@@ -36,13 +39,15 @@ const KEEP_DAYS: i64 = 7;
 const REMIND_HOUR: u32 = 9;
 const SEEN: &str = "dates_seen";
 
-const SYSTEM: &str = "You read one chat message and pick out dates worth remembering in the SENDER's life, so the \
+const SYSTEM: &str = "You read the last message of a chat and pick out dates worth remembering in the SENDER's life, so the \
 owner can ask about them later: a birthday, an exam, a trip or flight, a job interview, a medical appointment, a \
 wedding, moving home, a deadline that matters to them. Ignore: plans the two of them are arranging together for the \
 next hours, vague times (\"soon\", \"next month sometime\"), things already over, prices, phone numbers. The message can \
-be in any language. You get today's date and weekday: work out the exact calendar day. Answer with JSON only: \
+be in any language. Earlier messages only help you understand it (\"Friday\" may answer \"when is your exam?\"); take no dates \
+from them. \"Tomorrow\" and weekdays count from the day the message was sent: find the exact calendar day in the list you get. Answer with JSON only: \
 {\"dates\":[{\"what\":\"<2 to 5 words in English, like Driving exam>\",\"day\":\"YYYY-MM-DD\",\"yearly\":true or false}]}. \
-yearly is true only for birthdays and anniversaries. Nothing worth remembering: {\"dates\":[]}.";
+yearly is true only for birthdays and anniversaries. Never add a date \
+that the message does not mention. Nothing worth remembering: {\"dates\":[]}.";
 
 /// Words that make a message worth showing to the model (English, Hebrew, Russian).
 const HINTS: &[&str] = &["birthday", "bday", "exam", "interview", "flight", "flying", "wedding", "surgery", "appointment",
@@ -52,12 +57,12 @@ const HINTS: &[&str] = &["birthday", "bday", "exam", "interview", "flight", "fly
     "день рождения", "экзамен", "собеседование", "рейс", "лечу", "свадьба", "операция", "завтра", "послезавтра",
     "понедельник", "вторник", "сред", "четверг", "пятниц", "суббот", "воскресень", "следующей неделе"];
 
-/// A cheap first look: a hint word, or digits written like a date (12.3, 3/12).
-fn hints(text: &str) -> bool {
+/// A cheap first look: how many hint words and digits written like a date (12.3, 3/12) there are. Also the most dates a
+/// message can hold: small models add invented ones to a real one.
+fn hints(text: &str) -> usize {
     let t = text.to_lowercase();
-    if HINTS.iter().any(|h| t.contains(h)) { return true }
     let b = t.as_bytes();
-    b.windows(3).any(|w| w[0].is_ascii_digit() && (w[1] == b'.' || w[1] == b'/') && w[2].is_ascii_digit())
+    HINTS.iter().filter(|h| t.contains(*h)).count() + b.windows(3).filter(|w| w[0].is_ascii_digit() && (w[1] == b'.' || w[1] == b'/') && w[2].is_ascii_digit()).count()
 }
 
 #[derive(Debug, PartialEq)]
@@ -119,6 +124,18 @@ fn clip(s: &str) -> String {
     if s.chars().count() <= MAX_TEXT { s } else { s.chars().take(MAX_TEXT).collect() }
 }
 
+/// What the model reads: the message with a few before it, and the calendar days that follow it.
+fn question(store: &Store, room: &str, ts: i64, name: &str, clock: Clock) -> R<Option<String>> {
+    let Some(t) = talk(store, room, CONTEXT, ts, clock, |l| if l.ts == ts && !l.me { "THE MESSAGE: " } else { "" })? else { return Ok(None) };
+    Ok(Some(format!("{}\nThe sender is {name}. \"Me\" is the owner.\nDays from when it was sent: {}", t.text, clock.days_from(ts, 15))))
+}
+
+/// The owner's day and time now.
+fn owner_now(store: &Store) -> NaiveDateTime {
+    let now = when::now_ms();
+    store.owner_clock(None, now).map(|c| c.at(now)).unwrap_or_else(|_| Local::now().naive_local())
+}
+
 /// Reads the messages that arrived since the last look. The mark moves on even when the model fails:
 /// a missed date is better than asking about the same message forever.
 async fn read_new(app: &App) {
@@ -127,16 +144,16 @@ async fn read_new(app: &App) {
     let found = app.store().date_candidates(seen);
     let list = match found { Ok(l) => l, Err(e) => { tracing::error!("dates: {e}"); return } };
     let Some(newest) = list.iter().map(|m| m.2).max() else { return };
-    let worth: Vec<_> = list.into_iter().filter(|m| hints(&m.3)).collect();
+    let worth: Vec<_> = list.into_iter().filter(|m| hints(&m.3) > 0).collect();
     if !worth.is_empty() {
         let conf = ai_model::load(app);
         if !conf.ready() { return } // nothing to ask yet: look again once a model is set up
-        let today = Local::now();
+        let Ok(clock) = app.store().owner_clock(None, now) else { return };
         for (id, room, ts, text, name) in worth {
-            let sent = Local.timestamp_millis_opt(ts).single().unwrap_or(today);
-            let ask = format!("Today: {} ({})\nSent: {} by {name}\nMessage: {}", today.format("%Y-%m-%d"), today.format("%A"), sent.format("%Y-%m-%d %H:%M"), clip(&text));
+            let ask = question(&app.store(), &room, ts, &name, clock);
+            let ask = match ask { Ok(Some(a)) => a, Ok(None) => continue, Err(e) => { tracing::error!("dates: {e}"); continue } };
             match emergency::ask_model(&conf, SYSTEM, &ask).await {
-                Ok(reply) => for f in parse(&reply, today.date_naive()) {
+                Ok(reply) => for f in parse(&reply, clock.at(now).date()).into_iter().take(hints(&text)) {
                     if let Err(e) = app.store().add_date(&room, &f, &clip(&text).chars().take(140).collect::<String>(), &id, now) { tracing::error!("dates: {e}") }
                 },
                 Err(e) => tracing::warn!("dates: {e}"),
@@ -148,9 +165,9 @@ async fn read_new(app: &App) {
 
 /// On the morning of the day: one reminder per date.
 fn remind(app: &App) {
-    let now = Local::now();
+    let now = owner_now(&app.store());
     if now.hour() < REMIND_HOUR { return }
-    let (today, key) = (now.date_naive(), now.format("%Y-%m-%d").to_string());
+    let (today, key) = (now.date(), now.format("%Y-%m-%d").to_string());
     let _ = app.store().drop_passed(&(today - chrono::Duration::days(KEEP_DAYS)).to_string());
     let rows = app.store().date_rows().unwrap_or_default();
     for r in rows.into_iter().filter(|r| next(r.day, r.yearly, today) == today && r.told != key) {
@@ -171,8 +188,8 @@ pub async fn run(app: Arc<App>) {
 
 /// `GET /v1/dates`: what comes up in the next 30 days, soonest first.
 async fn list(State(app): State<Arc<App>>) -> Res<Json<Vec<DateNote>>> {
-    let today = Local::now().date_naive();
     let store = app.store();
+    let today = owner_now(&store).date();
     let mut out = Vec::new();
     for r in store.date_rows().map_err(internal)? {
         let day = next(r.day, r.yearly, today);
@@ -199,12 +216,13 @@ mod tests {
 
     #[test]
     fn only_messages_with_a_hint_reach_the_model() {
-        assert!(hints("My exam is on Friday"));
-        assert!(hints("יש לי מבחן ביום חמישי"));
-        assert!(hints("у меня завтра собеседование"));
-        assert!(hints("flying out 12/3"));
-        assert!(!hints("ok thanks"));
-        assert!(!hints("costs 40 shekels"));
+        assert_eq!(hints("tomorrow at 9, wish me luck"), 1, "one date at most");
+        assert!(hints("My exam is on Friday") > 0);
+        assert!(hints("יש לי מבחן ביום חמישי") > 0);
+        assert!(hints("у меня завтра собеседование") > 0);
+        assert!(hints("flying out 12/3") > 0);
+        assert_eq!(hints("ok thanks"), 0);
+        assert_eq!(hints("costs 40 shekels"), 0);
     }
 
     #[test]
@@ -218,6 +236,18 @@ mod tests {
             Found { what: "Birthday".into(), day: d(1999, 3, 3), yearly: true }]);
         assert!(parse("{\"dates\":[]}", today).is_empty());
         assert!(parse("no idea", today).is_empty());
+    }
+
+    #[test]
+    fn the_model_gets_the_message_its_context_and_the_days_after_it() {
+        let s = Store::open(":memory:").unwrap();
+        s.0.execute_batch("INSERT INTO rooms(id,name,pf,grp) VALUES('!a','Omer','wa',0);
+            INSERT INTO messages(id,room,ts,sender,me,body) VALUES('1','!a',1798146000000,'@me:h',1,'when is your exam?'),
+              ('2','!a',1798149900000,'@whatsapp_1:h',0,'tomorrow'),('3','!a',1798150000000,'@whatsapp_1:h',0,'later talk');").unwrap();
+        let clock = s.owner_clock(Some("Asia/Jerusalem"), 1_798_160_000_000).unwrap();
+        let q = question(&s, "!a", 1_798_149_900_000, "Omer", clock).unwrap().unwrap();
+        assert!(q.contains("23:00 Me: when is your exam?") && q.contains("THE MESSAGE: 00:05 +1: tomorrow") && !q.contains("later talk"), "{q}");
+        assert!(q.contains("sent: \"today\" Fri 25 Dec = 2026-12-25, \"tomorrow\" Sat 26 Dec = 2026-12-26, Sun 27 Dec"), "the owner's day, not the server's: {q}");
     }
 
     #[test]

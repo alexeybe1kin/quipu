@@ -42,6 +42,7 @@ fn upstream(e: crate::matrix::MxError) -> (StatusCode, String) {
 async fn load(app: &App) -> Result<Me, crate::matrix::MxError> {
     let v = app.mx.profile().await?;
     let name = v["displayname"].as_str().filter(|n| !n.is_empty()).unwrap_or("You").to_string();
+    let _ = app.store().set(crate::ai_names::PROFILE, &name); // so the AI knows who "Me" is
     let photo = v["avatar_url"].as_str().and_then(|m| app.signer.path(m, Some((PHOTO_PX, PHOTO_PX))));
     let about = app.store().get(ABOUT_KEY).ok().flatten().filter(|a| !a.is_empty());
     Ok(Me { name, photo, about })

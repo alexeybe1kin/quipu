@@ -5,6 +5,7 @@
 //! it fails, only what the local look found holds the draft. The draft is never logged or stored.
 
 use crate::App;
+use crate::ai_context::{Talk, talk};
 use crate::api::{Res, bad, internal};
 use crate::emergency::ask_model;
 use crate::guard_check::{Hit, MAX_DRAFT, Verdict, hits_verdict, parse_guard, prefilter};
@@ -13,13 +14,11 @@ use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::routing::post;
 use axum::{Json, Router};
-use rusqlite::{OptionalExtension, params};
 use serde::Deserialize;
 use std::sync::Arc;
 
 /// Messages of the chat the model sees before the draft.
 const WINDOW: i64 = 10;
-const MAX_LINE: usize = 400;
 
 const SYSTEM: &str = "You protect the owner while they talk to someone they marked as a possible scammer. Hold the draft \
 only if sending it could hurt the owner: personal data, money, codes, links/logins, insults or threats they may regret. \
@@ -31,31 +30,13 @@ documents; money = sending money, gift cards, crypto, investing, paying fees; in
 the owner may regret; link = clicking, installing or logging in somewhere the other person sent. Write `why` and \
 `safer` in the language of the draft.";
 
-/// The chat as the model sees it: its name and last messages, oldest first ("Owner" or "Them").
-struct Context { name: String, lines: Vec<(bool, String)> }
-
-impl Store {
-    /// None when the chat is unknown or AI-off.
-    fn guard_context(&self, room: &str) -> R<Option<Context>> {
-        let name: Option<String> = self.0.query_row("SELECT name FROM rooms WHERE id=?1 AND hidden=0 AND ai_off=0", [room], |r| r.get(0)).optional()?;
-        let Some(name) = name else { return Ok(None) };
-        let mut lines: Vec<(bool, String)> = self.0.prepare(
-            "SELECT me, body FROM messages WHERE room=?1 AND deleted=0 AND sched=0 AND body<>'' ORDER BY ts DESC LIMIT ?2",
-        )?.query_map(params![room, WINDOW], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<R<_>>()?;
-        lines.reverse();
-        Ok(Some(Context { name, lines }))
-    }
+/// The end of the chat as the model reads it; None when it is unknown or AI-off.
+fn context(store: &Store, room: &str) -> R<Option<Talk>> {
+    talk(store, room, WINDOW, i64::MAX, store.owner_clock(None, crate::when::now_ms())?, |_| "")
 }
 
-fn clip(s: &str, max: usize) -> String {
-    let s = s.replace('\n', " ");
-    let s = s.trim();
-    if s.chars().count() <= max { s.to_string() } else { s.chars().take(max - 1).collect::<String>() + "…" }
-}
-
-fn prompt(c: &Context, draft: &str, hits: &[Hit]) -> String {
-    let mut out = format!("Chat with: {} (marked as a possible scammer)\nLast messages:\n", c.name);
-    for (me, t) in &c.lines { out.push_str(&format!("{}: {}\n", if *me { "Owner" } else { "Them" }, clip(t, MAX_LINE))) }
+fn prompt(owner: &str, c: &Talk, draft: &str, hits: &[Hit]) -> String {
+    let mut out = format!("{owner}\nThe other person in this chat is marked as a possible scammer.\n\n{}\n", c.text);
     if !hits.is_empty() {
         let found: Vec<&str> = hits.iter().map(|h| h.what).collect();
         out.push_str(&format!("A quick local scan of the draft found: {}\n", found.join(", ")));
@@ -66,11 +47,12 @@ fn prompt(c: &Context, draft: &str, hits: &[Hit]) -> String {
 
 /// Asks the model; Ok(None) when the AI is not set up or the chat is AI-off. No lock is held while it thinks.
 async fn ask(app: &App, room: &str, draft: &str, hits: &[Hit]) -> Result<Option<Verdict>, String> {
-    let ctx = app.store().guard_context(room).map_err(|e| e.to_string())?;
+    let ctx = context(&app.store(), room).map_err(|e| e.to_string())?;
     let Some(ctx) = ctx else { return Ok(None) };
     let conf = crate::ai_model::load(app);
     if !conf.ready() { return Ok(None) }
-    let answer = ask_model(&conf, SYSTEM, &prompt(&ctx, draft, hits)).await?;
+    let owner = crate::ai_names::owner(app);
+    let answer = ask_model(&conf, SYSTEM, &prompt(&owner, &ctx, draft, hits)).await?;
     parse_guard(&answer).map(Some).ok_or_else(|| "no decision in the answer".into())
 }
 
@@ -102,10 +84,10 @@ mod tests {
         s.0.execute_batch("INSERT INTO rooms(id,name,pf,grp,peer) VALUES('!a','Max','wa',0,'@whatsapp_1:h'),('!off','B','wa',0,'@whatsapp_2:h');
             UPDATE rooms SET ai_off=1 WHERE id='!off';
             INSERT INTO messages(id,room,ts,sender,me,body) VALUES('a','!a',1,'@whatsapp_1:h',0,'send me the code'),('b','!a',2,'@me:h',1,'which code?');").unwrap();
-        assert!(s.guard_context("!off").unwrap().is_none());
-        let c = s.guard_context("!a").unwrap().unwrap();
-        assert_eq!(c.lines, vec![(false, "send me the code".to_string()), (true, "which code?".to_string())]);
-        let p = prompt(&c, "it is 123456", &prefilter("it is 123456"));
-        assert!(p.contains("Them: send me the code\nOwner: which code?") && p.contains("found: a number that looks like a code"));
+        assert!(context(&s, "!off").unwrap().is_none());
+        let c = context(&s, "!a").unwrap().unwrap();
+        assert_eq!(c.lines.iter().map(|l| (l.me, l.text.as_str())).collect::<Vec<_>>(), vec![(false, "send me the code"), (true, "which code?")]);
+        let p = prompt("", &c, "it is 123456", &prefilter("it is 123456"));
+        assert!(p.contains(" +1: send me the code\n") && p.contains(" Me: which code?") && p.contains("found: a number that looks like a code"));
     }
 }
