@@ -169,7 +169,7 @@ cd server && cargo test                # social-core tests
 
 ## How this was built
 
-**Built with AI.** I chose the problem, decided how it should behave, set the rules and decided what ships. AI agents wrote most of the code.
+**Built with AI.** I chose the problem, decided how it should behave, set the rules and decided what ships. AI agents wrote most of the code. Tests and CI check every change.
 
 ## License
 
