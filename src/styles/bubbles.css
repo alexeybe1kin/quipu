@@ -240,11 +240,13 @@ button.mn:focus-visible{outline:2px solid #8fc2ff;outline-offset:2px;border-radi
 .clipsrc-l{width:16px;height:16px;flex:none}
 .clipgo-t{flex:1;text-align:start}
 .clipgo .clipsrc-l{margin-inline-start:-2px}
-/* A tagged person inside message text: small photo and the name the owner knows them by */
-.tag{display:inline-flex;align-items:center;gap:4px;max-width:100%;height:1.45em;margin:0 1px;padding:0 7px 0 2px;border-radius:1em;vertical-align:-.3em;
-  background:rgba(255,255,255,.14);font:inherit;font-weight:500;line-height:1;color:inherit;white-space:nowrap}
-.tag img,.tag-i{width:1.15em;height:1.15em;border-radius:50%;flex:none;object-fit:cover}
-.tag-i{display:grid;place-items:center;background:rgba(255,255,255,.22);font-size:.7em;width:1.65em;height:1.65em}
-.tag>span:last-child{overflow:hidden;text-overflow:ellipsis}
-.tag:hover{background:rgba(255,255,255,.24)}
-.tag:focus-visible{outline:2px solid #8fc2ff;outline-offset:1px}
+/* A tagged person inside message text: small photo and the name the owner knows them by.
+   The photo leads in the text's own direction, so the padding is logical: it swaps sides in Hebrew.
+   Middle, not baseline: a chip's baseline would come from its photo or initial and differ between the two. */
+.mention{display:inline-flex;align-items:center;gap:4px;max-width:100%;height:1.45em;margin:0 1px .16em;padding-block:0;padding-inline:2px 8px;border-radius:1em;vertical-align:middle;
+  background:rgba(255,255,255,.14);font:inherit;font-weight:500;line-height:1.45;color:inherit;white-space:nowrap}
+.mention img,.mention-i{width:1.15em;height:1.15em;border-radius:50%;flex:none;object-fit:cover}
+.mention-i{display:grid;place-items:center;background:rgba(255,255,255,.22);font-size:.7em;width:1.65em;height:1.65em}
+.mention>span:last-child{overflow:hidden;text-overflow:ellipsis}
+.mention:hover{background:rgba(255,255,255,.24)}
+.mention:focus-visible{outline:2px solid #8fc2ff;outline-offset:1px}
