@@ -90,6 +90,7 @@ export interface Chat {
   name: string;
   peer?: string;       // one-to-one chat: the other person's account id (for their contact card)
   photo?: string;      // avatar URL
+  saved?: boolean;     // one-to-one chat: they are in that app's or the phone's address book, so the name is one you gave them
   group?: boolean;     // a group chat: show who wrote each message
   pf: Platform;        // main platform
   pfs?: Platform[];    // every platform this person is on
@@ -224,6 +225,9 @@ export interface LookupState { lookup: Lookup | null; links: LookupLink[] }
 /** A date someone mentioned about their own life. `day` is its next occurrence, `inDays` counts from today. */
 export interface DateNote { id: number; chat: string; name: string; what: string; day: string; yearly: boolean; quote: string; inDays: number }
 export interface MatchAsk { id: number; a: MatchSide; b: MatchSide; reason: string }
+/** Someone the owner saved in an app's or the phone's address book. No `chat`: never written to. No `user`: only the phone
+ *  knows them, by `phone`. */
+export interface SavedContact { name: string; pf?: Platform; user?: string; photo?: string; chat?: string; phone?: string }
 /** An account that can be linked to a person; `chat` is missing for someone from an address book with no chat yet.
  *  `handle`: their user name or phone number there, when the app says one. */
 export interface ContactCandidate { user: string; pf: Platform; name: string; photo?: string; chat?: string; handle?: string }

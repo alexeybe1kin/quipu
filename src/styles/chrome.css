@@ -60,11 +60,12 @@ button.srow:hover{background:rgba(255,255,255,.035)}
 .hr-t .a b{font-weight:500}
 .hr-t .b{font-size:13.5px;color:var(--text-2);font-style:italic;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hnote{color:var(--text-2);font-size:14px;margin:4px 2px 8px}
-.li{display:flex;align-items:center;gap:12px;padding:6px 16px;width:100%;text-align:left}
+.li{display:flex;align-items:center;gap:16px;min-height:64px;padding:8px 20px;width:100%;text-align:left}
 .li .tx{flex:1;min-width:0}
-.li .a{font-size:15.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.li .av.xs{width:44px;height:44px}
+.li .a{font-size:16.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .li .a b{font-weight:500}
-.li .b{font-size:14px;color:var(--text-2);font-style:italic;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
+.li .b{font-size:14px;color:var(--text-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
 .mini{position:relative;height:36px;padding:0 15px;border-radius:18px;background:var(--btn);font-size:14.5px;font-weight:500;flex:none;transition:transform .35s var(--spring),background .2s}
 .mini:active{transform:scale(.9)}
 .summary{margin:8px 2px 4px;padding:10px 14px;border-radius:16px;background:var(--surf);font-size:15px;line-height:1.45;color:#d1d1d6}

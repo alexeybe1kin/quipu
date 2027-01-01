@@ -5,6 +5,8 @@ import { useEffect, useState } from "react";
 import { getBackend } from "../core/backend";
 import type { ContactCandidate } from "../core/types";
 import { reason } from "../state/groupActions";
+import { groupPeople } from "../state/people";
+import { useStore } from "../state/store";
 import { PF, Pfb } from "./Icons";
 import { Face } from "./ContactSheet";
 
@@ -13,6 +15,7 @@ const SHOWN = 60;
 const pasted = (q: string) => /^[\d\s+().-]{7,}$/.test(q) || /(instagram\.com|tiktok\.com|wa\.me|whatsapp\.com)\//i.test(q) || /^@[\w.]+$/.test(q);
 
 export function LinkPicker({ user, who, onPick }: { user: string; who: string; onPick: (x: ContactCandidate) => void }) {
+  const s = useStore();
   const [all, setAll] = useState<ContactCandidate[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [q, setQ] = useState("");
@@ -36,7 +39,10 @@ export function LinkPicker({ user, who, onPick }: { user: string; who: string; o
     setBusy(false);
   }
   const low = text.toLowerCase();
-  const list = (all ?? []).filter(x => !low || lookUp || x.name.toLowerCase().includes(low));
+  /* People you know first; someone without a chat comes from an address book, so you know them. */
+  const strangers = new Set(groupPeople(s.chats, s.order).others.map(c => c.id));
+  const far = (x: ContactCandidate) => Number(!!x.chat && strangers.has(x.chat));
+  const list = (all ?? []).filter(x => !low || lookUp || x.name.toLowerCase().includes(low)).sort((a, b) => far(a) - far(b));
   const row = (x: ContactCandidate, key: string) => (
     <button key={key} className="srow" onClick={() => onPick(x)}>
       <Face photo={x.photo} name={x.name} cls="xs" />

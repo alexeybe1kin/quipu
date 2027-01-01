@@ -33,6 +33,8 @@ import { AddAppSheet } from "./AddAppSheet";
 import type { Platform } from "../core/types";
 
 const CLOSE_DRAG = 110;
+/** Sheets that are a list of people to pick from: full screen on phones. */
+const PICK = new Set<SheetState["k"]>(["new", "group", "list", "fwd", "savefor"]);
 
 /** "In Family, Judo" or "Family, Friends..." for the Add to list row. */
 function inLists(s: AppState, chat: string): string {
@@ -218,7 +220,7 @@ export function Sheets({ wide }: { wide: boolean }) {
   return (
     <>
       <div className={cx("scrim", phase)} onClick={closeSheet} />
-      <div ref={el} inert={phase === "out"} className="sheet glass" role="dialog" aria-modal="true" onPointerDown={onPointerDown}>
+      <div ref={el} inert={phase === "out"} className={cx("sheet glass", PICK.has(sheet.k) && "pick")} role="dialog" aria-modal="true" onPointerDown={onPointerDown}>
         <div key={key} className="sheet-in"><div className="grab" /><Body sh={sheet} leaving={phase === "out"} /></div>
       </div>
     </>

@@ -7,6 +7,7 @@ import { reason } from "../state/groupActions";
 import type { ReactNode } from "react";
 import { handleEmergency, openChat, openPage, setOffline } from "../state/actions";
 import { setPrio, toggleAi, toggleDndPass, toggleReceipts } from "../state/chatActions";
+import { groupPeople, inOrder } from "../state/people";
 import { chatById, cx, noReceipts } from "../state/selectors";
 import { useStore } from "../state/store";
 import type { ChatView } from "../state/store";
@@ -16,13 +17,12 @@ import { SRow, Toggle } from "./SRow";
 
 const SEARCH_MAX = 20;
 
-/** Chats matching a search, people before groups, at most SEARCH_MAX. */
+/** Chats matching a search, people you know first, at most SEARCH_MAX. */
 function useFind(q: string, skip: (c: ChatView) => boolean): ChatView[] {
-  const { chats } = useStore();
+  const { chats, order } = useStore();
   const n = q.trim().toLowerCase();
   if (!n) return [];
-  return chats.filter(c => !skip(c) && c.name.toLowerCase().includes(n))
-    .sort((a, b) => Number(!!a.group) - Number(!!b.group) || a.name.localeCompare(b.name)).slice(0, SEARCH_MAX);
+  return inOrder(groupPeople(chats, order)).filter(c => !skip(c) && c.name.toLowerCase().includes(n)).slice(0, SEARCH_MAX);
 }
 
 function PersonRow({ c, right, onClick }: { c: ChatView; right: ReactNode; onClick?: () => void }) {

@@ -9,6 +9,7 @@ import { ChatList } from "./ui/ChatList";
 import { AiScreen } from "./ui/AiScreen";
 import { Home } from "./ui/Home";
 import { FeedScreen, PhoneFeed } from "./ui/FeedScreen";
+import { refreshPhone } from "./state/contactList";
 import { listenForSaves } from "./state/feed";
 import { PaneSwitch } from "./ui/PaneSwitch";
 import { Logo } from "./ui/Logo";
@@ -36,7 +37,7 @@ export default function App() {
   useGlassLight();
   useEscape();
   const [conn, setConn] = useState(() => connState().k !== "ask"); // false: no server yet, the connect screen shows
-  useEffect(() => { if (conn) { void init(); void listenForSaves(); } }, [conn]);
+  useEffect(() => { if (conn) { void init(); void listenForSaves(); void refreshPhone(); } }, [conn]);
   /* Wide: Home, AI and Feed live in the right pane, not in the tab bar (e.g. after the window grows from phone width). */
   const inPane = s.tab === "home" || s.tab === "ai" || s.tab === "feed" ? s.tab : null;
   useEffect(() => { if (wide && inPane) setState({ pane: inPane, tab: "chats" }); }, [wide, inPane]);

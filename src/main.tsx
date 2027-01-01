@@ -14,6 +14,7 @@ import "./styles/chat.css";
 import "./styles/record.css";
 import "./styles/sheets.css";
 import "./styles/spage.css";
+import "./styles/people.css";
 import "./styles/motion.css";
 
 /* The SVG displacement filter (#lg in index.html) only works as a backdrop-filter in Chromium. */

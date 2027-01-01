@@ -1,6 +1,6 @@
 import type { Backend, FileOpts, VoiceOpts } from "./backend";
 import { showTestChats } from "./devMode";
-import type { ChatAbout, LookupState, DateNote, TypingPlan, SpeechConfig, Dictated, Heard, SavedSticker, StickerSearch, StickerTagStatus, BlockScope, Bridge, Chat, ChatListDef, Clip, Contact, MessageInfo, ContactCandidate, LoginStep, AppMe, AiChange, AiConfig, Gif, Me, Message, Modes, Platform, ServerEvent, ScamCheck, GuardResult, NewPerson, MatchAsk, RecapState, Saved, MatchSide, CheckState, KeyInfo, EmergencyEntry, StreakState } from "./types";
+import type { ChatAbout, LookupState, DateNote, TypingPlan, SpeechConfig, Dictated, Heard, SavedSticker, StickerSearch, StickerTagStatus, BlockScope, Bridge, Chat, ChatListDef, Clip, Contact, MessageInfo, ContactCandidate, SavedContact, LoginStep, AppMe, AiChange, AiConfig, Gif, Me, Message, Modes, Platform, ServerEvent, ScamCheck, GuardResult, NewPerson, MatchAsk, RecapState, Saved, MatchSide, CheckState, KeyInfo, EmergencyEntry, StreakState } from "./types";
 
 /**
  * Backend that talks to social-core, the Quipu server on the home machine (Raspberry Pi).
@@ -109,6 +109,8 @@ export function serverBackend(base: string, token?: string): Backend {
     contact: user => call<Contact>("GET", `/people/${id(user)}`).then(fixContact),
     setContact: (user, patch) => call<Contact>("PATCH", `/people/${id(user)}`, patch).then(fixContact),
     setAccountMute: (user, account, muted) => call<Contact>("PATCH", `/people/${id(user)}/accounts/${id(account)}`, { muted }).then(fixContact),
+    savedContacts: () => call<SavedContact[]>("GET", "/contacts").then(l => l.map(x => ({ ...x, photo: abs(x.photo) }))),
+    setPhoneContacts: contacts => call<void>("PUT", "/contacts/phone", { contacts }),
     linkCandidates: user => call<ContactCandidate[]>("GET", `/people/${id(user)}/candidates`).then(l => l.map(x => ({ ...x, photo: abs(x.photo) }))),
     findPerson: (q, pf) => call<ContactCandidate>("POST", "/people/find", { q, pf }).then(x => ({ ...x, photo: abs(x.photo) })),
     startChat: (user, other) => call<Chat>("POST", `/people/${id(user)}/chat`, { other }).then(fixChat),

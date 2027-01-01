@@ -3,6 +3,8 @@
 //! layer; the core keeps the on-device cache so the app opens instantly and searches offline.
 
 mod cache;
+#[cfg(target_os = "android")]
+mod contacts;
 #[cfg(not(target_os = "ios"))]
 mod feed;
 #[cfg(any(target_os = "android", test))]
@@ -94,7 +96,7 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
     use gallery::phone::*;
     tauri::generate_handler![
         cache_save, cache_load, cache_search, push_service, gallery_access, gallery_ask, gallery_shots, gallery_albums, gallery_read,
-        feed_show, feed_hide, feed_site, feed_save, feed_back
+        feed_show, feed_hide, feed_site, feed_save, feed_back, contacts::phone_contacts
     ]
 }
 
@@ -117,6 +119,9 @@ pub fn run() {
     // TikTok and Instagram in a WebView of their own, for the Feed tab.
     #[cfg(target_os = "android")]
     let builder = builder.plugin(feed::phone::init());
+    // The phone's address book, read only after the owner asks for it.
+    #[cfg(target_os = "android")]
+    let builder = builder.plugin(contacts::init());
     builder
         .setup(|app| {
             let dir = app.path().app_data_dir()?;

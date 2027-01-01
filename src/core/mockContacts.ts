@@ -1,9 +1,9 @@
 /* Mock contacts: one person with accounts on several apps, finding someone by user name or number, and starting a
    chat with them. Kept in memory like the rest of the sample data. */
 import type { Backend } from "./backend";
-import type { Chat, Contact, ContactAccount, ContactCandidate, Platform } from "./types";
+import type { Chat, Contact, ContactAccount, ContactCandidate, Platform, SavedContact } from "./types";
 
-type ContactCalls = Pick<Backend, "dmWith" | "contact" | "setContact" | "setAccountMute" | "findPerson" | "linkCandidates" | "link" | "unlink" | "startChat">;
+type ContactCalls = Pick<Backend, "dmWith" | "contact" | "setContact" | "setAccountMute" | "findPerson" | "linkCandidates" | "link" | "unlink" | "startChat" | "savedContacts" | "setPhoneContacts">;
 interface Sample { chats: () => Chat[]; add: (c: Chat) => void }
 
 const PREFIX: Record<Platform, string> = { wa: "whatsapp", ig: "instagram", tg: "telegram", tt: "tiktok", mx: "matrix" };
@@ -12,12 +12,17 @@ const appOf = (user: string) => (Object.keys(PREFIX) as Platform[]).find(p => us
 const idOf = (user: string) => user.slice(user.indexOf("_") + 1).split(":")[0];
 const refuse = (why: string) => new Error(`POST /people/find failed: 400 ${why}`);
 
+/** In WhatsApp's address book, never written to. */
+const NO_CHAT: SavedContact[] = ["Aki", "Ben 🏋️", "Yael"].map((name, i) => ({ name, pf: "wa", user: sampleUser("wa", `44770090010${i}`), phone: `+44770090010${i}` }));
+
 export function mockContacts({ chats, add }: Sample): ContactCalls {
   /** Accounts linked by hand, as groups of ids; anyone not in a group is their own person. */
   let groups: string[][] = [];
   const names: Record<string, string> = {};
   const mutes: Record<string, boolean | null> = {};
   const people: Record<string, { name?: string; muted?: boolean }> = {}; // by the group's first account
+
+  let phone: { name: string; phone: string }[] = [];
 
   const chatOf = (user: string) => chats().find(c => !c.group && c.peer === user);
   const groupOf = (user: string) => groups.find(g => g.includes(user)) ?? [user];
@@ -53,6 +58,12 @@ export function mockContacts({ chats, add }: Sample): ContactCalls {
     },
     linkCandidates: async user => chats().filter(c => !c.group && c.peer && !groupOf(user).includes(c.peer))
       .map((c): ContactCandidate => ({ user: c.peer!, pf: c.pf, name: c.name, photo: c.photo, chat: c.id })),
+    savedContacts: async () => [
+      ...chats().filter(c => c.saved).map((c): SavedContact => ({ name: c.name, pf: c.pf, user: c.peer, photo: c.photo, chat: c.id })),
+      ...NO_CHAT.map((x): SavedContact => { const chat = chatOf(x.user!)?.id; names[x.user!] = x.name; return { ...x, chat }; }),
+      ...phone.map(p => ({ ...p, chat: chatOf(sampleUser("wa", p.phone.slice(1)))?.id })),
+    ],
+    setPhoneContacts: async l => { phone = l; },
     link: async (user, other) => { link(user, other); return contact(user); },
     unlink: async account => { groups = groups.map(g => g.filter(u => u !== account)).filter(g => g.length > 1); },
     startChat: async (user, other) => {
