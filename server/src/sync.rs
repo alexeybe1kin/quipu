@@ -20,7 +20,7 @@ const SLOW_BATCH: Duration = Duration::from_millis(300);
 /// Rooms whose name, photo or members changed: refreshed in the background, so messages never wait
 /// for it (a bridge renaming contacts sends a state change every second or so).
 #[derive(Default)]
-pub struct Refresher { rooms: Mutex<HashSet<String>>, wake: tokio::sync::Notify }
+pub struct Refresher { rooms: Mutex<HashSet<String>>, pub(crate) wake: tokio::sync::Notify }
 
 /// Changes that arrive together (a bridge sets a room up in a burst) are refreshed once.
 const REFRESH_GATHER: Duration = Duration::from_millis(1500);
@@ -270,7 +270,7 @@ fn receipts(app: &App, room: &str, content: &Value) {
 
 /// Reads a room's state: its name, avatar and members, whether it is a group, and which member is the
 /// owner's own bridged account. Names come from m.room.name, or else the other people in it.
-async fn refresh_room(app: &App, room: &str) -> Result<(), String> {
+pub(crate) async fn refresh_room(app: &App, room: &str) -> Result<(), String> {
     let state = app.mx.state(room).await.map_err(|e| e.to_string())?;
     let own = app.bridges.own_puppets().await;
     let mut members = Vec::new();

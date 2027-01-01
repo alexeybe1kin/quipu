@@ -25,8 +25,11 @@ export interface Backend {
   /** An account's own mute; null follows the person. */
   setAccountMute(user: string, account: string, muted: boolean | null): Promise<Contact>;
   linkCandidates(user: string): Promise<ContactCandidate[]>;
-  /** The person a pasted phone number or profile link points at, looked up on that app. */
-  findPerson(q: string): Promise<ContactCandidate>;
+  /** The person a pasted phone number or profile link points at, looked up on that app. With `pf`, `q` is their
+   *  user name or number on that app. */
+  findPerson(q: string, pf?: Platform): Promise<ContactCandidate>;
+  /** Your chat with the account `other` (made on its app if there is none; nothing is sent), now linked to `user`. */
+  startChat(user: string, other: string): Promise<Chat>;
   link(user: string, other: string): Promise<Contact>;
   unlink(account: string): Promise<void>;
   /** `typing`: the other person sees you typing for that long before it goes out. */

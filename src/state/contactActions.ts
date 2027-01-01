@@ -2,7 +2,11 @@
 import { useEffect, useState } from "react";
 import { getBackend } from "../core/backend";
 import { openViewer } from "./msgActions";
-import { openChat, openSheet, toast } from "./actions";
+import type { ContactCandidate } from "../core/types";
+import { PF } from "../ui/Icons";
+import { openChat, openSheet, putChat, toast } from "./actions";
+import { getState, setState } from "./store";
+import type { ChatView } from "./store";
 
 /** Tapping a name in a group: your one-to-one chat with them, if you have one. */
 export async function openDmWith(user: string, name: string): Promise<void> {
@@ -13,6 +17,18 @@ export async function openDmWith(user: string, name: string): Promise<void> {
   } catch {
     toast("Couldn't reach your server");
   }
+}
+
+/** Opens your chat with this person's account on another app (made if there is none) and links it to the contact.
+ *  The unsent text comes along. If the sheet was closed meanwhile, the chat is only announced. */
+export async function talkOn(c: ChatView, x: ContactCandidate): Promise<void> {
+  const chat = await (await getBackend()).startChat(c.peer ?? "", x.user);
+  putChat(chat);
+  const s = getState();
+  if (s.sheet?.k !== "addapp" || s.sheet.id !== c.id) { toast(`${c.name}'s ${PF[x.pf].name} chat is ready`); return; }
+  openChat(chat.id);
+  if (s.draft) setState({ draft: s.draft });
+  toast(`Now writing on ${PF[x.pf].name}`);
 }
 
 export const openContact = (user: string) => openSheet("contact", user);
