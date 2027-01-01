@@ -5,6 +5,8 @@ mod api;
 mod archive;
 mod block;
 mod bridges;
+mod calls;
+mod identity;
 mod lists;
 mod lookup;
 mod maigret;

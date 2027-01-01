@@ -58,6 +58,9 @@ export interface Reaction { k: string; n: number; me?: boolean }
 export interface PollOpt { id: string; t: string; n: number; me?: boolean; who?: string[] } // who: voters, "You" first
 export interface Poll { q: string; opts: PollOpt[]; multi?: boolean; voters: number; old?: boolean } // old: arrived as text, no votes here
 
+/** A phone call as the app reported it. Absent fields: that app does not say (WhatsApp only says a call came in). */
+export interface Call { kind?: "voice" | "video"; end?: "missed" | "declined" | "ended"; secs?: number }
+
 export interface Message {
   id: string;
   at: string;          // display time from the server ("08:30", "Wed", "Tomorrow 09:00")
@@ -77,12 +80,13 @@ export interface Message {
   uid?: string;        // groups: the sender's account id (tap the name to open your chat with them)
   face?: string;       // groups: the sender's photo
   poll?: Poll;
+  call?: Call;         // a phone call in the other app: drawn as a card, `t` keeps the app's own words
   was?: string[];      // earlier versions of an edited message, oldest first
   edited?: boolean;
   tags?: MsgTag[];     // people tagged in the text: a chip with their photo and name replaces `label`
   fwd?: boolean;       // forwarded on the platform: a small "Forwarded" label above the content
   deleted?: boolean;   // deleted by the sender: show "This message was deleted"
-  notice?: boolean;    // a line from the app itself (missed call, "media will load soon"), not from a person
+  notice?: boolean;    // a line from the app itself (someone joined, "media will load soon"), not from a person
 }
 
 export interface Chat {

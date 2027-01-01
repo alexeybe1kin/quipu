@@ -8,7 +8,7 @@
 import { currentConn } from "../core/conn";
 import type { Message } from "../core/types";
 import { getBackend } from "../core/backend";
-import { KIND_LABEL } from "../ui/format";
+import { KIND_LABEL, callTitle } from "../ui/format";
 import { openChat, toast } from "./actions";
 import { getState, setState } from "./store";
 import type { AppState, ChatView } from "./store";
@@ -125,7 +125,7 @@ export function shouldNotify(c: ChatView, m: Message, s: AppState): boolean {
 }
 
 function preview(m: Message): string {
-  const t = m.t || (m.poll ? `Poll: ${m.poll.q}` : m.media ? KIND_LABEL[m.media.kind] : "New message");
+  const t = (m.call ? callTitle(m) : m.t) || (m.poll ? `Poll: ${m.poll.q}` : m.media ? KIND_LABEL[m.media.kind] : "New message");
   return t.length > 140 ? `${t.slice(0, 139)}…` : t;
 }
 

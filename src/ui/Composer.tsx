@@ -29,7 +29,7 @@ import { PollForm } from "./PollForm";
 import { DraftTranslate } from "./DraftTranslate";
 import { StickerHints } from "./StickerHints";
 import { cancelReply, replyTarget } from "../state/msgActions";
-import { KIND_LABEL } from "./format";
+import { KIND_LABEL, callTitle } from "./format";
 import { savedFor, useSaved } from "../state/savedActions";
 import { noteTyping, stopLive } from "../state/typing";
 import { leaveRec, useRecPhase } from "../state/recorder";
@@ -40,7 +40,7 @@ function ReplyBar({ c }: { c: ChatView }) {
   const r = replyTarget();
   if (!r) return null;
   const who = r.me ? "You" : r.who || c.name;
-  const line = r.deleted ? "This message was deleted" : r.t || (r.media ? KIND_LABEL[r.media.kind] : "");
+  const line = r.deleted ? "This message was deleted" : r.call ? callTitle(r) : r.t || (r.media ? KIND_LABEL[r.media.kind] : "");
   return (
     <div className="rbar glass">
       <Icon n="reply" c="s20" />

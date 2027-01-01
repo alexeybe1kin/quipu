@@ -1,0 +1,15 @@
+/* A call in the chat (CallCard.tsx). The bubble is the card; the time sits in its bottom right corner. */
+.call{display:flex;align-items:flex-end;gap:14px}
+.call-t{display:flex;align-items:center;gap:12px;min-width:0;text-align:left;border-radius:14px}
+button.call-t::before{content:"";position:absolute;inset:0;border-radius:inherit} /* the whole bubble is the target */
+.call-ic{width:48px;height:48px;border-radius:50%;flex:none;display:grid;place-items:center;background:rgba(255,255,255,.1);color:#aeaeb2}
+.call-ic.miss{color:var(--red-t)}
+.call-b{display:flex;flex-direction:column;min-width:0;line-height:21px;white-space:nowrap}
+.call-b>*{overflow:hidden;text-overflow:ellipsis}
+.call-b b{font-weight:600}
+.call-s{font-size:15px;color:var(--text-2)}
+.m.me .call-s{color:var(--own-meta)}
+.m .call .meta{float:none;flex:none;margin:0 0 -3px}
+@media (hover:hover){button.call-t:hover .call-ic{background:rgba(255,255,255,.16)}}
+/* A group row is as wide as its content, so a max-width in % would cut the card short. */
+.mw.from .m:has(>.call){width:max-content;max-width:min(20rem,75vw)}

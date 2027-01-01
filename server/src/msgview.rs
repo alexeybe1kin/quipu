@@ -57,12 +57,15 @@ pub fn build(r: &Row, cx: &Ctx) -> Message {
     m.was = r.history.iter().filter(|h| !h.starts_with(UNREAD_NOTICE))
         .map(|h| unforward(&shown_text(&strip_reply_fallback(h))).1).collect();
     let Some(c) = &r.content else { m.t = r.body.clone(); return m };
-    m.notice = c["msgtype"] == "m.notice";
+    m.call = crate::calls::of(c, &r.body);
+    m.notice = c["msgtype"] == "m.notice" && m.call.is_none();
     m.media = media(c, cx.signer);
     let text = if m.media.is_some() { shown_text(&caption(c)) } else { shown_text(&strip_reply_fallback(&r.body)) };
     (m.fwd, m.t) = unforward(&text);
     m.tags = crate::tags::of(c, &m.t, cx.names, cx.people, cx.photos, cx.signer);
     // The bridge re-sends a photo or file as an edit when it fetches it again; only a changed text is an edit.
+    // A call whose outcome came later is not an edited text either.
+    if m.call.is_some() { m.was.clear() }
     m.edited = r.edited && !m.was.is_empty();
     m.preview = preview(c, cx.signer);
     m.clip = crate::clips::first_clip(&m.t).or_else(|| m.preview.as_ref().and_then(|p| crate::clips::clip_url(&p.url)));
@@ -81,6 +84,9 @@ pub fn name_of(user: &str, names: &HashMap<String, String>) -> String {
 fn reply_ref(t: &Row, names: &HashMap<String, String>) -> ReplyRef {
     let who = Some(if t.me { "You".to_string() } else { name_of(&t.sender, names) });
     if t.deleted { return ReplyRef { id: t.id.clone(), who, t: "Deleted message".into(), kind: None } }
+    if let Some(call) = t.content.as_ref().and_then(|c| crate::calls::of(c, &t.body)) {
+        return ReplyRef { id: t.id.clone(), who, t: call.label(), kind: None }
+    }
     let (text, kind) = match &t.content {
         Some(c) => match media_kind(c) {
             Some(k) => (shown_text(&caption(c)), Some(k)),
@@ -184,6 +190,10 @@ mod tests {
             "com.beeper.linkpreviews": [{ "matched_url": "https://x.y", "og:title": "X" }] })), &cx);
         assert_eq!(link.preview.unwrap().title.as_deref(), Some("X"));
         let sticker = build(&row(json!({ "_t": "m.sticker", "body": "smile", "url": "mxc://h/s" })), &cx);
+        let mut rung = row(json!({ "msgtype": "m.text", "body": "Missed voice call", "com.beeper.action_message": { "type": "call", "call_type": "voice" } }));
+        (rung.edited, rung.history) = (true, vec!["Incoming voice call. Use the WhatsApp app to answer.".into()]);
+        let rung = build(&rung, &cx);
+        assert_eq!((rung.call.unwrap().end, rung.edited, rung.was.len()), (Some("missed"), false, 0));
         let gif = build(&row(json!({ "msgtype": "m.video", "body": "GIF", "url": "mxc://h/g", "info": { "fi.mau.gif": true } })), &cx);
         assert_eq!(gif.media.unwrap().kind, "gif");
         assert_eq!((sticker.media.unwrap().kind, sticker.t.as_str()), ("sticker", ""));
