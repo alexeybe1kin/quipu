@@ -34,8 +34,8 @@ export function cycleSuggestion(): boolean {
 export function send(): void {
   const s = getState(), c = openOne();
   if (!c) return;
-  if (!s.draft) { toast("Type a message, or tap the microphone and talk"); return; }
-  const text = s.draft, pf = c.cur || c.pf, replyTo = s.replyTo ?? undefined;
+  if (!s.draft.trim()) { toast("Type a message, or tap the microphone and talk"); return; }
+  const text = s.draft.trim(), pf = c.cur || c.pf, replyTo = s.replyTo ?? undefined;
   updateChat(c.id, x => ({ ...x, flag: x.flag === "em" ? x.flag : undefined, suggest: undefined, typing: false, peeked: false }));
   setState({ draft: "", peek: null, replyTo: null });
   call(b => b.send(c.id, text, pf, replyTo).then(m => updateChat(c.id, x => appendFresh(x, m))));

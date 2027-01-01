@@ -137,9 +137,10 @@ async fn remove_favorite(State(app): State<Arc<App>>, Path(gif): Path<String>) -
 /* ---------- Sending ---------- */
 
 #[derive(Deserialize)]
-struct SendBody { id: String, #[serde(default)] title: String }
+#[serde(rename_all = "camelCase")]
+struct SendBody { id: String, #[serde(default)] title: String, reply_to: Option<String> }
 
-/// `POST /v1/chats/{id}/gif {id, title}`: a sticker where the app has stickers, else a looping video.
+/// `POST /v1/chats/{id}/gif {id, title, replyTo?}`: a sticker where the app has stickers, else a looping video.
 async fn send(State(app): State<Arc<App>>, Path(room): Path<String>, Json(b): Json<SendBody>) -> Res<Json<crate::model::Message>> {
     if !valid_id(&b.id) { return Err(bad("Unknown GIF")) }
     if !app.store().has_room(&room).map_err(internal)? { return Err((StatusCode::NOT_FOUND, "No such chat".into())) }
@@ -160,6 +161,7 @@ async fn send(State(app): State<Arc<App>>, Path(room): Path<String>, Json(b): Js
             "info": { "mimetype": "video/mp4", "size": size, "fi.mau.gif": true, "fi.mau.loop": true,
                 "fi.mau.autoplay": true, "fi.mau.hide_controls": true, "fi.mau.no_audio": true } }))
     };
+    let content = crate::matrix::answering(content, b.reply_to.as_deref());
     let event = app.mx.send(&room, kind, &content).await.map_err(giphy_down)?;
     let mut stored = content;
     if kind == "m.sticker" { stored["_t"] = json!("m.sticker") } // how stored events remember they are stickers

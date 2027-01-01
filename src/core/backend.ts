@@ -89,7 +89,7 @@ export interface Backend {
   gifFavorites(): Promise<Gif[]>;
   addGifFavorite(g: Gif): Promise<Gif[]>;
   removeGifFavorite(id: string): Promise<Gif[]>;
-  sendGif(chatId: string, id: string, title: string): Promise<Message>;
+  sendGif(chatId: string, id: string, title: string, replyTo?: string): Promise<Message>;
   /** The owner's tags per chat id, and replacing one chat's tags (answers them as kept). */
   chatTags(): Promise<Record<string, string[]>>;
   setChatTags(chatId: string, tags: string[]): Promise<string[]>;
@@ -109,10 +109,10 @@ export interface Backend {
   savedStickers(): Promise<SavedSticker[]>;
   /** Stickers people sent in your chats (the most sent first); send one by its message. */
   seenStickers(): Promise<SavedSticker[]>;
-  sendSeenSticker(chatId: string, msgId: string, pf?: Platform): Promise<Message>;
+  sendSeenSticker(chatId: string, msgId: string, pf?: Platform, replyTo?: string): Promise<Message>;
   saveSticker(msgId: string): Promise<SavedSticker[]>;
   removeSavedSticker(id: string): Promise<SavedSticker[]>;
-  sendSavedSticker(chatId: string, id: string, pf?: Platform): Promise<Message>;
+  sendSavedSticker(chatId: string, id: string, pf?: Platform, replyTo?: string): Promise<Message>;
   /** Sends a photo, video, audio or any other file into a chat (the attach button). */
   sendFile(chatId: string, file: Blob, opts: FileOpts): Promise<Message>;
   /** Sends a new poll into a chat; `multi` lets people pick several options. */
@@ -177,7 +177,7 @@ let current: Backend | null = null;
 
 /** A server (typed on this device, or the one this build came with: core/conn.ts) -> server backend, otherwise the mock. */
 /** What goes with a sent file: its name, a caption, a picture's size, and the app to send through. */
-export interface FileOpts { name: string; text?: string; w?: number; h?: number; pf?: Platform }
+export interface FileOpts { name: string; text?: string; w?: number; h?: number; pf?: Platform; replyTo?: string }
 
 export async function getBackend(): Promise<Backend> {
   if (current) return current;

@@ -109,7 +109,7 @@ export function openChat(id: string, peek = false): void {
   const s = getState(), c = chatById(s, id);
   if (!c) return;
   const asPeek = peek || held(c, s);
-  setState({ open: id, sheet: null, draft: "", replyTo: null, msgMenu: null, pfMenu: false, peek: asPeek ? id : null, tab: isWide() ? s.tab : "chats" });
+  setState({ open: id, sheet: null, draft: "", replyTo: null, msgMenu: null, pfMenu: false, peek: asPeek ? id : null, ...(isWide() ? {} : { tab: "chats", base: "chats" }) });
   updateChat(id, x => ({ ...x, unread: 0, peeked: asPeek ? true : x.peeked }));
   if (c.unread) call(b => b.markRead(id, !asPeek));
 }
@@ -127,10 +127,12 @@ export function sendSeen(): void {
   toast(`${c.name} now sees that you read it`);
 }
 export const back = () => setState({ open: null, peek: null, replyTo: null, msgMenu: null });
-export const goTab = (t: Tab) => setState(s => ({ tab: t, open: isWide() ? s.open : null }));
+export const goTab = (t: Tab) => setState(s => ({ tab: t, open: isWide() ? s.open : null, ...(t === "home" || t === "chats" ? { base: t } : {}) }));
+/** Phones: from AI, Settings or Profile back to Home or Chats, whichever they were opened from. */
+export const goBase = () => goTab(getState().base);
 /** Wide screens: shows Home or AI in the right pane (closing the open chat). */
 export const goPane = (p: Pane) => setState({ pane: p, open: null, peek: null, replyTo: null, msgMenu: null });
-/** Opens AI: the right pane on wide screens, the AI tab on phones. */
+/** Opens AI: the right pane on wide screens, the AI screen on phones. */
 export const showAi = () => (isWide() ? goPane("ai") : goTab("ai"));
 export const setFolder = (f: Folder) => setState({ folder: f });
 /** Switches one app on or off in the filter row; switching off the last one turns every app back on. */

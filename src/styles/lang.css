@@ -10,4 +10,4 @@ button.lng-row:focus-visible,.lng-x:focus-visible,.lng-back:focus-visible{outlin
 .lng-val{color:var(--text-2);font-size:15px;flex:none}
 .lng-back{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 6px;margin:0 0 6px;color:var(--text);font-size:16px;font-weight:500}
 .lng-srch{margin:0 0 10px}
-.lng-list{max-height:min(56vh,520px);overflow-y:auto}
+.lng-list{max-height:min(calc(56vh/var(--ui)),520px);overflow-y:auto}

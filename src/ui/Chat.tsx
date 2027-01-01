@@ -13,7 +13,6 @@ import { MsgMenu } from "./MsgMenu";
 import { Thread } from "./Thread";
 import { Emo } from "./Emoji";
 import { CheckCard } from "./CheckSheet";
-import { useGuard } from "../state/guardActions";
 
 function Cards({ c }: { c: ChatView }) {
   if (c.flag === "new") return (
@@ -58,18 +57,16 @@ export function Chat({ c }: { c: ChatView }) {
   const pin = isEm(c, s) ? "em" : s.peek === c.id ? "peek" : c.streak ? "streak" : null;
   const sug = !c.sugOff && !!c.suggest && !s.draft;
   const cur = c.cur || c.pf;
-  const status = c.typing ? "typing…" : c.group ? `${PF[c.pf].name} group` : multi ? `on ${pfsOf(c).map(p => PF[p].name).join(" and ")}`
-    : `${PF[c.pf].name} · ${held(c, s) ? "read receipts held" : "last seen recently"}`;
+  const status = c.typing ? "typing…" : c.group ? "Group" : multi ? `on ${pfsOf(c).map(p => PF[p].name).join(" and ")}`
+    : held(c, s) ? "read receipts held" : "last seen recently"; // the photo's badge already says which app
   const careful = !c.group && c.trust === "careful" && !c.typing;
-  const guard = useGuard(c.id, s.draft);
-  const guarding = !!guard && !guard.checking;
   useLayoutEffect(() => {
     const t = thread.current;
     if (t) t.scrollTop = t.scrollHeight;
-  }, [c.msgs.length, c.typing, pin, c.flag, s.replyTo, guarding]);
+  }, [c.msgs.length, c.typing, pin, c.flag]);
   return (
     <>
-      <div ref={thread} className={cx("thread", pin && "pinned", sug && "sug", s.replyTo && "replying", guarding && "guarding")} id="thread">
+      <div ref={thread} className={cx("thread", pin && "pinned", sug && "sug")} id="thread">
         <div className="msgs"><Thread c={c} /><CheckCard c={c} /><Cards c={c} /></div>
       </div>
       <div className="ctop">

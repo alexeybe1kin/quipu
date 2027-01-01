@@ -1,6 +1,7 @@
 /* Touch gestures on one message: hold opens the menu at the finger; a swipe to the right starts a reply. */
 import { useRef } from "react";
 import type { PointerEvent as RPointerEvent } from "react";
+import { toCss } from "../state/uiSize";
 
 const HOLD_MS = 480;
 const SLOP = 10;
@@ -40,7 +41,7 @@ export function useMsgGesture(onHold: (x: number, y: number) => void, onReply: (
       const was = d.dx;
       d.dx = Math.max(0, dx);
       const off = d.dx < LIMIT ? d.dx : LIMIT + (d.dx - LIMIT) * RESIST;
-      d.el.style.transform = `translateX(${off}px)`;
+      d.el.style.transform = `translateX(${toCss(off)}px)`;
       d.el.style.setProperty("--sw", String(Math.min(1, d.dx / SWIPE)));
       if (was <= SWIPE && d.dx > SWIPE) navigator.vibrate?.(8);
     };

@@ -4,6 +4,7 @@ import { REACH, cx, isDown } from "../state/selectors";
 import { useStore } from "../state/store";
 import { setPhotoFrom, removePhoto } from "../state/profileActions";
 import { MyPhoto } from "./Avatar";
+import { BackToBase } from "./HeadNav";
 import { Icon, PF_KEYS, Pfb } from "./Icons";
 import { Toggle } from "./SRow";
 
@@ -13,7 +14,7 @@ export function Profile() {
   const modes = () => openSheet("modes");
   return (
     <div className="scroll">
-      <header className="ph"><span className="sp" /><span /><button className="gc glass press" aria-label="More" onClick={() => openSheet("memenu")}><Icon n="more" /></button></header>
+      <header className="ph"><BackToBase /><span /><button className="gc glass press" aria-label="More" onClick={() => openSheet("memenu")}><Icon n="more" /></button></header>
       <div className="prof">
         <label className="myph-pick press" aria-label="Change your photo">
           <MyPhoto cls="big" /><span className="myph-cam"><Icon n="camera" c="s18" /></span>
