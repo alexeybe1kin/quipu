@@ -205,7 +205,7 @@ class FeedPlugin(private val activity: Activity) : Plugin(activity) {
         if (forgetHistory) { forgetHistory = false; v.clearHistory() }
       }
 
-      /** The feed's own process was ended (little memory, or a crash): drop the view, or Android ends Quipu too. */
+      /** The process that draws the sites ended (little memory, or a crash): drop the view, so the feed opens afresh. */
       override fun onRenderProcessGone(v: WebView, detail: RenderProcessGoneDetail): Boolean {
         if (v === feed) drop()
         return true
