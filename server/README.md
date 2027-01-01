@@ -115,6 +115,7 @@ src/matrix.rs   the Matrix client calls social-core uses
 src/bridges.rs  bridge status and QR login through the bridges' provisioning API
 src/store.rs    SQLite: rooms, messages, settings, scheduled messages
 src/model.rs    wire shapes, matching src/core/types.ts in the app
+src/start_chat.rs  opens a chat with a contact on an app they had none on
 src/when.rs     time labels and schedule parsing
 dev/            local Matrix server (compose.yml) and the Maya test helper
 ```
