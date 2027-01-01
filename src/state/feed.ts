@@ -1,6 +1,7 @@
-/* The Feed tab (desktop app): TikTok or Instagram in a webview over the right pane (src-tauri/src/feed.rs), and
-   the daily time limit. You pick the day's limit when you open the feed; time counts only while the feed is on
+/* The Feed tab (desktop and Android apps): TikTok or Instagram in a webview laid over its box (src-tauri/src/feed.rs),
+   and the daily time limit. You pick the day's limit when you open the feed; time counts only while the feed is on
    screen and not paused; the limit can change while time is left, and once it is used up it is closed until tomorrow. */
+import { inTauri, invoke } from "../core/native";
 import { openSheet } from "./actions";
 
 /** The day's limit, in minutes, to pick from. */
@@ -10,18 +11,26 @@ const MIN_MS = 60_000;
 const KEY = "quipu.feedTime";
 const LAST_KEY = "quipu.feedLimit";
 
-export const feedSupported = (): boolean =>
-  typeof window !== "undefined" && "__TAURI_INTERNALS__" in window && !/android|iphone|ipad/i.test(navigator.userAgent);
+export const feedSupported = (): boolean => inTauri() && !/iphone|ipad/i.test(navigator.userAgent);
+const onAndroid = (): boolean => /android/i.test(navigator.userAgent);
 
-async function invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
-  const core = await import("@tauri-apps/api/core");
-  return core.invoke<T>(cmd, args);
+let site = 0; // the webview outlives the Feed screen, so which site it is on is kept here
+export const feedSite = (): number => site;
+
+/** Lays the feed over `r` (screen pixels). Android takes the box in parts of the page, the desktop in pixels. */
+export function showFeed(r: DOMRect): Promise<unknown> {
+  const [w, h] = onAndroid() ? [window.innerWidth, window.innerHeight] : [1, 1];
+  return invoke("feed_show", { site, x: r.left / w, y: r.top / h, w: r.width / w, h: r.height / h });
+}
+export const hideFeed = (): Promise<unknown> => (feedSupported() ? invoke("feed_hide").catch(() => undefined) : Promise.resolve());
+
+export function setFeedSite(n: number): void {
+  site = n;
+  void invoke("feed_site", { site }).catch(() => undefined); // not open yet: it opens on this site
 }
 
-export interface Box { x: number; y: number; w: number; h: number }
-export const showFeed = (site: number, b: Box) => invoke<void>("feed_show", { site, ...b });
-export const hideFeed = () => (feedSupported() ? invoke<void>("feed_hide").catch(() => undefined) : Promise.resolve());
-export const feedSite = (site: number) => invoke<void>("feed_site", { site });
+/** The phone's Back inside the feed; false when there is nothing to go back to. */
+export const feedBack = async (): Promise<boolean> => (await invoke<boolean>("feed_back").catch(() => false)) ?? false;
 
 const today = () => new Date().toLocaleDateString("en-CA");
 
@@ -71,13 +80,17 @@ export function setLimitToday(min: number): boolean {
 }
 
 let listening = false;
-/** "Save for…" in the feed: open the person picker with that video's link. */
+const saveFor = (link: string) => openSheet("savefor", undefined, link);
+/** Desktop: "Save for…" in the feed arrives as an event with that video's link. */
 export async function listenForSaves(): Promise<void> {
-  if (listening || !feedSupported()) return;
+  if (listening || !feedSupported() || onAndroid()) return;
   listening = true;
   const { listen } = await import("@tauri-apps/api/event");
-  await listen<string>("feed-save", e => { if (typeof e.payload === "string") openSheet("savefor", undefined, e.payload); });
+  await listen<string>("feed-save", e => { if (typeof e.payload === "string") saveFor(e.payload); });
 }
 
-/** Quipu's "Save for…" button: the feed answers with the video on screen (then the person picker opens). */
-export const saveFromFeed = () => invoke<void>("feed_save");
+/** Quipu's "Save for…" button: the person picker opens with the video on screen (Android answers with its link at once). */
+export async function saveFromFeed(): Promise<void> {
+  const link = await invoke<string | null>("feed_save").catch(() => null);
+  if (link) saveFor(link);
+}

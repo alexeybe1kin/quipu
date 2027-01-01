@@ -7,7 +7,7 @@ import { Chat } from "./ui/Chat";
 import { ChatList } from "./ui/ChatList";
 import { AiScreen } from "./ui/AiScreen";
 import { Home } from "./ui/Home";
-import { FeedScreen } from "./ui/FeedScreen";
+import { FeedScreen, PhoneFeed } from "./ui/FeedScreen";
 import { listenForSaves } from "./state/feed";
 import { PaneSwitch } from "./ui/PaneSwitch";
 import { Logo } from "./ui/Logo";
@@ -32,15 +32,16 @@ export default function App() {
   useEscape();
   const [conn, setConn] = useState(() => connState().k !== "ask"); // false: no server yet, the connect screen shows
   useEffect(() => { if (conn) { void init(); void listenForSaves(); } }, [conn]);
-  /* Wide: Home and AI live in the right pane, not in the tab bar (e.g. after the window grows from phone width). */
-  useEffect(() => { if (wide && (s.tab === "home" || s.tab === "ai")) setState({ pane: s.tab, tab: "chats" }); }, [wide, s.tab]);
+  /* Wide: Home, AI and Feed live in the right pane, not in the tab bar (e.g. after the window grows from phone width). */
+  const inPane = s.tab === "home" || s.tab === "ai" || s.tab === "feed" ? s.tab : null;
+  useEffect(() => { if (wide && inPane) setState({ pane: inPane, tab: "chats" }); }, [wide, inPane]);
 
-  const tab = wide && (s.tab === "home" || s.tab === "ai") ? "chats" : s.tab;
+  const tab = wide && inPane ? "chats" : s.tab;
   const c = chatById(s, s.open);
   if (!conn) return <ServerGate onDone={() => setConn(true)} onDemo={() => { pickDemo(); setConn(true); }} />;
   if (!s.ready) return <div className="boot" role="status" aria-label="Opening Quipu"><Logo size={72} /></div>;
   const screen = tab === "chats" ? <ChatList /> : tab === "home" ? <Home inPane={false} /> : tab === "ai" ? <AiScreen inPane={false} />
-    : tab === "settings" ? (s.page && !wide ? <SettingsPage wide={false} /> : <Settings />) : <Profile />;
+    : tab === "feed" ? <PhoneFeed /> : tab === "settings" ? (s.page && !wide ? <SettingsPage wide={false} /> : <Settings />) : <Profile />;
   const pane = <><PaneSwitch pane={s.pane} />{s.pane === "ai" ? <AiScreen inPane /> : s.pane === "feed" ? <FeedScreen /> : <Home inPane />}</>;
   return (
     <>
