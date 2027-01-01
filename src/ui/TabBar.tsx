@@ -1,4 +1,5 @@
-/* Floating glass tab bar with the sliding liquid indicator. Phones: Home, Chats, AI, Settings, Profile. Wide screens: the bar
+/* Floating glass tab bar with the sliding liquid indicator. Phones: Home and Chats (the rest is in
+   the page headers, HeadNav); on AI, Settings and Profile the one they were opened from stays lit. Wide screens: the bar
    belongs to the left pane (Chats, Settings, Profile); Home and AI switch in the right pane (PaneSwitch). */
 import { useEffect, useLayoutEffect, useRef } from "react";
 import type { ReactNode } from "react";
@@ -34,18 +35,18 @@ export function TabBar({ tab, wide }: { tab: Tab; wide: boolean }) {
     return () => { window.clearTimeout(t); window.removeEventListener("resize", onResize); };
   }, []);
 
+  const lit = wide ? tab : s.base;
   const t = (id: Tab, icon: ReactNode, label: string) => (
-    <button className={cx(tab === id && "on")} onClick={() => goTab(id)}>
+    <button className={cx(lit === id && "on")} onClick={() => goTab(id)}>
       {icon}{label}{id === "chats" && unread ? <span className="dot">{unread}</span> : null}
     </button>
   );
   return (
-    <nav ref={bar} className="tabbar glass" aria-label="Main"><span ref={ind} className="ind" />
+    <nav ref={bar} className={cx("tabbar glass", !wide && "two")} aria-label="Main"><span ref={ind} className="ind" />
       {wide ? null : t("home", <Icon n="home" />, "Home")}
       {t("chats", <Icon n="chats" />, "Chats")}
-      {wide ? null : t("ai", <Icon n="ai" />, "AI")}
-      {t("settings", <Icon n="gear" />, "Settings")}
-      {t("profile", <MyPhoto cls="face" />, "Profile")}
+      {wide ? t("settings", <Icon n="gear" />, "Settings") : null}
+      {wide ? t("profile", <MyPhoto cls="face" />, "Profile") : null}
     </nav>
   );
 }

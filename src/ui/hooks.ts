@@ -1,6 +1,7 @@
 /* App-wide hooks: the 700 px breakpoint, the pointer light on glass, and Escape. */
 import { useEffect, useSyncExternalStore } from "react";
 import { escape } from "../state/actions";
+import { toCss } from "../state/uiSize";
 
 const WIDE = "(min-width: 700px)";
 
@@ -24,8 +25,8 @@ export function useGlassLight(): void {
       if (lit && lit !== g) lit.style.setProperty("--lit", "0");
       if (g) {
         const b = g.getBoundingClientRect();
-        g.style.setProperty("--mx", `${e.clientX - b.left}px`);
-        g.style.setProperty("--my", `${e.clientY - b.top}px`);
+        g.style.setProperty("--mx", `${toCss(e.clientX - b.left)}px`);
+        g.style.setProperty("--my", `${toCss(e.clientY - b.top)}px`);
         g.style.setProperty("--lit", "1");
       }
       lit = g;

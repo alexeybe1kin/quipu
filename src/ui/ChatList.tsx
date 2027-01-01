@@ -1,18 +1,18 @@
 /* Inbox tab: header with modes pill, search with sort, filter segments, live capsule, banners and chat rows. */
 import { useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { goTab, openSheet, setFolder, setList, toggleEm } from "../state/actions";
+import { openSheet, setFolder, setList, toggleEm } from "../state/actions";
 import { appsOn, cx, searchText, visibleChats } from "../state/selectors";
 import { setState, useStore } from "../state/store";
 import type { ChatView, Folder } from "../state/store";
 import type { ChatListDef } from "../core/types";
-import { MyPhoto } from "./Avatar";
 import { BridgeBanner, ModeBanner, ModePill } from "./Banners";
 import { ChatRow } from "./ChatRow";
 import { Icon } from "./Icons";
 import { LiveCapsule } from "./LiveCapsule";
 import { openListEditor } from "../state/listActions";
 import { AppsMenu } from "./AppsMenu";
+import { HeadNav, MeButton } from "./HeadNav";
 
 /** One scrolling row of filter chips; the right edge fades while more chips are hidden. */
 function ChipRow({ label, cls, children }: { label: string; cls?: string; children: ReactNode }) {
@@ -106,14 +106,15 @@ export function ChatList() {
     <div className="scroll" id="list">
       <div className="top">
         <header className="lt">
-          <button className="me press" onClick={() => goTab("profile")} aria-label="Your profile"><MyPhoto /></button>
+          <MeButton />
           <h1>Inbox</h1><ModePill />
-          <AppsMenu />
+          <HeadNav />
           <button className="gc glass press" onClick={() => openSheet("new")} aria-label="New message"><Icon n="plus" /></button>
         </header>
-        <label className="srch"><Icon n="search" c="s20" /><input placeholder="Search chats and tags" aria-label="Search chats and tags" value={s.q} onChange={e => setState({ q: e.target.value })} />
+        <div className="srchrow"><label className="srch"><Icon n="search" c="s20" /><input placeholder="Search chats and tags" aria-label="Search chats and tags" value={s.q} onChange={e => setState({ q: e.target.value })} />
           {s.q ? <button className="sortb" onClick={e => { e.preventDefault(); setState({ q: "" }); }} aria-label="Clear search"><Icon n="close" c="s20" /></button> : null}
           <button className="sortb" onClick={e => { e.preventDefault(); openSheet("sort"); }} aria-label="Sort"><Icon n="sort" c="s20" /></button></label>
+          <AppsMenu /></div>
         <Segments />
       </div>
       <LiveCapsule open={s.emOpen} onToggle={toggleEm} />

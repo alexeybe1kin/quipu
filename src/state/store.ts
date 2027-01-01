@@ -21,7 +21,7 @@ export type Folder = "all" | "unread" | "groups" | "archived";
 export type SortKey = "importance" | "recent" | "unread";
 export type SheetKind = "modes" | "person" | "contact" | "row" | "chatmenu" | "sched" | "typing" | "block" | "sort" | "attn" | "apps" | "prios" | "new" | "info" | "list" | "addlist" | "editme" | "memenu" | "group" | "ai" | "fwd" | "check" | "lookup" | "savefor" | "saved";
 /** A Settings page: full screen on phones, the right pane on wide screens. `back` is the page Back returns to. */
-export type PageKind = "apps" | "modes" | "ai" | "keys" | "lock" | "prios" | "folders" | "list" | "privacy" | "emergency" | "streak" | "streakChat" | "lang" | "speech" | "server";
+export type PageKind = "apps" | "modes" | "ai" | "keys" | "lock" | "prios" | "folders" | "list" | "privacy" | "emergency" | "streak" | "streakChat" | "lang" | "speech" | "server" | "size";
 export interface PageState { k: PageKind; id?: string; back?: PageKind }
 export interface SheetState { k: SheetKind; id?: string; msg?: string }
 export interface ToastState { id: number; text: string; undo: boolean }
@@ -33,6 +33,7 @@ export interface AppState {
   q: string;            // what is typed in "Search chats"
   chatTags: Record<string, string[]>; // the owner's tags, by chat id
   tab: Tab;
+  base: "home" | "chats"; // phones: the bottom bar's screen that AI, Settings and Profile were opened from
   pane: Pane;
   open: string | null;
   folder: Folder;
@@ -63,7 +64,7 @@ export interface AppState {
 }
 
 let state: AppState = {
-  ready: false, q: "", chatTags: {}, tab: "chats", pane: "home", open: null, folder: "all", pfOff: [], list: null, sheet: null, page: null,
+  ready: false, q: "", chatTags: {}, tab: "chats", base: "chats", pane: "home", open: null, folder: "all", pfOff: [], list: null, sheet: null, page: null,
   modes: { reach: "all", until: "Until I turn it off", offline: false, softLanding: true },
   bridges: [], handled: false, draft: "", peek: null, sort: "importance", summary: false, emOpen: false,
   newPf: "wa", pfMenu: false, chats: [], lists: [], me: { name: "You" }, order: [], toast: null,

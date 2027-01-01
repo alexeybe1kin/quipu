@@ -58,10 +58,10 @@ export function LangPage() {
           </div>
         ))}
         <SRow icon="plus" t="Add a language" onClick={() => setPick("read")} />
-        <p className="emnote">Messages in these languages are left as they are. Any other language gets a Translate button.</p>
+        <p className="emnote">Messages in these languages are left as they are. To translate any other, hold it (or right-click it) and pick Translate.</p>
       </div>
       <div className="grp">
-        <SRow icon="globe" t="Translate automatically" d={`Messages in other languages open in ${langName(p.to)}. One tap shows the original`}
+        <SRow icon="globe" t="Translate automatically" d={`Messages in other languages open in ${langName(p.to)}. Hold a message and pick Original to see it as written`}
           onClick={() => setLangPrefs({ auto: !p.auto })} right={<Toggle on={p.auto} />} />
         <SRow icon="pencil" t="Offer to translate what I write" d="A button above the message field puts your text into their language. Nothing is sent until you press Send"
           onClick={() => setLangPrefs({ mine: !p.mine })} right={<Toggle on={p.mine} />} />

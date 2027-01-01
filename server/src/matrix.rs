@@ -223,9 +223,13 @@ impl Matrix {
 
 /// A text message, optionally answering `reply_to`.
 pub fn text_content(body: &str, reply_to: Option<&str>) -> Value {
-    let mut c = json!({ "msgtype": "m.text", "body": body });
-    if let Some(r) = reply_to { c["m.relates_to"] = json!({ "m.in_reply_to": { "event_id": r } }) }
-    c
+    answering(json!({ "msgtype": "m.text", "body": body }), reply_to)
+}
+
+/// Any message content (text, sticker, photo…), made an answer to `reply_to` when there is one.
+pub fn answering(mut content: Value, reply_to: Option<&str>) -> Value {
+    if let Some(r) = reply_to.filter(|r| !r.is_empty()) { content["m.relates_to"] = json!({ "m.in_reply_to": { "event_id": r } }) }
+    content
 }
 
 /// Which messenger a room comes from, by the bridge's puppet user ids (`@whatsapp_123:...`).
@@ -243,7 +247,17 @@ pub fn platform_of(user_ids: &[String]) -> &'static str {
 
 #[cfg(test)]
 mod tests {
-    use super::platform_of;
+    use super::{answering, platform_of};
+    use serde_json::json;
+
+    #[test]
+    fn a_sticker_can_answer_a_message() {
+        let c = answering(json!({ "body": "Sticker", "url": "mxc://h/a" }), Some("$1"));
+        assert_eq!(c["m.relates_to"]["m.in_reply_to"]["event_id"], "$1");
+        assert_eq!(c["url"], "mxc://h/a");
+        assert!(answering(json!({ "body": "x" }), None).get("m.relates_to").is_none());
+    }
+
     #[test]
     fn detects_bridged_platforms() {
         assert_eq!(platform_of(&["@whatsapp_4917:home".into()]), "wa");

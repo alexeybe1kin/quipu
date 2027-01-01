@@ -29,6 +29,9 @@ homeserver and the mautrix bridges. This file is the whole contract: the client 
 | GET | `/chats` | – | `Chat[]` | Sorted by server order; the app re-sorts by the owner's choice |
 | GET | `/chats/{id}` | – | `Chat` | With recent `msgs` |
 | POST | `/chats/{id}/messages` | `{ text, pf, replyTo? }` | `Message` | Sends through the bridge for platform `pf`; `replyTo` = id of the message it answers |
+| POST | `/chats/{id}/sticker` | `{ id or msg, pf?, replyTo? }` | `Message` | A saved sticker by `id`, or the sticker of message `msg` |
+| POST | `/chats/{id}/gif` | `{ id, title, replyTo? }` | `Message` | A GIPHY GIF or sticker by its id |
+| POST | `/chats/{id}/file?name=…[&w=&h=&text=&pf=&replyTo=]` | the file | `Message` | A photo, video, audio or document |
 | POST | `/chats/{id}/messages/{mid}/react` | `{ key }` | 204 | Adds the owner's emoji `key` under the message, or removes it if already there |
 | GET | `/media/{server}/{mediaId}?s=…[&w=&h=]` | – | the file | No device token: `s` is the signature from `Media.src`/`thumb`. Passes `Range` through for video. `w`/`h` = thumbnail |
 | POST | `/chats/{id}/scheduled` | `{ text, at, typing?, delay? }` | `Message` (`sched: true`) | social-core sends it at `at`. `at` may be `when:reply`, `when:read` or `when:typing`: it then waits for the other person to do that, and `delay: [min, max]` (seconds, up to 3600) adds a wait after it happens: the same number twice is exact, a range picks a random time in it. `typing: { secs, rewrite }` (1 to 900 s): the other person sees "typing…" for that long first; `rewrite` adds pauses by itself; `pauses: [[from, to], …]` (seconds from the start) sets them exactly |
