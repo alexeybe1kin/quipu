@@ -75,6 +75,12 @@ homeserver and the mautrix bridges. This file is the whole contract: the client 
 
 Real blocks act on the outside world, so the app asks the owner to confirm first.
 
+## MCP (AI apps)
+
+`POST /mcp` is a Model Context Protocol server for AI apps, with its own tokens (a device token does not open it, and
+an MCP token does not open `/v1`). Its tools call the routes in this file, so a route that changes shape changes its
+row in `server/src/mcp_tools.rs` too. See [mcp.md](mcp.md).
+
 ## Mapping to Matrix (implementation notes for social-core)
 
 - `Platform` comes from the bridge's puppet users in the room (`@whatsapp_…` → `wa`, `@telegram_…` →

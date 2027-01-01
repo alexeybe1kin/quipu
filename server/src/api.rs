@@ -30,9 +30,9 @@ pub(crate) fn upstream<E: std::fmt::Display>(e: E) -> (StatusCode, String) {
 }
 pub(crate) fn bad(msg: &str) -> (StatusCode, String) { (StatusCode::BAD_REQUEST, msg.into()) }
 
-pub fn router(app: Arc<App>, origins: &[String]) -> Router {
+pub fn router(app: Arc<App>, cfg: &config::Config) -> Router {
     let cors = CorsLayer::new()
-        .allow_origin(origins.iter().filter_map(|o| HeaderValue::from_str(o).ok()).collect::<Vec<_>>())
+        .allow_origin(cfg.origins.iter().filter_map(|o| HeaderValue::from_str(o).ok()).collect::<Vec<_>>())
         .allow_methods([Method::GET, Method::POST, Method::PUT, Method::PATCH, Method::DELETE])
         .allow_headers([header::AUTHORIZATION, header::CONTENT_TYPE]);
     let owner = Router::new()
@@ -70,8 +70,11 @@ pub fn router(app: Arc<App>, origins: &[String]) -> Router {
         .route("/v1/bridges/{pf}/login", post(login_start))
         .route("/v1/bridges/{pf}/login/{id}/wait", post(login_wait))
         .route("/v1/bridges/{pf}/login/{id}/cancel", post(login_cancel))
-        .route("/v1/bridges/{pf}/login/{id}/submit", post(login_submit))
-        .route_layer(middleware::from_fn_with_state(app.clone(), require_token));
+        .route("/v1/bridges/{pf}/login/{id}/submit", post(login_submit));
+    // The MCP tools call these routes in this process, behind their own tokens (mcp.rs).
+    let inner = owner.clone().route("/v1/media/{server}/{mid}", get(crate::media::get)).with_state(app.clone());
+    let mcp = crate::mcp::routes(crate::mcp::Mcp::new(app.clone(), inner, cfg));
+    let owner = owner.route_layer(middleware::from_fn_with_state(app.clone(), require_token));
     owner
         .route("/v1/events", get(crate::ws::events))
         .route("/v1/media/{server}/{mid}", get(crate::media::get))
@@ -79,6 +82,7 @@ pub fn router(app: Arc<App>, origins: &[String]) -> Router {
         .route("/health", get(|| async { "ok" }))
         .layer(cors)
         .with_state(app)
+        .merge(mcp)
 }
 
 async fn require_token(State(app): State<Arc<App>>, req: Request, next: Next) -> Response {

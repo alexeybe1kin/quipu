@@ -132,6 +132,15 @@ impl Matrix {
         Ok(events)
     }
 
+    /// A page of older events, oldest first, and where the next page starts (None: the room's beginning).
+    pub async fn history_from(&self, room: &str, from: Option<&str>, limit: u32) -> R<(Vec<Value>, Option<String>)> {
+        let from = from.map(|f| format!("&from={}", encode(f))).unwrap_or_default();
+        let v = self.req(reqwest::Method::GET, &format!("/rooms/{}/messages?dir=b&limit={limit}{from}", encode(room)), None).await?;
+        let mut events = v["chunk"].as_array().cloned().unwrap_or_default();
+        events.reverse();
+        Ok((events, v["end"].as_str().map(str::to_string)))
+    }
+
     /// Starts a download of Matrix media (authenticated media API), or of a scaled thumbnail.
     pub async fn media(&self, server: &str, id: &str, thumb: Option<(u32, u32)>, range: Option<&str>) -> R<reqwest::Response> {
         let (server, id) = (encode(server), encode(id));

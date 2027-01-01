@@ -31,6 +31,10 @@ mod ai_names;
 mod ai_text;
 mod keys;
 mod matches;
+mod mcp;
+mod mcp_call;
+mod mcp_read;
+mod mcp_tools;
 mod streak;
 mod clips;
 mod cond;
@@ -177,7 +181,7 @@ async fn main() {
     let listener = match tokio::net::TcpListener::bind(cfg.listen).await { Ok(l) => l, Err(e) => { eprintln!("listen {}: {e}", cfg.listen); std::process::exit(1) } };
     tracing::info!("social-core listening on {}", cfg.listen);
     let shutdown = stop_signal();
-    if let Err(e) = axum::serve(listener, api::router(app, &cfg.origins)).with_graceful_shutdown(shutdown).await {
+    if let Err(e) = axum::serve(listener, api::router(app, &cfg)).with_graceful_shutdown(shutdown).await {
         eprintln!("server: {e}");
     }
 }
