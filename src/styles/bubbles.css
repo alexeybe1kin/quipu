@@ -37,6 +37,7 @@
 
 /* Voice and audio */
 .m.att{min-width:min(260px,calc(75vw/var(--ui)))}
+.m.att:has(.vp-txt){min-width:min(300px,calc(78vw/var(--ui)))}
 .vp{display:flex;align-items:center;gap:10px;padding:2px 0}
 .vp-btn{width:42px;height:42px;border-radius:50%;flex:none;display:grid;place-items:center;background:rgba(255,255,255,.14);color:#fff}
 .vp-btn:disabled{opacity:.45;cursor:default}
@@ -45,12 +46,36 @@
 .vp-wave{position:relative;display:flex;align-items:center;gap:2px;height:26px;cursor:pointer;touch-action:none;outline:none}
 .vp-wave:focus-visible{box-shadow:0 0 0 2px #8fc2ff;border-radius:4px}
 .vp-dot{position:absolute;top:50%;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:#fff;box-shadow:0 0 0 2px rgba(0,0,0,.35);pointer-events:none}
-.vp-wave i{flex:1;min-width:2px;max-width:3px;border-radius:2px;background:rgba(255,255,255,.3)}
+.vp-wave i{flex:1;min-width:1px;max-width:3px;border-radius:2px;background:rgba(255,255,255,.3)}
 .vp-wave i.on{background:#fff}
 .vp-time{font-size:12.5px;color:var(--text-2);line-height:16px;margin-top:2px}
 .m.me .vp-time{color:var(--own-meta)}
 .vp-rate{flex:none;min-width:44px;height:28px;padding:0 8px;border-radius:14px;background:rgba(255,255,255,.14);color:#fff;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
 .vp-rate:disabled{opacity:.45}
+
+/* The arrow on a recording and its words below: they grow while the server listens */
+.vp-txt{position:relative;flex:none;width:28px;height:28px;margin-inline-start:-4px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.14);color:#fff}
+.vp-txt::before{content:"";position:absolute;inset:-8px -6px}
+.vp-txt svg{transition:transform .25s}
+.vp-txt[aria-expanded=true] svg{transform:rotate(180deg)}
+.vp-txt:focus-visible,.vtx-l button:focus-visible{outline:2px solid #8fc2ff;outline-offset:2px}
+.vtx{margin:6px 0 2px;padding-top:6px;border-top:1px solid rgba(255,255,255,.12);max-width:34rem}
+.vtx .tx{padding:0;font-size:15px;line-height:20px}
+.vtx-s{display:flex;align-items:center;gap:8px;font-size:13px;line-height:20px;color:var(--text-2)}
+.m.me .vtx-s{color:var(--own-meta)}
+.vtx .tx + .vtx-s{margin-top:4px}
+.vtx-s .del-show{flex:none}
+.vtx-dots{display:inline-flex;gap:3px}
+.vtx-dots i{width:4px;height:4px;border-radius:50%;background:currentColor;animation:vtxdot 1.2s infinite}
+.vtx-dots i:nth-child(2){animation-delay:.2s}
+.vtx-dots i:nth-child(3){animation-delay:.4s}
+@keyframes vtxdot{0%,60%,100%{opacity:.3}30%{opacity:1}}
+.vtx-l{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.vtx-l button{position:relative;padding:0 9px;border-radius:11px;font-size:12.5px;line-height:22px;color:var(--text-2);background:rgba(255,255,255,.07)}
+.vtx-l button::before{content:"";position:absolute;inset:-9px -3px}
+.m.me .vtx-l button{color:var(--own-meta)}
+.vtx-l button.on{background:rgba(255,255,255,.2);color:#fff}
+@media (prefers-reduced-motion:reduce){.vp-txt svg{transition:none}.vtx-dots i{animation:none;opacity:.7}}
 
 /* File */
 .mf{display:flex;align-items:center;gap:10px;padding:2px 0;color:inherit;text-decoration:none;min-width:0}
@@ -166,9 +191,6 @@ a.mf:hover .mf-n{text-decoration:underline}
 .m .tx.del>svg{flex:none}
 .m .tx.del .meta{margin:0 0 0 auto;font-style:normal}
 .del-show,.gone button{position:relative;padding:1px 10px;border-radius:11px;background:rgba(255,255,255,.12);color:var(--text);font-size:13px;font-style:normal;font-weight:500;line-height:20px}
-.vtx-row{display:flex;align-items:center;gap:8px;margin:4px 2px 0}
-.vtx-err{font-size:12.5px;color:var(--text-2)}
-.tx.vtx{margin-top:4px;color:var(--text-2);font-size:14.5px}
 .del-show:hover,.gone button:hover{background:rgba(255,255,255,.22)}
 .del-show::before,.gone button::before{content:"";position:absolute;inset:-10px -4px}
 .del-show:focus-visible,.gone button:focus-visible,.vers button:focus-visible{outline:2px solid #8fc2ff;outline-offset:2px}

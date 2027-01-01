@@ -58,7 +58,8 @@ export interface Backend {
   speechConfig(): Promise<SpeechConfig>;
   setSpeechConfig(p: SpeechChange): Promise<SpeechConfig>;
   dictate(audio: Blob, lang?: string): Promise<Dictated>;
-  transcript(chatId: string, msgId: string, lang?: string): Promise<Heard>;
+  /** Its words come as "transcript" events while it is heard, and whole at the end. `as`: hear it (again) in this language. */
+  transcript(chatId: string, msgId: string, as?: string): Promise<Heard>;
   markRead(chatId: string, sendReceipt: boolean): Promise<void>;
   setMuted(chatId: string, muted: boolean): Promise<void>;
   setArchived(chatId: string, archived: boolean): Promise<void>;

@@ -1,11 +1,12 @@
-//! Speech to text: dictation (the owner talks, clean text comes back) and the text of a voice message.
-//! The engine is either the one running next to this server (docs/speech.md; audio never leaves the
+//! Speech to text: the engine and its settings, and dictation (the owner talks, clean text comes back).
+//! The text of a voice message is in transcript.rs.
+//! The engine is either the one running next to this server (deploy/compose.yml; audio never leaves the
 //! machine) or any service with an OpenAI-style `/audio/transcriptions` and the owner's key.
 
 use crate::api::{Res, bad, internal};
 use crate::{App, ai_model, emergency};
 use axum::body::Bytes;
-use axum::extract::{DefaultBodyLimit, Path, Query, State};
+use axum::extract::{DefaultBodyLimit, Query, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::routing::{get, post};
 use axum::{Json, Router};
@@ -16,11 +17,15 @@ use std::time::Duration;
 
 const CONF_KEY: &str = "speech_conf";
 /// Hosted speech services refuse more than about 25 MB.
-const MAX_AUDIO: usize = 24 * 1024 * 1024;
+pub(crate) const MAX_AUDIO: usize = 24 * 1024 * 1024;
 const LIMIT: Duration = Duration::from_secs(300);
 /// On this machine: a model tuned for Hebrew (it cannot tell languages apart) and one for everything else.
 const HE_MODEL: &str = "ivrit-ai/whisper-large-v3-turbo-ct2";
 const ANY_MODEL: &str = "deepdml/faster-whisper-large-v3-turbo-ct2";
+/// A small model listens first, only to tell the language: the big ones take the whole time twice when they have to
+/// work it out themselves. It is believed for the languages it tells apart well; for others the big one decides.
+const QUICK_MODEL: &str = "Systran/faster-whisper-small";
+const QUICK_LANGS: [&str; 3] = ["he", "ru", "en"];
 const CLOUD_URL: &str = "https://api.groq.com/openai/v1";
 const CLOUD_MODEL: &str = "whisper-large-v3-turbo";
 
@@ -39,6 +44,26 @@ fn local_url() -> Option<String> {
 
 fn load(app: &App) -> Conf {
     app.store().get(CONF_KEY).ok().flatten().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default()
+}
+
+/// Whether the audio goes to a service outside this server.
+pub(crate) fn cloud(app: &App) -> bool { load(app).cloud }
+
+/// Asks the engine on this machine to download the models it does not have yet; those it has are left alone.
+pub(crate) async fn fetch_models() {
+    let Some(url) = local_url() else { return };
+    let Ok(http) = reqwest::Client::builder().timeout(Duration::from_secs(3600)).build() else { return };
+    for model in [QUICK_MODEL, ANY_MODEL, HE_MODEL] {
+        for wait in [15, 60, 300, 900] {
+            match http.post(format!("{url}/models/{model}")).send().await {
+                Ok(r) if r.status().is_success() => break,
+                Ok(r) => tracing::warn!("speech model {model}: {}", r.status()),
+                Err(e) => tracing::warn!("speech model {model}: {}", e.without_url()),
+            }
+            tokio::time::sleep(Duration::from_secs(wait)).await; // the engine may still be starting
+        }
+    }
+    crate::listen::wake();
 }
 
 #[derive(Serialize)]
@@ -84,6 +109,7 @@ async fn get_conf(State(app): State<Arc<App>>) -> Json<View> { Json(view(&load(&
 async fn put_conf(State(app): State<Arc<App>>, Json(p): Json<Patch>) -> Res<Json<View>> {
     let next = apply(&load(&app), p).map_err(bad)?;
     app.store().set(CONF_KEY, &serde_json::to_string(&next).map_err(internal)?).map_err(internal)?;
+    crate::listen::wake();
     Ok(Json(view(&next)))
 }
 
@@ -119,19 +145,19 @@ fn form(fields: &[(&str, &str)], audio: &[u8], mime: &str) -> (String, Vec<u8>) 
     (format!("multipart/form-data; boundary={boundary}"), body)
 }
 
-/// Engines name the language "he" or "hebrew"; the apps use two-letter codes.
+/// Engines name the language "he" or "hebrew"; the apps use two-letter codes. Short Hebrew is sometimes taken for Yiddish.
 fn code(lang: &str) -> String {
     let l = lang.trim().to_ascii_lowercase();
     match l.as_str() {
-        "hebrew" => "he", "english" => "en", "russian" => "ru", "arabic" => "ar", "spanish" => "es", "french" => "fr",
+        "hebrew" | "yiddish" | "yi" | "iw" => "he", "english" => "en", "russian" => "ru", "arabic" => "ar", "spanish" => "es", "french" => "fr",
         "german" => "de", "ukrainian" => "uk", "italian" => "it", "portuguese" => "pt", "turkish" => "tr",
         other => other,
     }.to_string()
 }
 
-fn lang_ok(l: &str) -> bool { (2..=3).contains(&l.len()) && l.bytes().all(|b| b.is_ascii_lowercase()) }
+pub(crate) fn lang_ok(l: &str) -> bool { (2..=3).contains(&l.len()) && l.bytes().all(|b| b.is_ascii_lowercase()) }
 
-fn engine_err(what: String) -> (StatusCode, String) { tracing::warn!("speech: {what}"); (StatusCode::BAD_GATEWAY, what) }
+pub(crate) fn engine_err(what: String) -> (StatusCode, String) { tracing::warn!("speech: {what}"); (StatusCode::BAD_GATEWAY, what) }
 
 async fn hear(http: &reqwest::Client, url: &str, key: &str, model: &str, lang: Option<&str>, audio: &[u8], mime: &str) -> Res<Heard> {
     let mut fields = vec![("model", model), ("response_format", "verbose_json")];
@@ -151,7 +177,8 @@ async fn hear(http: &reqwest::Client, url: &str, key: &str, model: &str, lang: O
 }
 
 /// The words in a piece of audio. `lang` is a hint ("he", "en"); without one the engine works it out.
-pub async fn transcribe(app: &App, audio: &[u8], mime: &str, lang: Option<&str>) -> Res<Heard> {
+/// `draft` gets the first guess when a better model is about to listen again.
+pub async fn transcribe(app: &App, audio: &[u8], mime: &str, lang: Option<&str>, draft: Option<&(dyn Fn(&Heard) + Sync)>) -> Res<Heard> {
     if audio.is_empty() { return Err(bad("No sound was recorded")) }
     if audio.len() > MAX_AUDIO { return Err(bad("That recording is too long")) }
     let conf = load(app);
@@ -163,9 +190,23 @@ pub async fn transcribe(app: &App, audio: &[u8], mime: &str, lang: Option<&str>)
     }
     let Some(url) = local_url() else { return Err((StatusCode::CONFLICT, "Set up speech in Settings".into())) };
     if lang == Some("he") { return hear(&http, &url, "", HE_MODEL, lang, audio, mime).await }
+    if lang.is_none() {
+        // Not downloaded yet, or it failed: the slower way below still works.
+        if let Ok(quick) = hear(&http, &url, "", QUICK_MODEL, None, audio, mime).await {
+            if quick.text.is_empty() { return Ok(quick) }
+            if QUICK_LANGS.contains(&quick.lang.as_str()) {
+                if let Some(f) = draft { f(&quick) }
+                let model = if quick.lang == "he" { HE_MODEL } else { ANY_MODEL };
+                return hear(&http, &url, "", model, Some(&quick.lang), audio, mime).await;
+            }
+        }
+    }
     let first = hear(&http, &url, "", ANY_MODEL, lang, audio, mime).await?;
     // Hebrew nobody announced: the Hebrew model hears it better, so it gets the last word.
-    if lang.is_none() && first.lang == "he" { return hear(&http, &url, "", HE_MODEL, Some("he"), audio, mime).await.or(Ok(first)) }
+    if lang.is_none() && first.lang == "he" {
+        if let Some(f) = draft { f(&first) }
+        return hear(&http, &url, "", HE_MODEL, Some("he"), audio, mime).await.or(Ok(first))
+    }
     Ok(first)
 }
 
@@ -202,42 +243,17 @@ struct Dictated { text: String, raw: String, tidied: bool, lang: String }
 fn mime_of(h: &HeaderMap) -> String { h.get(header::CONTENT_TYPE).and_then(|v| v.to_str().ok()).unwrap_or("audio/webm").to_string() }
 
 async fn dictate(State(app): State<Arc<App>>, Query(q): Query<Ask>, headers: HeaderMap, body: Bytes) -> Res<Json<Dictated>> {
-    let heard = transcribe(&app, &body, &mime_of(&headers), q.lang.as_deref()).await?;
+    let _first = crate::listen::wanted("dictation");
+    let heard = transcribe(&app, &body, &mime_of(&headers), q.lang.as_deref(), None).await?;
     if heard.text.is_empty() { return Err((StatusCode::UNPROCESSABLE_ENTITY, "I heard no words. Try again a bit closer to the microphone".into())) }
     let tidy = tidy(&app, &heard.text).await;
     Ok(Json(Dictated { tidied: tidy.is_some(), text: tidy.unwrap_or_else(|| heard.text.clone()), raw: heard.text, lang: heard.lang }))
-}
-
-/* ---------- The text of a voice message ---------- */
-
-pub(crate) fn cache_key(mid: &str) -> String { format!("stt:{mid}") }
-
-async fn transcript(State(app): State<Arc<App>>, Path((id, mid)): Path<(String, String)>, Query(q): Query<Ask>) -> Res<Json<Heard>> {
-    let cached = app.store().get(&cache_key(&mid)).map_err(internal)?.and_then(|s| serde_json::from_str::<Heard>(&s).ok());
-    if let Some(h) = cached { return Ok(Json(h)) }
-    let found = app.store().current_content(&mid).map_err(internal)?;
-    let Some((room, content)) = found else { return Err((StatusCode::NOT_FOUND, "No such message".into())) };
-    let rooms = app.store().family(&id, false).map_err(internal)?;
-    if !rooms.iter().any(|(r, _)| *r == room) { return Err((StatusCode::NOT_FOUND, "No such message".into())) }
-    let Some((server, media)) = content["url"].as_str().and_then(|u| u.strip_prefix("mxc://")).and_then(|u| u.split_once('/')) else {
-        return Err(bad("That message has no sound"))
-    };
-    let mime = content["info"]["mimetype"].as_str().unwrap_or("audio/ogg").to_string();
-    if !(mime.starts_with("audio/") || mime.starts_with("video/")) { return Err(bad("That message has no sound")) }
-    if content["info"]["size"].as_u64().is_some_and(|s| s as usize > MAX_AUDIO) { return Err(bad("That recording is too long")) }
-    let res = app.mx.media(server, media, None, None).await.map_err(|e| engine_err(format!("Couldn't load the recording ({e})")))?;
-    if !res.status().is_success() { return Err(engine_err("Couldn't load the recording".into())) }
-    let audio = res.bytes().await.map_err(|e| engine_err(format!("Couldn't load the recording ({})", e.without_url())))?;
-    let heard = transcribe(&app, &audio, &mime, q.lang.as_deref()).await?;
-    app.store().set(&cache_key(&mid), &serde_json::to_string(&heard).map_err(internal)?).map_err(internal)?;
-    Ok(Json(heard))
 }
 
 pub fn routes() -> Router<Arc<App>> {
     Router::new()
         .route("/v1/speech/config", get(get_conf).put(put_conf))
         .route("/v1/speech/dictate", post(dictate).layer(DefaultBodyLimit::max(MAX_AUDIO + 1024)))
-        .route("/v1/chats/{id}/messages/{mid}/transcript", post(transcript))
 }
 
 #[cfg(test)]
@@ -274,6 +290,7 @@ mod tests {
         assert_eq!(file_name("application/octet-stream"), "audio.ogg");
         assert_eq!(code("Hebrew"), "he");
         assert_eq!(code("ru"), "ru");
+        assert_eq!(code("yiddish"), "he");
         assert!(lang_ok("he") && !lang_ok("h") && !lang_ok("he-IL") && !lang_ok("HE"));
     }
 

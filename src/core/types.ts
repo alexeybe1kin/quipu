@@ -73,6 +73,7 @@ export interface Message {
   sched?: boolean;     // scheduled, not sent yet
   pf?: Platform;       // which app it came through, when a person is on several
   media?: Media;
+  words?: Heard;       // a recording's words, once the server has written them out
   reply?: ReplyRef;
   preview?: LinkPreview;
   clip?: string;       // a TikTok or Instagram video link the server can fetch and play here
@@ -167,7 +168,10 @@ export type ServerEvent =
   | { type: "chat"; chat: Chat }
   | { type: "lists"; lists: ChatListDef[] }
   | { type: "me"; me: Me }
-  | { type: "ai"; id: string; text?: string; done: boolean; error?: string; read?: string };
+  | { type: "ai"; id: string; text?: string; done: boolean; error?: string; read?: string }
+  | TranscriptEvent;
+/** A voice message being written out: all its words so far (each one replaces the last), then `done`. */
+export interface TranscriptEvent { type: "transcript"; chatId: string; messageId: string; text: string; lang: string; done: boolean }
 
 /** The owner: name and photo from their Matrix profile (the same on every device). */
 export interface Me { name: string; photo?: string; about?: string }

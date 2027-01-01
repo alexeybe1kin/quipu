@@ -55,7 +55,7 @@ pub fn router(app: Arc<App>, origins: &[String]) -> Router {
         .merge(crate::lists::routes())
         .merge(crate::profile::routes())
         .merge(crate::groups::routes())
-        .merge(crate::gifs::routes()).merge(crate::stickers::routes()).merge(crate::sticker_tags::routes()).merge(crate::translate::routes()).merge(crate::chat_tags::routes()).merge(crate::typing::routes()).merge(crate::speech::routes()).merge(crate::dates::routes()).merge(crate::lookup::routes())
+        .merge(crate::gifs::routes()).merge(crate::stickers::routes()).merge(crate::sticker_tags::routes()).merge(crate::translate::routes()).merge(crate::chat_tags::routes()).merge(crate::typing::routes()).merge(crate::speech::routes()).merge(crate::transcript::routes()).merge(crate::dates::routes()).merge(crate::lookup::routes())
         .merge(crate::files::routes())
         .merge(crate::voice::routes())
         .merge(crate::calls::routes())

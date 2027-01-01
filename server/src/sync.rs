@@ -227,6 +227,7 @@ fn ingest(app: &App, room: &str, e: &Value, live: bool) {
     // A message that just arrived (not an edit, reaction or report on an older one) also goes to closed apps.
     let fresh = e["origin_server_ts"].as_i64().is_some_and(|ts| when::now_ms() - ts < crate::push::FRESH_MS);
     if target == id && !me && fresh { crate::push::notify(app, &r, &message); crate::cond::fire(app, room, crate::cond::Trigger::Reply) }
+    if message.media.as_ref().is_some_and(|m| matches!(m.kind, "voice" | "audio")) { crate::listen::wake() }
     app.emit(Event::Message { chat_id: r, message })
 }
 

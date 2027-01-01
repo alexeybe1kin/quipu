@@ -247,7 +247,11 @@ impl Store {
             if let Some(hit) = hit { replies.insert(id, hit); }
         }
         let ctx = msgview::Ctx { signer, pf: (pf != "mx").then(|| pf.to_string()), group, names: &names, people: &people, photos: &photos, reacts: &reacts, votes: &votes, replies: &replies, now: chrono::Local::now() };
-        Ok(rows.iter().map(|r| msgview::build(r, &ctx)).collect())
+        let mut out: Vec<Message> = rows.iter().map(|r| msgview::build(r, &ctx)).collect();
+        for m in out.iter_mut().filter(|m| m.media.as_ref().is_some_and(|x| matches!(x.kind, "voice" | "audio"))) {
+            m.words = self.get(&crate::transcript::cache_key(&m.id))?.and_then(|w| serde_json::from_str(&w).ok());
+        }
+        Ok(out)
     }
 }
 

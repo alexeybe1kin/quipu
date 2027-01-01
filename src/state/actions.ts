@@ -8,6 +8,7 @@ import { DURS, REACH, chatById, held, isWide } from "./selectors";
 import { upsertMessage } from "./msgActions";
 import { setLists } from "./listActions";
 import { aiPiece } from "./aiActions";
+import { voiceTextPiece } from "./voiceText";
 import { getState, setState, updateChat } from "./store";
 import type { ChatView, PageKind, SheetKind, SortKey, Folder, Tab, Pane } from "./store";
 import type { Platform } from "../core/types";
@@ -46,6 +47,7 @@ function onEvent(e: ServerEvent): void {
   else if (e.type === "lists") setLists(e.lists);
   else if (e.type === "me") setState({ me: e.me });
   else if (e.type === "ai") aiPiece(e);
+  else if (e.type === "transcript") voiceTextPiece(e);
   else if (e.type === "bridge") setState(s => ({ bridges: [...s.bridges.filter(b => b.pf !== e.bridge.pf), e.bridge] }));
   else if (e.type === "chat") setState(s => {
     const old = chatById(s, e.chat.id);
