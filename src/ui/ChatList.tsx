@@ -9,6 +9,7 @@ import type { ChatListDef } from "../core/types";
 import { BridgeBanner, ModeBanner, ModePill } from "./Banners";
 import { ChatRow } from "./ChatRow";
 import { Icon } from "./Icons";
+import { TagSearch } from "./TagSearch";
 import { LiveCapsule } from "./LiveCapsule";
 import { openListEditor } from "../state/listActions";
 import { AppsMenu } from "./AppsMenu";
@@ -112,10 +113,11 @@ export function ChatList() {
           <HeadNav />
           <button className="gc glass press" onClick={() => openSheet("new")} aria-label="New message"><Icon n="plus" /></button>
         </header>
-        <div className="srchrow"><label className="srch"><Icon n="search" c="s20" /><input placeholder="Search chats and tags" aria-label="Search chats and tags" value={s.q} onChange={e => setState({ q: e.target.value })} />
+        <div className="srchrow"><label className="srch"><Icon n="search" c="s20" /><input placeholder="Search names or #hashtags" aria-label="Search names or hashtags" value={s.q} onChange={e => setState({ q: e.target.value })} />
           {s.q ? <button className="sortb" onClick={e => { e.preventDefault(); setState({ q: "" }); }} aria-label="Clear search"><Icon n="close" c="s20" /></button> : null}
           <button className="sortb" onClick={e => { e.preventDefault(); openSheet("sort"); }} aria-label="Sort"><Icon n="sort" c="s20" /></button></label>
           <AppsMenu /></div>
+        <TagSearch />
         <Segments />
       </div>
       <LiveCapsule open={s.emOpen} onToggle={toggleEm} />
@@ -124,7 +126,7 @@ export function ChatList() {
         <span><b>{waiting.length} waiting on you</b> · {waiting.map(c => c.name).join(", ")}</span><Icon n="chev" c="s18 rot" /></button> : null}
       {!q && s.folder === "all" && !s.list && !s.pfOff.length ? <ArchivedRow /> : null}
       <Reorder order={shown.map(c => c.id).join()} scope={[s.folder, s.list, q, ...s.pfOff].join()}>{shown.map(c => <ChatRow key={c.id} c={c} />)}</Reorder>
-      <p className="hint">{q ? (shown.length ? "Found by name or tag" : "No chat with that name or tag") : "Swipe a chat to mark read or mute. Hold it for more"}</p>
+      <p className="hint">{q ? (shown.length ? "Found by name or hashtag" : "No chat with that name or hashtag") : "Swipe a chat to mark read or mute. Hold it for more"}</p>
     </div>
   );
 }

@@ -28,6 +28,8 @@ pub struct Person {
     #[serde(rename = "photoFull")]
     pub photo_full: Option<String>,
     pub muted: bool, pub accounts: Vec<Account>,
+    /// Photos the owner added (photos.rs); the main one is also `photo`.
+    pub photos: Vec<crate::photos::Photo>,
 }
 
 #[derive(Serialize, Debug)]
@@ -70,7 +72,7 @@ impl Store {
     }
 
     /// The person an account belongs to; a new person (named like the account) the first time.
-    fn person_of(&self, user: &str) -> R<i64> {
+    pub(crate) fn person_of(&self, user: &str) -> R<i64> {
         if let Some(id) = self.0.query_row("SELECT person FROM accounts WHERE user=?1", [user], |r| r.get(0)).optional()? { return Ok(id) }
         let (name, _) = self.seen(user)?;
         self.0.execute("INSERT INTO people(name) VALUES(?1)", [&name])?;
@@ -91,9 +93,13 @@ impl Store {
             let photo_full = p.as_deref().and_then(|p| signer.path(p, None));
             accounts.push(Account { pf: platform_of(std::slice::from_ref(&u)), name: n, photo, photo_full, muted: own, on: own.unwrap_or(muted), chat: self.dm_with(&u)?, user: u });
         }
-        let first = accounts.iter().find(|a| a.photo.is_some());
-        let (photo, photo_full) = (first.and_then(|a| a.photo.clone()), first.and_then(|a| a.photo_full.clone()));
-        Ok(Person { id, name, photo, photo_full, muted, accounts })
+        let photos = self.photos_of(id, signer)?;
+        let (photo, photo_full) = match (photos.iter().find(|p| p.main), accounts.iter().find(|a| a.photo.is_some())) {
+            (Some(p), _) => (p.photo.clone(), p.photo_full.clone()),
+            (None, Some(a)) => (a.photo.clone(), a.photo_full.clone()),
+            (None, None) => (None, None),
+        };
+        Ok(Person { id, name, photo, photo_full, muted, accounts, photos })
     }
 
     /// Puts `other`'s accounts into `user`'s person (the other person goes away).
@@ -101,6 +107,7 @@ impl Store {
         let (to, from) = (self.person_of(user)?, self.person_of(other)?);
         if to == from { return Ok(()) }
         self.0.execute("UPDATE accounts SET person=?1 WHERE person=?2", params![to, from])?;
+        self.move_photos(from, to)?;
         self.0.execute("DELETE FROM people WHERE id=?1", [from]).map(|_| ())
     }
 
@@ -235,7 +242,7 @@ async fn unlink(State(app): State<Arc<App>>, Path(user): Path<String>) -> Res<St
     Ok(StatusCode::NO_CONTENT)
 }
 
-/// Chats whose mute or contact changed reach every app.
+/// Chats whose mute, contact or picture changed reach every app.
 pub(crate) fn push_chats(app: &App, rooms: &[String]) {
     for r in rooms {
         let chat = app.store().chat(r, &app.signer).ok().flatten();

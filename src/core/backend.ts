@@ -22,6 +22,11 @@ export interface Backend {
   dmWith(user: string): Promise<string | null>;
   contact(user: string): Promise<Contact>;
   setContact(user: string, patch: { muted?: boolean; name?: string }): Promise<Contact>;
+  /** Photos the owner adds to a person (an image, already small). The first one becomes the main picture. */
+  addPersonPhoto(user: string, photo: Blob): Promise<Contact>;
+  /** Which added photo is the main picture; null shows the one from their app. */
+  setMainPhoto(user: string, id: number | null): Promise<Contact>;
+  removePersonPhoto(user: string, id: number): Promise<Contact>;
   /** An account's own mute; null follows the person. */
   setAccountMute(user: string, account: string, muted: boolean | null): Promise<Contact>;
   /** Everyone saved in the apps' and the phone's address books, also people without a chat. */

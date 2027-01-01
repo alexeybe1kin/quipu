@@ -9,11 +9,11 @@ const SIDE = 512;     // pixels; the apps show it at 256 at most
 const QUALITY = 0.86;
 
 /** A centred square JPEG of the picked image. */
-async function squareJpeg(file: File): Promise<Blob> {
+export async function squareJpeg(file: File, most = SIDE): Promise<Blob> {
   const img = await createImageBitmap(file);
   const side = Math.min(img.width, img.height);
   const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = Math.min(SIDE, side);
+  canvas.width = canvas.height = Math.min(most, side);
   const g = canvas.getContext("2d");
   if (!g) throw new Error("no canvas");
   g.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, canvas.width, canvas.height);

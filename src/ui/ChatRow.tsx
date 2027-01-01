@@ -95,6 +95,8 @@ export function ChatRow({ c }: { c: ChatView }) {
     openChat(c.id);
   }
 
+  /* A search by hashtag shows each chat's tags, so you see why it was found. */
+  const tags = s.q.includes("#") ? s.chatTags[c.id] : undefined;
   const m = last(c);
   const tick = m.me ? <Tick m={m} /> : null;
   const right = c.unread
@@ -112,7 +114,7 @@ export function ChatRow({ c }: { c: ChatView }) {
             {c.prio >= 4 ? <span className="prio"><Icon n="star" c="s14" />{c.prio}</span> : null}
             {c.muted ? <span className="mutedic"><Icon n="mute" c="s16" /></span> : null}
             <span className="time">{tick}{c.time}</span></span>
-          <span className="r2"><span className="sub"><SubLine c={c} /></span>{right}</span>
+          <span className="r2"><span className="sub">{tags?.length ? <span className="who">{tags.map(t => `#${t}`).join(" ")}</span> : <SubLine c={c} />}</span>{right}</span>
         </span>
       </button>
     </div>

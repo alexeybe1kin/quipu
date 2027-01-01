@@ -26,7 +26,8 @@ export function serverBackend(base: string, token?: string): Backend {
   /* The server sends media and avatars as paths ("/v1/media/..."); they live on the server, not on the app's origin. */
   const abs = (u?: string) => (u && u.startsWith("/") ? root + u : u);
   const fixContact = (c: Contact): Contact => ({ ...c, photo: abs(c.photo), photoFull: abs(c.photoFull),
-    accounts: c.accounts.map(a => ({ ...a, photo: abs(a.photo), photoFull: abs(a.photoFull) })) });
+    accounts: c.accounts.map(a => ({ ...a, photo: abs(a.photo), photoFull: abs(a.photoFull) })),
+    photos: c.photos?.map(p => ({ ...p, photo: abs(p.photo) ?? "", photoFull: abs(p.photoFull) ?? "" })) });
   /* Plain Matrix rooms ("mx") hold only test people; they stay out of the app unless Settings > Developer shows them. */
   const hidden = new Set<string>();
   const keep = (c: Chat): boolean => {
@@ -53,13 +54,13 @@ export function serverBackend(base: string, token?: string): Backend {
   const fixEvent = (e: ServerEvent): ServerEvent =>
     e.type === "message" ? { ...e, message: fixMsg(e.message) } : e.type === "chat" ? { ...e, chat: fixChat(e.chat) }
       : e.type === "me" ? { ...e, me: fixMe(e.me) } : e;
-  async function putPhoto(photo: Blob): Promise<Me> {
-    const res = await fetch(`${root}/v1/me/photo`, {
-      method: "PUT", body: photo,
+  async function sendPhoto<T>(method: string, path: string, photo: Blob): Promise<T> {
+    const res = await fetch(`${root}/v1${path}`, {
+      method, body: photo,
       headers: { "Content-Type": photo.type || "image/jpeg", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
     });
-    if (!res.ok) throw new Error(await res.text().catch(() => "") || `PUT /me/photo failed: ${res.status}`);
-    return fixMe((await res.json()) as Me);
+    if (!res.ok) throw new Error(await res.text().catch(() => "") || `${method} ${path} failed: ${res.status}`);
+    return (await res.json()) as T;
   }
 
   async function postFile(chatId: string, file: Blob, o: FileOpts): Promise<Message> {
@@ -108,6 +109,9 @@ export function serverBackend(base: string, token?: string): Backend {
     dmWith: user => call<{ chat: string }>("GET", `/people/${id(user)}/dm`).then(r => r.chat, () => null),
     contact: user => call<Contact>("GET", `/people/${id(user)}`).then(fixContact),
     setContact: (user, patch) => call<Contact>("PATCH", `/people/${id(user)}`, patch).then(fixContact),
+    addPersonPhoto: (user, photo) => sendPhoto<Contact>("POST", `/people/${id(user)}/photos`, photo).then(fixContact),
+    setMainPhoto: (user, photoId) => call<Contact>("PUT", `/people/${id(user)}/photos/main`, { id: photoId }).then(fixContact),
+    removePersonPhoto: (user, photoId) => call<Contact>("DELETE", `/people/${id(user)}/photos/${photoId}`).then(fixContact),
     setAccountMute: (user, account, muted) => call<Contact>("PATCH", `/people/${id(user)}/accounts/${id(account)}`, { muted }).then(fixContact),
     savedContacts: () => call<SavedContact[]>("GET", "/contacts").then(l => l.map(x => ({ ...x, photo: abs(x.photo) }))),
     setPhoneContacts: contacts => call<void>("PUT", "/contacts/phone", { contacts }),
@@ -135,7 +139,7 @@ export function serverBackend(base: string, token?: string): Backend {
     updateList: (listId, patch) => call<ChatListDef[]>("PATCH", `/lists/${id(listId)}`, patch),
     deleteList: listId => call<ChatListDef[]>("DELETE", `/lists/${id(listId)}`),
     me: () => call<Me>("GET", "/me").then(fixMe),
-    setMyPhoto: putPhoto,
+    setMyPhoto: photo => sendPhoto<Me>("PUT", "/me/photo", photo).then(fixMe),
     removeMyPhoto: () => call<Me>("DELETE", "/me/photo").then(fixMe),
     editMe: patch => call<Me>("PATCH", "/me", patch).then(fixMe),
     myApps: () => call<AppMe[]>("GET", "/me/apps").then(l => l.map(a => ({ ...a, photo: abs(a.photo) }))),

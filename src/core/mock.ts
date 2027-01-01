@@ -4,6 +4,7 @@ import { MORE_CHATS } from "./mockMore";
 import { mockContacts, sampleUser } from "./mockContacts";
 import { withVote } from "./poll";
 import type { ChatAbout, LookupState, DateNote, SavedSticker, BlockScope, Bridge, Chat, ChatListDef, Message, Modes, Platform, Reaction, Gif, ReplyRef, ServerEvent, Me, AiConfig, ScamCheck, GuardResult, KeyInfo, MatchAsk, Recap, Saved, StreakChat, StreakConf, StreakState } from "./types";
+import { mockPhotos } from "./mockPhotos";
 
 const SAMPLE_CHECK: ScamCheck = {
   score: 70, level: "high", photo: "searched", ai: true, at: Date.now(), guess: "male model", entities: ["Model", "Portrait photography"],
@@ -241,7 +242,12 @@ export function mockBackend(): Backend {
     return msg;
   };
 
+  const people = mockContacts({ chats: () => chats, add: c => { chats = [...chats, c]; } });
+  const photos = mockPhotos({ contact: user => people.contact(user), chats: () => chats, show: (chatId, p) => { patch(chatId, { photo: p }); emit({ type: "chat", chat: structuredClone(find(chatId)) }); } });
+  let tags: Record<string, string[]> = { maya: ["judo", "berlin"], sam: ["judo", "gym"], jonas: ["work"], priya: ["work", "berlin"], lena: ["school"] };
+
   return {
+    ...photos.calls,
     listChats: async () => structuredClone(chats),
     getChat: async id => structuredClone(find(id)),
     send: async (chatId, text, pf: Platform, replyTo?: string) =>
@@ -259,7 +265,11 @@ export function mockBackend(): Backend {
       const message = msgs.find(m => m.id === messageId);
       if (message) emit({ type: "message", chatId, message: structuredClone(message) });
     },
-    ...mockContacts({ chats: () => chats, add: c => { chats = [...chats, c]; } }),
+    ...people,
+    contact: async user => photos.withPhotos(await people.contact(user)),
+    setContact: async (user, patch) => photos.withPhotos(await people.setContact(user, patch)),
+    setAccountMute: async (user, account, muted) => photos.withPhotos(await people.setAccountMute(user, account, muted)),
+    link: async (user, other) => photos.withPhotos(await people.link(user, other)),
     forward: async (chatId, msgId, pf) => {
       const o = chats.flatMap(c => c.msgs).find(m => m.id === msgId);
       if (!o || o.deleted || o.poll) throw new Error(o?.poll ? "Polls can't be forwarded" : "That message is gone");
@@ -324,8 +334,8 @@ export function mockBackend(): Backend {
       await new Promise(r => window.setTimeout(r, 900));
       return { ...(abouts[chatId] = { text: sampleAbout(chatId), mine: false, at: Date.now() }) };
     },
-    chatTags: async () => ({}),
-    setChatTags: async (_chatId, tags) => tags,
+    chatTags: async () => structuredClone(tags),
+    setChatTags: async (chatId, next) => { tags = { ...tags, [chatId]: next }; return next; },
     translate: async (text, to) => ({ text: `(${to}) ${text}`, from: "" }),
     stickerTags: async () => ({ total: 0, tagged: 0, failed: 0, working: false, ready: true }),
     startStickerTags: async () => ({ total: 0, tagged: 0, failed: 0, working: false, ready: true }),

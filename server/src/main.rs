@@ -43,6 +43,7 @@ mod merge;
 mod model;
 mod msgview;
 mod people;
+mod photos;
 mod poll;
 mod push;
 mod recap;

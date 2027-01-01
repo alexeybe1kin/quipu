@@ -40,6 +40,8 @@ message system without letters. Quipu ties all your threads into one cord.
   and drafts, and it never sends anything by itself.
 - **Typos put right.** When someone fixes a typo with a star ("tomorrow*"), Quipu puts the word into
   the message. The arrows beside the time show what they first wrote.
+- **People your way.** Put hashtags on anyone and type `#gym` to find them. Add your own photos of a person and
+  pick the main one. Only you see both.
 - **The everyday basics.** Scheduled send, forwarding to several chats, replies, reactions,
   voice notes, media, and offline full-text search from an on-device cache.
 - **Yours.** Messages live on your own server (a Raspberry Pi or a small VPS), reachable only over

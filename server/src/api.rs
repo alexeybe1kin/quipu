@@ -49,6 +49,7 @@ pub fn router(app: Arc<App>, origins: &[String]) -> Router {
         .route("/v1/people/{user}/dm", get(dm))
         .merge(crate::people::routes()).merge(crate::start_chat::routes()).merge(crate::address_book::routes())
         .merge(crate::clips::owner_routes())
+        .merge(crate::photos::routes())
         .merge(crate::receipts::routes())
         .merge(crate::push::routes())
         .merge(crate::lists::routes())

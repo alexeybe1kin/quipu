@@ -218,7 +218,10 @@ impl Store {
     }
 
     fn build(&self, room: &str, pf: &str, group: bool, rows: Vec<Row>, signer: &Signer) -> R<Vec<Message>> {
-        let photos: HashMap<String, String> = self.0.prepare("SELECT user, photo FROM members WHERE room=?1 AND photo IS NOT NULL")?
+        let photos: HashMap<String, String> = self.0.prepare(
+            // The owner's own photo of someone goes before the one from the app (photos.rs).
+            "SELECT m.user, coalesce((SELECT p.mxc FROM accounts a JOIN person_photos p ON p.person=a.person AND p.main=1 WHERE a.user=m.user), m.photo) AS face
+             FROM members m WHERE m.room=?1 AND face IS NOT NULL")?
             .query_map([room], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<R<_>>()?;
         let names: HashMap<String, String> = self.0.prepare("SELECT user, name FROM members WHERE room=?1")?
             .query_map([room], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<R<_>>()?;
