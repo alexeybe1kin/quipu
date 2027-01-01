@@ -36,8 +36,8 @@ export function Tagged({ t, tags }: { t: string; tags?: MsgTag[] }) {
     if (at > 0) out.push(<Linked key={`t${i}`} t={rest.slice(0, at)} />);
     const photo = g.photo || (GHOST.test(g.user) ? undefined : mine); // not a bridged account: the owner
     out.push(
-      <button key={`g${i}`} type="button" className="tag" onClick={e => { e.stopPropagation(); openContact(g.user); }} aria-label={`${g.name}. Open their contact card`}>
-        {photo ? <img src={photo} alt="" loading="lazy" /> : <span className="tag-i" aria-hidden="true">{[...g.name][0]?.toUpperCase() ?? "?"}</span>}
+      <button key={`g${i}`} type="button" className="mention" onClick={e => { e.stopPropagation(); openContact(g.user); }} aria-label={`${g.name}. Open their contact card`}>
+        {photo ? <img src={photo} alt="" loading="lazy" /> : <span className="mention-i" aria-hidden="true">{[...g.name][0]?.toUpperCase() ?? "?"}</span>}
         <span dir="auto">{g.name}</span>
       </button>,
     );
