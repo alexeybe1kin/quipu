@@ -6,6 +6,7 @@
 //! Settings are global (kv `streak`) with a per-chat override (on / off / follow, own message, own time).
 
 use crate::App;
+use crate::ai_context::talk;
 use crate::api::{Res, internal};
 use crate::store::{R, Store};
 use axum::extract::{Path, State};
@@ -37,7 +38,8 @@ const AI_MAX_CHARS: usize = 120;
 
 const AI_SYSTEM: &str = "You keep a TikTok chat streak alive for the owner. Write ONE short, casual, friendly message \
 (at most 8 words, may include one emoji) the owner could send to this person today. Match the language and tone of \
-the conversation. Do not ask for anything, do not mention streaks, do not repeat a recent message. Answer with the \
+the conversation. The owner's own messages are signed \"Me\"; write as the owner. \
+Do not ask for anything, do not mention streaks, do not repeat a recent message. Answer with the \
 message only.";
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -97,15 +99,6 @@ impl Store {
         Ok(self.0.query_row("SELECT 1 FROM messages WHERE room=?1 AND me=?2 AND ts>=?3 AND sched=0 AND deleted=0 LIMIT 1",
             params![room, me, since], |_| Ok(())).optional()?.is_some())
     }
-
-    /// The chat's last messages, oldest first, as "You: …" / "Them: …".
-    fn streak_context(&self, room: &str) -> R<String> {
-        let mut rows: Vec<(bool, String)> = self.0.prepare(
-            "SELECT me, body FROM messages WHERE room=?1 AND sched=0 AND deleted=0 AND body<>'' ORDER BY ts DESC LIMIT ?2")?
-            .query_map(params![room, AI_LINES], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<R<_>>()?;
-        rows.reverse();
-        Ok(rows.into_iter().map(|(me, b)| format!("{}: {}\n", if me { "You" } else { "Them" }, b.chars().take(300).collect::<String>())).collect())
-    }
 }
 
 fn valid_time(s: &str) -> bool { NaiveTime::parse_from_str(s, "%H:%M").is_ok() }
@@ -144,10 +137,16 @@ fn pick(c: &StreakConf, row: &Row, salt: usize) -> String {
 /// The AI's line for this chat, or None (then a listed message is sent).
 async fn ai_line(ai: &crate::ai_model::Conf, context: &str) -> Option<String> {
     if ai.missing_key() || ai.model.trim().is_empty() || ai.url.is_empty() { return None }
-    let text = crate::emergency::ask_model(ai, AI_SYSTEM, &format!("The chat so far:\n{context}\nWrite today's message.")).await
+    let text = crate::emergency::ask_text(ai, AI_SYSTEM, &format!("The chat so far:\n{context}\nWrite today's message.")).await
         .map_err(|e| tracing::warn!("streak message: {e}")).ok()?;
-    let line = text.trim().trim_matches('"').lines().next().unwrap_or_default().trim().to_string();
-    (!line.is_empty() && line.chars().count() <= AI_MAX_CHARS).then_some(line)
+    own_words(&text)
+}
+
+/// The message in the answer. Anything that looks like data or a signed line is not sent to a person.
+fn own_words(answer: &str) -> Option<String> {
+    let line = answer.trim().lines().next().unwrap_or_default().trim().trim_matches('"').trim().to_string();
+    let odd = line.contains(['{', '}', '[', ']']) || line.starts_with("```") || line.starts_with(&format!("{}:", crate::ai_names::ME));
+    (!line.is_empty() && !odd && line.chars().count() <= AI_MAX_CHARS).then_some(line)
 }
 
 async fn tick(app: &App, tries: &mut HashMap<(String, String), u32>) {
@@ -162,8 +161,11 @@ async fn tick(app: &App, tries: &mut HashMap<(String, String), u32>) {
         if *n >= MAX_TRIES { continue }
         *n += 1;
         let ai = if c.what == "ai" && !row.ai_off && row.text.is_none() {
-            let ctx = app.store().streak_context(&row.room).unwrap_or_default();
-            ai_line(&crate::ai_model::load(app), &ctx).await
+            let ctx = {
+                let store = app.store();
+                store.owner_clock(Some(&c.tz), crate::when::now_ms()).and_then(|clock| talk(&store, &row.room, AI_LINES, i64::MAX, clock, |_| ""))
+            };
+            ai_line(&crate::ai_model::load(app), &ctx.ok().flatten().map(|t| t.text).unwrap_or_default()).await
         } else { None };
         let text = ai.unwrap_or_else(|| pick(&c, &row, (now.timestamp() / 60) as usize));
         let content = crate::matrix::text_content(&text, None);
@@ -294,6 +296,12 @@ mod tests {
         assert!(!is_due(&s, &c, &r, on(6, 20, 30)).unwrap(), "own time 23:00 local not reached");
         assert!(is_due(&s, &c, &r, on(6, 21, 30)).unwrap(), "on for this chat while off for everyone");
         assert_eq!(pick(&c, &r, 0), "yo");
+    }
+
+    #[test]
+    fn only_a_plain_line_is_sent() {
+        assert_eq!(own_words("\"hey, how was training? 🔥\"\n").as_deref(), Some("hey, how was training? 🔥"));
+        for bad in ["", "{", "{\"message\": \"hi\"}", "Me: hi", "```"] { assert_eq!(own_words(bad), None, "{bad}") }
     }
 
     #[test]

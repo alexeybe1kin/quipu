@@ -6,7 +6,8 @@
 //! and messages older than two hours (backfilled history) are never rated.
 
 use crate::App;
-use crate::ai_model::{Conf, authed};
+use crate::ai_context::{Line, Talk, talk};
+use crate::ai_model::{Conf, LOCAL_CTX, authed};
 use crate::api::{Res, internal};
 use crate::model::Event;
 use crate::store::{R, Store};
@@ -14,7 +15,6 @@ use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::routing::{get, post};
 use axum::{Json, Router};
-use chrono::{Local, TimeZone};
 use rusqlite::{OptionalExtension, params};
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -38,7 +38,6 @@ const WINDOW: i64 = 10;
 const MAX_FAILS: u32 = 3;
 /// A small model on a plain processor may need a while.
 const LIMIT: Duration = Duration::from_secs(120);
-const MAX_TEXT: usize = 500;
 const MAX_REASON: usize = 200;
 const MAX_QUOTE: usize = 120;
 const LIST: i64 = 100;
@@ -51,21 +50,20 @@ something that must reach the owner right now, even in Do not disturb. Emergenci
 ill; an accident; a crime; a missing person; a family crisis; an explicit urgent call for help (\"call me now, it's \
 urgent\", \"please answer, something happened\"). NOT emergencies: ordinary urgency, deadlines, plans, work, sales, \
 spam, scams, jokes and exaggeration (\"I'm dying lol\"), news, group chatter. Messages may be in any language \
-(Hebrew, Russian, English and others). Judge only the messages marked NEW; earlier ones are context. When unsure, \
+(Hebrew, Russian, English and others). Judge only the messages marked NEW; the others are context: \
+if they show that it is over, solved or a joke, it is not an emergency. [forwarded] text is not about its sender. When unsure, \
 answer false. Answer with JSON only, exactly: {\"emergency\": true or false, \"reason\": \"<one short sentence in \
 English>\", \"quote\": \"<the key words from the message, at most 120 characters>\"}";
 
-/// One message the model sees.
-#[derive(Debug, Clone)]
-struct Line { id: String, ts: i64, me: bool, who: String, text: String }
+/// A chat to rate: how far it was rated, and its last messages (oldest first) with the text the model reads.
+struct Window { rated: i64, talk: Talk }
 
-/// A chat to rate: its name, whether it is a group, how far it was rated, and its last messages (oldest first).
-struct Window { name: String, group: bool, rated: i64, lines: Vec<Line> }
+fn is_new(l: &Line, rated: i64, now: i64) -> bool { !l.me && l.ts > rated && l.ts > now - FRESH_MS }
 
 impl Window {
     /// Incoming messages the model has not rated yet (and fresh enough to rate).
     fn new_lines(&self, now: i64) -> Vec<&Line> {
-        self.lines.iter().filter(|l| !l.me && l.ts > self.rated && l.ts > now - FRESH_MS).collect()
+        self.talk.lines.iter().filter(|l| is_new(l, self.rated, now)).collect()
     }
 }
 
@@ -84,21 +82,13 @@ impl Store {
         self.0.prepare(&sql)?.query_map(params![now - FRESH_MS, PER_TICK], |r| r.get(0))?.collect()
     }
 
-    fn em_window(&self, room: &str) -> R<Option<Window>> {
-        let head: Option<(String, bool, i64)> = self.0.query_row(
-            "SELECT name, grp, em_rated FROM rooms WHERE id=?1 AND hidden=0 AND ai_off=0", [room],
-            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).optional()?;
-        let Some((name, group, rated)) = head else { return Ok(None) };
-        let sql = "SELECT m.id, m.ts, m.me, m.sender, m.body, coalesce(mb.name,'') FROM messages m
-            LEFT JOIN members mb ON mb.room=m.room AND mb.user=m.sender
-            WHERE m.room=?1 AND m.deleted=0 AND m.sched=0 AND m.body<>'' ORDER BY m.ts DESC LIMIT ?2";
-        let mut lines = self.0.prepare(sql)?.query_map(params![room, WINDOW], |r| {
-            let (me, sender, name): (bool, String, String) = (r.get(2)?, r.get(3)?, r.get(5)?);
-            let who = if me { "You".into() } else if name.is_empty() { short_id(&sender) } else { name };
-            Ok(Line { id: r.get(0)?, ts: r.get(1)?, me, who, text: r.get(4)? })
-        })?.collect::<R<Vec<_>>>()?;
-        lines.reverse();
-        Ok(Some(Window { name, group, rated, lines }))
+    /// The end of a chat, the messages to judge marked NEW; None when it is hidden or has AI off.
+    fn em_window(&self, room: &str, now: i64) -> R<Option<Window>> {
+        let rated: Option<i64> = self.0.query_row("SELECT em_rated FROM rooms WHERE id=?1", [room], |r| r.get(0)).optional()?;
+        let Some(rated) = rated else { return Ok(None) };
+        let clock = self.owner_clock(None, now)?;
+        let talk = talk(self, room, WINDOW, i64::MAX, clock, |l| if is_new(l, rated, now) { "NEW " } else { "" })?;
+        Ok(talk.map(|talk| Window { rated, talk }))
     }
 
     fn set_em_rated(&self, room: &str, ts: i64) -> R<()> {
@@ -142,27 +132,19 @@ impl Store {
     }
 }
 
-fn short_id(user: &str) -> String { user.trim_start_matches('@').split(':').next().unwrap_or(user).to_string() }
-
 fn clip(s: &str, max: usize) -> String {
     let s = s.replace('\n', " ");
     let s = s.trim();
     if s.chars().count() <= max { s.to_string() } else { s.chars().take(max - 1).collect::<String>() + "…" }
 }
 
-fn when(ts: i64) -> String {
-    Local.timestamp_millis_opt(ts).single().map(|t| t.format("%a %d %b %H:%M").to_string()).unwrap_or_default()
-}
+/// What the model reads.
+fn prompt(w: &Window, owner: &str) -> String { format!("{owner}\n\n{}", w.talk.text) }
 
-/// What the model reads: the chat, then its last messages, the unrated ones marked NEW.
-fn prompt(w: &Window, now: i64) -> String {
-    let new: Vec<&str> = w.new_lines(now).iter().map(|l| l.id.as_str()).collect();
-    let mut out = format!("Chat: {} ({})\n", w.name, if w.group { "group" } else { "one-to-one" });
-    for l in &w.lines {
-        let mark = if new.contains(&l.id.as_str()) { "NEW " } else { "" };
-        out.push_str(&format!("{mark}[{}] {}: {}\n", when(l.ts), l.who, clip(&l.text, MAX_TEXT)));
-    }
-    out
+/// The new message the verdict is about: the one its quote comes from, else the newest.
+fn meant<'a>(new: &[&'a Line], quote: &str) -> Option<&'a Line> {
+    let q = quote.trim().trim_end_matches('…').to_lowercase();
+    new.iter().rev().find(|l| q.chars().count() >= 4 && l.text.to_lowercase().contains(&q)).or(new.last()).copied()
 }
 
 /// The first balanced {...} in a reply (models wrap JSON in prose or code fences).
@@ -201,14 +183,20 @@ fn reply_text(v: &Value, local: bool) -> Option<&str> {
     if local { v["message"]["content"].as_str() } else { v["choices"][0]["message"]["content"].as_str() }
 }
 
-/// One non-streaming question to the saved model.
-pub(crate) async fn ask_model(conf: &Conf, system: &str, user: &str) -> Result<String, String> {
+/// One non-streaming question to the saved model, answered with a JSON object.
+pub(crate) async fn ask_model(conf: &Conf, system: &str, user: &str) -> Result<String, String> { ask(conf, system, user, true).await }
+
+/// The same for plain text. (Ollama's JSON mode forces braces around any answer.)
+pub(crate) async fn ask_text(conf: &Conf, system: &str, user: &str) -> Result<String, String> { ask(conf, system, user, false).await }
+
+async fn ask(conf: &Conf, system: &str, user: &str, object: bool) -> Result<String, String> {
     let http = reqwest::Client::builder().timeout(LIMIT).build().map_err(|e| e.to_string())?;
     let msgs = json!([{ "role": "system", "content": system }, { "role": "user", "content": user }]);
     let local = conf.is_local();
     let req = if local {
-        http.post(format!("{}/api/chat", conf.url)).json(&json!({ "model": conf.model, "stream": false, "format": "json",
-            "keep_alive": "30m", "messages": msgs, "options": { "num_ctx": 2048, "temperature": 0 } }))
+        let mut body = json!({ "model": conf.model, "stream": false, "keep_alive": "30m", "messages": msgs, "options": { "num_ctx": LOCAL_CTX, "temperature": 0 } });
+        if object { body["format"] = json!("json") }
+        http.post(format!("{}/api/chat", conf.url)).json(&body)
     } else {
         // No temperature: newer models refuse it (Anthropic answers 400), see ai.rs.
         authed(http.post(format!("{}/chat/completions", conf.url)), conf).json(&json!({ "model": conf.model, "stream": false, "messages": msgs }))
@@ -239,16 +227,17 @@ fn raise(app: &App, room: &str, msg: &Line, v: &Verdict) {
 }
 
 /// Rates one chat's new messages. A failed try leaves them unrated (tried next tick) up to MAX_FAILS times.
-async fn rate(app: &App, conf: &Conf, room: &str, now: i64, fails: &mut HashMap<String, u32>) -> R<()> {
-    let w = app.store().em_window(room)?;
+async fn rate(app: &App, conf: &Conf, owner: &str, room: &str, now: i64, fails: &mut HashMap<String, u32>) -> R<()> {
+    let w = app.store().em_window(room, now)?;
     let Some(w) = w else { return Ok(()) };
-    let newest = w.lines.iter().map(|l| l.ts).max().unwrap_or(now);
-    let Some(last_new) = w.new_lines(now).last().map(|l| (*l).clone()) else { return app.store().set_em_rated(room, newest) };
-    match ask_model(conf, SYSTEM, &prompt(&w, now)).await.and_then(|t| parse_verdict(&t).ok_or_else(|| format!("no verdict in {t:.200}"))) {
+    let newest = w.talk.lines.iter().map(|l| l.ts).max().unwrap_or(now);
+    let new = w.new_lines(now);
+    if new.is_empty() { return app.store().set_em_rated(room, newest) }
+    match ask_model(conf, SYSTEM, &prompt(&w, owner)).await.and_then(|t| parse_verdict(&t).ok_or_else(|| format!("no verdict in {t:.200}"))) {
         Ok(v) => {
             fails.remove(room);
             app.store().set_em_rated(room, newest)?;
-            if v.emergency { raise(app, room, &last_new, &v) }
+            if let Some(msg) = meant(&new, &v.quote).filter(|_| v.emergency) { raise(app, room, msg, &v) }
         }
         Err(e) => {
             tracing::warn!("emergency check {room}: {e}");
@@ -271,8 +260,9 @@ pub async fn run(app: Arc<App>) {
         let conf = crate::ai_model::load(&app);
         // Nothing to ask yet: leave the messages unrated until a model is set up.
         if conf.missing_key() || conf.model.trim().is_empty() || conf.url.is_empty() { continue }
+        let owner = crate::ai_names::owner(&app);
         for room in due {
-            if let Err(e) = rate(&app, &conf, &room, now, &mut fails).await { tracing::error!("emergency check {room}: {e}") }
+            if let Err(e) = rate(&app, &conf, &owner, &room, now, &mut fails).await { tracing::error!("emergency check {room}: {e}") }
         }
     }
 }
@@ -339,17 +329,20 @@ mod tests {
     fn rates_only_fresh_unrated_incoming_messages_of_readable_chats() {
         let s = store();
         assert_eq!(s.em_due(NOW).unwrap(), vec!["!a".to_string()], "not AI-off, hidden, notices or old history");
-        let w = s.em_window("!a").unwrap().unwrap();
-        assert_eq!(w.lines.iter().map(|l| l.id.as_str()).collect::<Vec<_>>(), vec!["a0", "a1", "a2"]);
+        let w = s.em_window("!a", NOW).unwrap().unwrap();
+        assert_eq!(w.talk.lines.iter().map(|l| l.id.as_str()).collect::<Vec<_>>(), vec!["a0", "a1", "a2"]);
         assert_eq!(w.new_lines(NOW).iter().map(|l| l.id.as_str()).collect::<Vec<_>>(), vec!["a2"], "old and own are context");
-        let p = prompt(&w, NOW);
-        assert!(p.contains("Chat: Anna (one-to-one)") && p.contains("] You: how are you") && p.contains("NEW [") && p.contains("x: dad fell"));
+        let p = prompt(&w, "Me is Alexey.");
+        assert!(p.contains("## Anna\nWhatsApp, one-to-one chat") && p.contains(" Me: how are you") && p.contains(" x: dad fell") && p.starts_with("Me is Alexey."));
         assert_eq!(p.matches("NEW ").count(), 1);
+        let (all, new) = (w.talk.lines.iter().collect::<Vec<_>>(), w.new_lines(NOW));
+        assert_eq!(meant(&new, "call me now").map(|l| l.id.as_str()), Some("a2"));
+        assert_eq!(meant(&all, "How are").map(|l| l.id.as_str()), Some("a1"), "the quoted message, not the newest");
         s.set_em_rated("!a", NOW - 30_000).unwrap();
         assert!(s.em_due(NOW).unwrap().is_empty(), "each message is rated once");
         s.set_em_rated("!a", 5).unwrap();
         assert!(s.em_due(NOW).unwrap().is_empty(), "the cursor never moves back");
-        assert!(s.em_window("!off").unwrap().is_none());
+        assert!(s.em_window("!off", NOW).unwrap().is_none());
         assert_eq!(s.ai_off_rooms().unwrap(), vec!["!off".to_string()]);
     }
 
