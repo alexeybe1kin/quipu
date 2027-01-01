@@ -133,7 +133,7 @@ impl Store {
         let parse = |c: Option<String>| c.and_then(|c| serde_json::from_str::<Value>(&c).ok());
         self.0.prepare(&sql)?.query_map(params_from_iter(args.iter()), |r| {
             let id: String = r.get(0)?;
-            let heard = || self.get(&crate::speech::cache_key(&id)).ok().flatten()
+            let heard = || self.get(&crate::transcript::cache_key(&id)).ok().flatten()
                 .and_then(|s| serde_json::from_str::<Value>(&s).ok()).and_then(|v| v["text"].as_str().map(str::to_string));
             let reply = match r.get::<_, Option<bool>>(8)? {
                 Some(me) => Some((name(me, r.get(9)?, r.get(12)?), said(parse(r.get(11)?).as_ref(), &r.get::<_, String>(10)?, &[], || None))),

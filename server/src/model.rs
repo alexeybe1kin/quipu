@@ -29,6 +29,9 @@ pub struct Message {
     pub pf: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub media: Option<Media>,
+    /// A recording's words, once they are written out (listen.rs does that as it arrives).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub words: Option<crate::speech::Heard>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reply: Option<ReplyRef>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -251,6 +254,8 @@ pub enum Event {
     Ai { id: String, #[serde(skip_serializing_if = "Option::is_none")] text: Option<String>, done: bool,
         #[serde(skip_serializing_if = "Option::is_none")] error: Option<String>,
         #[serde(skip_serializing_if = "Option::is_none")] read: Option<String> },
+    /// A voice message being written out: all its words so far (each event replaces the last), then `done`.
+    Transcript { #[serde(rename = "chatId")] chat_id: String, #[serde(rename = "messageId")] message_id: String, text: String, lang: String, done: bool },
 }
 
 #[cfg(test)]
