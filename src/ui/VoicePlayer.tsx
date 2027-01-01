@@ -130,7 +130,7 @@ export function VoicePlayer({ m, me }: { m: Media; me?: boolean }) {
         onPlay={() => setOn(true)} onPause={() => setOn(false)}
         onEnded={() => { setOn(false); setPos(0); }}
         onTimeUpdate={e => setPos(e.currentTarget.currentTime * 1000)}
-        onLoadedMetadata={e => { const d = e.currentTarget.duration; if (Number.isFinite(d) && d > 0) setLen(d * 1000); }}
+        onLoadedMetadata={e => { const d = e.currentTarget.duration; if (!m.dur && Number.isFinite(d) && d > 0) setLen(d * 1000); }}
         onError={() => { if (m.src) setFailed(true); }} />
     </div>
   );

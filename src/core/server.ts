@@ -1,4 +1,4 @@
-import type { Backend, FileOpts } from "./backend";
+import type { Backend, FileOpts, VoiceOpts } from "./backend";
 import { showTestChats } from "./devMode";
 import type { ChatAbout, LookupState, DateNote, TypingPlan, SpeechConfig, Dictated, Heard, SavedSticker, StickerSearch, StickerTagStatus, BlockScope, Bridge, Chat, ChatListDef, Clip, Contact, MessageInfo, ContactCandidate, LoginStep, AppMe, AiChange, AiConfig, Gif, Me, Message, Modes, Platform, ServerEvent, ScamCheck, GuardResult, NewPerson, MatchAsk, RecapState, Saved, MatchSide, CheckState, KeyInfo, EmergencyEntry, StreakState } from "./types";
 
@@ -69,6 +69,19 @@ export function serverBackend(base: string, token?: string): Backend {
       headers: { "Content-Type": file.type || "application/octet-stream", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
     });
     if (!res.ok) throw new Error(await res.text().catch(() => "") || `POST /file failed: ${res.status}`);
+    return fixMsg((await res.json()) as Message);
+  }
+
+  async function postVoice(chatId: string, audio: Blob, o: VoiceOpts): Promise<Message> {
+    const q = new URLSearchParams({ wave: o.wave.map(v => Math.round(v * 100)).join(","), ...(o.pf ? { pf: o.pf } : {}), ...(o.replyTo ? { replyTo: o.replyTo } : {}) });
+    const res = await fetch(`${root}/v1/chats/${id(chatId)}/voice?${q}`, {
+      method: "POST", body: audio,
+      headers: { "Content-Type": audio.type || "audio/webm", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    });
+    if (!res.ok) {
+      const why = await res.text().catch(() => "");
+      throw new Error(`POST /voice failed: ${res.status} ${why || (res.status === 404 ? "Your Quipu server needs an update to send voice messages" : "")}`);
+    }
     return fixMsg((await res.json()) as Message);
   }
 
@@ -154,6 +167,7 @@ export function serverBackend(base: string, token?: string): Backend {
     sendSavedSticker: (chatId, sid, pf, replyTo) => call<Message>("POST", `/chats/${id(chatId)}/sticker`, { id: sid, pf, replyTo }).then(fixMsg),
     forward: (chatId, msgId, pf) => call<Message>("POST", `/chats/${id(chatId)}/forward`, { msg: msgId, ...(pf ? { pf } : {}) }).then(fixMsg),
     sendFile: postFile,
+    sendVoice: postVoice,
     sendPoll: (chatId, q, opts, multi, pf) => call<Message>("POST", `/chats/${id(chatId)}/poll`, { q, opts, multi, ...(pf ? { pf } : {}) }).then(fixMsg),
     sendGif: (chatId, gif, title, replyTo) => call<Message>("POST", `/chats/${id(chatId)}/gif`, { id: gif, title, replyTo }).then(fixMsg),
     block: (chatId, scope: BlockScope) => call<void>("POST", `/chats/${id(chatId)}/block`, scope),
