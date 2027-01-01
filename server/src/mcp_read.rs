@@ -154,7 +154,7 @@ fn show(store: &Store, m: Message, clock: &Clock, other: &str, long: usize) -> V
     if more { put("cut", json!("get_message has the whole text")) }
     if let Some(u) = m.uid { put("fromId", json!(u)) }
     if let Some(md) = m.media {
-        let heard = store.get(&crate::speech::cache_key(&m.id)).ok().flatten().and_then(|t| serde_json::from_str::<Value>(&t).ok());
+        let heard = store.get(&crate::transcript::cache_key(&m.id)).ok().flatten().and_then(|t| serde_json::from_str::<Value>(&t).ok());
         if let Some(h) = heard { put("transcript", h["text"].clone()) }
         let mut x = json!({ "kind": md.kind });
         if let Some(n) = md.name { x["name"] = json!(n) }
