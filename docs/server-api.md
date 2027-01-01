@@ -252,6 +252,9 @@ after their scam check.
 - Who is who: the owner's messages are signed "Me" and the model is told the names other people call the owner (`ai_names.rs`, from the
   profile and the bridges). Two chats with one name become "Dana (WhatsApp)" and "Dana (Telegram)", two people in a group "Dana (…1234)".
   Reactions, poll votes and "[forwarded]" are written out.
+- When the AI provider refuses or stops answering, the owner gets one `notify` per outage (`ai_health.rs`, `chatId` is empty). Unrated
+  messages wait and are checked for emergencies once it is back if they are under two hours old. Those found over 15 minutes late come
+  as one notification, and not at all for a chat the owner has written in since (`em_watch.rs`).
 - Emergencies, dates, the send guard, the scam check and streak messages get the end of a chat in the same form (`ai_context::talk`), on the
   owner's clock.
 - The model reads plain text (`ai_context.rs`): one block per chat with its app, size and description, a line per day, then
