@@ -94,6 +94,8 @@ All from the environment (or `server/.env`):
 | `QUIPU_DB` | SQLite file. Default `quipu-server.sqlite`. |
 | `QUIPU_TOKENS` | Comma-separated device tokens, at least 24 characters each. One per device; remove one to revoke it. |
 | `QUIPU_ORIGINS` | Browser origins allowed by CORS. Default: the Vite dev server and the Tauri app. |
+| `QUIPU_MCP_TOKENS`, `QUIPU_MCP_READ_TOKENS` | Tokens for AI apps at `/mcp`: full access, and reading only ([../docs/mcp.md](../docs/mcp.md)). Both empty: `/mcp` is off. |
+| `QUIPU_MCP_SENDS_PER_MIN` | How many messages and other outgoing actions all AI apps together may do in a minute. Default 10. |
 | `MATRIX_URL`, `MATRIX_USER`, `MATRIX_PASSWORD` | The owner's Matrix account. |
 | `WA_PROVISION_URL`, `WA_PROVISION_SECRET` | The WhatsApp bridge's provisioning API and its shared secret (16+ characters). Leave out to run without WhatsApp. |
 
@@ -109,6 +111,7 @@ cargo test
 src/main.rs     start-up, the shared App, the scheduled-send loop
 src/config.rs   settings and the constant-time token check
 src/api.rs      the REST routes and the device-token check
+src/mcp*.rs     the MCP server for AI apps: protocol and tokens, the tool list, running tools, reading and search
 src/ws.rs       live events (token in the first frame)
 src/sync.rs     the Matrix sync loop
 src/matrix.rs   the Matrix client calls social-core uses

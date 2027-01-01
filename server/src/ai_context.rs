@@ -66,7 +66,7 @@ pub fn app_name(pf: &str) -> &'static str {
 
 /// The owner's clock. The server often runs on UTC, so the app says which timezone the owner is in.
 #[derive(Clone, Copy)]
-pub struct Clock { tz: Option<Tz>, pub now: i64 }
+pub struct Clock { pub(crate) tz: Option<Tz>, pub now: i64 }
 
 impl Clock {
     pub fn at(&self, ms: i64) -> NaiveDateTime {
