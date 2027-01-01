@@ -1,6 +1,7 @@
 /* Contacts: open your chat with someone from a group, open their contact card, see their photo full size. */
 import { useEffect, useState } from "react";
 import { getBackend } from "../core/backend";
+import type { Contact } from "../core/types";
 import { openViewer } from "./msgActions";
 import { openChat, openSheet, toast } from "./actions";
 
@@ -23,15 +24,15 @@ export function openPhoto(full?: string, small?: string): void {
   if (src) openViewer({ kind: "image", src, thumb: small });
 }
 
-/** The full-size photo of a one-to-one chat's person (from their contact card), once loaded. */
-export function useFullPhoto(user?: string): string | undefined {
-  const [full, setFull] = useState<string | undefined>();
+/** A one-to-one chat's person (their contact card), once loaded, and a way to put the changed one in its place. */
+export function useContact(user?: string): [Contact | null, (k: Contact) => void] {
+  const [k, setK] = useState<Contact | null>(null);
   useEffect(() => {
-    setFull(undefined);
+    setK(null);
     if (!user) return;
     let live = true;
-    getBackend().then(b => b.contact(user)).then(k => { if (live) setFull(k.photoFull); }, () => { /* the small photo will do */ });
+    getBackend().then(b => b.contact(user)).then(x => { if (live) setK(x); }, () => { /* the chat's own photo will do */ });
     return () => { live = false; };
   }, [user]);
-  return full;
+  return [k, setK];
 }

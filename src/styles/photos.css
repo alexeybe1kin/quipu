@@ -1,0 +1,19 @@
+/* A person's photos (PersonPhotos.tsx): the app's own, the added ones, and the add button, in wrapping rows. */
+.pphotos{display:flex;flex-wrap:wrap;gap:12px 10px;margin:4px 20px 0}
+.pp-w{position:relative}
+.pp{position:relative;width:72px;display:flex;flex-direction:column;align-items:center;gap:6px;color:var(--text-2);cursor:pointer}
+.pp-i{width:72px;height:72px;border-radius:50%;display:grid;place-items:center;overflow:hidden;background:var(--surf-3);color:var(--text);font-size:26px;font-weight:500}
+.pp-i img{width:100%;height:100%;object-fit:cover;display:block}
+.pp small{font-size:13px;line-height:16px}
+.pp.on{color:var(--text)}
+.pp.on .pp-i{box-shadow:0 0 0 3px #18181b,0 0 0 5px var(--text)}
+.pp:focus-visible{outline:none}
+.pp:focus-visible .pp-i,.pp-add:focus-within .pp-i{outline:2px solid #8fc2ff;outline-offset:6px}
+.pp-add .pp-i{background:none;box-shadow:inset 0 0 0 1px rgba(255,255,255,.25)}
+.pp-add:hover .pp-i{background:rgba(255,255,255,.08)}
+.pp-add.busy{opacity:.6;cursor:default}
+.pp-file{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
+.pp-x{position:absolute;top:-4px;right:-4px;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:var(--btn);color:#fff;box-shadow:0 0 0 2px #18181b}
+.pp-x::before{content:"";position:absolute;inset:-7px}
+.pp-x:hover{background:#55555b}
+.pp-note{margin:12px 20px 8px;color:var(--text-2);font-size:13px}

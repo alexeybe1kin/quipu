@@ -160,7 +160,8 @@ pub async fn focus(conf: &Conf, question: &str, earlier: &[String], chats: &[Nam
 impl Store {
     /// The chats AI may read, newest first, with what a question could call them.
     pub(crate) fn ai_chats(&self, skip: &HashSet<String>) -> R<Vec<Named>> {
-        let tags: HashMap<String, Vec<String>> = self.get("chat_tags")?.and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
+        let kept: crate::chat_tags::Tags = self.get("chat_tags")?.and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
+        let tags = self.shared_tags(&kept)?;
         let all = self.0.prepare("SELECT r.id, r.name, r.pf, r.grp, coalesce(a.text,'') FROM rooms r LEFT JOIN chat_about a ON a.room=r.id
             WHERE r.hidden=0 ORDER BY r.last_ts DESC")?
             .query_map([], |r| Ok(Named { id: r.get(0)?, name: r.get(1)?, pf: r.get(2)?, group: r.get(3)?, tags: vec![], about: r.get(4)? }))?

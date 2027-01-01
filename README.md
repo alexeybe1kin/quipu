@@ -38,6 +38,8 @@ message system without letters. Quipu ties all your threads into one cord.
   you're ready.
 - **Ask about your chats.** "Catch me up on today", "what happened in the judo group?" The AI suggests
   and drafts, and it never sends anything by itself.
+- **People your way.** Put hashtags on anyone and type `#gym` to find them. Add your own photos of a person and
+  pick the main one. Only you see both.
 - **The everyday basics.** Scheduled send, forwarding to several chats, replies, reactions,
   voice notes, media, and offline full-text search from an on-device cache.
 - **Yours.** Messages live on your own server (a Raspberry Pi or a small VPS), reachable only over

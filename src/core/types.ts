@@ -188,7 +188,10 @@ export interface ContactAccount {
   on: boolean;           // the mute that applies now
   chat?: string;         // your one-to-one chat with this account
 }
-export interface Contact { id: number; name: string; photo?: string; photoFull?: string; muted: boolean; accounts: ContactAccount[] }
+/** A photo the owner added to a person; only Quipu has it. `main`: it stands in for the photo from their app. */
+export interface ContactPhoto { id: number; photo: string; photoFull: string; main: boolean }
+/** `photo` is the main added photo, else the first account's. `photos`: missing from a server that has no such feature yet. */
+export interface Contact { id: number; name: string; photo?: string; photoFull?: string; muted: boolean; accounts: ContactAccount[]; photos?: ContactPhoto[] }
 /** Scam check of a one-to-one chat: a 0-100 risk score, the signs behind it and where the photo was found. */
 export interface ScamSign { t: string; d: string; w: number }
 export interface PhotoSource { url: string; title: string; site: string; full: boolean }

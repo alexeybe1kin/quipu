@@ -1,10 +1,12 @@
 /* Sheet container (scrim, drag down to close on phones) and the modes, person, row and chat-menu sheets. */
 import { TypingSheet } from "./TypingSheet";
 import { SaveForSheet, SavedListSheet } from "./SavedSheets";
-import { openContact, openPhoto, useFullPhoto } from "../state/contactActions";
+import { openContact, openPhoto, useContact } from "../state/contactActions";
 import { TrustPicker } from "./TrustPicker";
 import { AboutEditor } from "./AboutEditor";
 import { TagEditor } from "./TagEditor";
+import { PersonPhotos } from "./PersonPhotos";
+import { findTag } from "../state/tagActions";
 import { ContactSheet } from "./ContactSheet";
 import { useRef } from "react";
 import type { PointerEvent as RPointerEvent } from "react";
@@ -66,25 +68,26 @@ function StreakRow({ c }: { c: ChatView }) {
 }
 
 function PersonSheet({ c }: { c: ChatView }) {
-  const full = useFullPhoto(c.group ? undefined : c.peer);
+  const [k, setK] = useContact(c.group ? undefined : c.peer);
   const tags = useStore().chatTags[c.id] ?? [];
   return (
     <>
       <div className="phead">{c.photo
-        ? <button className="ph-photo" onClick={() => openPhoto(full, c.photo)} aria-label={`See ${c.name}'s photo`}><Avatar c={c} cls="lg" /></button>
-        : <Avatar c={c} cls="lg" />}<b>{c.name}</b><span>{tags.length ? tags.map(t => `#${t}`).join(" ") : "No tags yet"}</span>
+        ? <button className="ph-photo" onClick={() => openPhoto(k?.photoFull, c.photo)} aria-label={`See ${c.name}'s photo`}><Avatar c={c} cls="lg" /></button>
+        : <Avatar c={c} cls="lg" />}<b>{c.name}</b>{tags.length ? <span className="htags">{tags.map(t => <button key={t} onClick={() => findTag(t)} aria-label={`Show everyone with #${t}`}>#{t}</button>)}</span> : null}
         <div className="apps" style={{ marginTop: 6 }}>{pfsOf(c).map(p => <Pfb key={p} pf={p} size={28} />)}</div></div>
       <div className="ptiles">
         <button onClick={() => openChat(c.id)}><Icon n="chats" c="s20" />Message</button>
         <button onClick={() => mute(c.id)}><Icon n="mute" c="s20" />{c.muted ? "Unmute" : "Mute"}</button>
       </div>
       {c.peer ? <SRow icon="user" t="Contact and linked accounts" d="Their other apps, mute per app" onClick={() => openContact(c.peer!)} /> : null}
+      <div className="sec">Hashtags</div>
+      <TagEditor c={c} />
+      {c.peer && k ? <PersonPhotos user={c.peer} k={k} onChange={setK} /> : null}
       <div className="sec">About this chat</div>
       <AboutEditor c={c} />
       <div className="sec">Priority</div>
       <div className="p5">{[1, 2, 3, 4, 5].map(n => <button key={n} className={cx(c.prio === n && "on")} onClick={() => setPrio(c.id, n)}><Icon n="star" c="s14" />{n}</button>)}</div>
-      <div className="sec">Tags</div>
-      <TagEditor c={c} />
       {c.group ? null : <><div className="sec">Trust</div><TrustPicker c={c} /></>}
       <div className="sec">With {c.name}</div>
       <SRow icon="checks" t="Send read receipts" d="Off: they never see that you read" onClick={() => toggleReceipts(c.id)} right={<Toggle on={!noReceipts(c)} />} />
@@ -110,6 +113,7 @@ function RowSheet({ c }: { c: ChatView }) {
       <SRow icon="mute" t={c.muted ? "Unmute" : "Mute"} onClick={() => mute(c.id)} />
       <SRow icon="archive" t={c.archived ? "Unarchive chat" : "Archive chat"} d={c.archived ? "" : "Out of the inbox. Stays archived when new messages come"} onClick={() => archive(c.id)} />
       <SRow icon="chats" t="Add to list" d={inLists(s, c.id)} onClick={() => openSheet("addlist", c.id)} />
+      <SRow icon="hash" t="Hashtags" d={s.chatTags[c.id]?.map(t => `#${t}`).join(" ") || "Find people by them in Search"} onClick={() => openSheet("person", c.id)} />
       <SRow icon="star" t="Priority" d={`${c.prio || 0} of 5`} onClick={() => openSheet("person", c.id)} />
       <SRow icon="user" t="Open person page" onClick={() => openSheet("person", c.id)} />
     </>
@@ -122,7 +126,7 @@ function ChatMenuSheet({ c }: { c: ChatView }) {
   return (
     <>
       <h3>{c.name}</h3>
-      <SRow icon="user" t="Person page" d="What it's about, priority, read receipts, AI" onClick={() => openSheet("person", c.id)} />
+      <SRow icon="user" t="Person page" d="Hashtags, photos, what it's about, priority, AI" onClick={() => openSheet("person", c.id)} />
       {c.group ? null : <SRow icon="shield" t="Scam check" d="Reads their messages and profile for scam signs, searches the web for their photo" onClick={() => openSheet("check", c.id)} />}
       <SRow icon="clock" t="Send later" d="Schedule a message, with typing shown first if you like" onClick={() => openSheet("sched", c.id)} />
       <SRow icon="pencil" t="Show typing" d="They see “typing…” for a while. No message is sent" onClick={() => openSheet("typing", c.id)} />
