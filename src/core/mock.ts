@@ -126,6 +126,10 @@ const CLUB: Seed = { id: "club", name: "Book club", group: true, pf: "wa", prio:
     preview: { url: REVIEW, title: "Winter, and the people who live in it", img: CARD_IMG,
       desc: "Fifty years on, the novel about the planet Gethen still asks what changes when nobody is fixed as one thing." } },
   { ...when(0, 9, 34), t: "Love that idea, I'll bring snacks", me: true, read: false, reply: { id: "club-5", who: "Dana", t: "", kind: "voice" } },
+  { ...when(0, 9, 36), who: "Omer", t: "אני מביא יין, תגידי לדנה שתזמין אותי גם" },
+  { ...when(0, 9, 36), who: "Omer", t: "אותה*" },
+  { ...when(0, 9, 38), t: "Sounds good, see you tomorow at 8", me: true, read: true },
+  { ...when(0, 9, 38), t: "*tomorrow", me: true, read: true },
   { ...when(0, 9, 40), t: "Missed voice call from Omer", notice: true },
   { ...when(0, 9, 41), who: "Omer", t: "", media: { kind: "video", src: "", thumb: VIDEO_THUMB, w: 640, h: 360, dur: 42000 } },
 ] };
