@@ -1,0 +1,423 @@
+diff --git a/pkg/connector/callresult.go b/pkg/connector/callresult.go
+new file mode 100644
+index 0000000..ff76074
+--- /dev/null
++++ b/pkg/connector/callresult.go
+@@ -0,0 +1,290 @@
++// Quipu's addition to mautrix-whatsapp: how a call went. AGPL-3.0-or-later, like the rest of the bridge.
++//
++// WhatsApp tells a linked device that a call came in, and ends it with a reason. Calls the owner makes, with their
++// length, arrive as call_log entries in the app state. Both update the bridge's "Incoming call" message in place.
++
++package connector
++
++import (
++	"context"
++	"fmt"
++	"strings"
++	"sync"
++	"time"
++
++	waBinary "go.mau.fi/whatsmeow/binary"
++	"go.mau.fi/whatsmeow/proto/waSyncAction"
++	"go.mau.fi/whatsmeow/types"
++	"go.mau.fi/whatsmeow/types/events"
++	"maunium.net/go/mautrix/bridgev2"
++	"maunium.net/go/mautrix/bridgev2/database"
++	"maunium.net/go/mautrix/bridgev2/simplevent"
++	"maunium.net/go/mautrix/event"
++
++	"go.mau.fi/mautrix-whatsapp/pkg/waid"
++)
++
++type callEnd string
++
++const (
++	callMissed   callEnd = "missed"
++	callDeclined callEnd = "declined"
++	callAnswered callEnd = "ended"
++)
++
++type callResult struct {
++	End  callEnd
++	Kind string // "voice", "video", or empty when WhatsApp did not say
++	Secs int64
++}
++
++// body is what the chat shows, and what Quipu's server reads (server/src/calls.rs).
++func (r callResult) body() string {
++	what := "call"
++	if r.Kind != "" {
++		what = r.Kind + " call"
++	}
++	switch {
++	case r.End == callAnswered && r.Secs >= 3600:
++		what = fmt.Sprintf("%s (%d:%02d:%02d)", what, r.Secs/3600, r.Secs/60%60, r.Secs%60)
++	case r.End == callAnswered && r.Secs > 0:
++		what = fmt.Sprintf("%s (%d:%02d)", what, r.Secs/60, r.Secs%60)
++	case r.End == callAnswered:
++		what += " ended"
++	default:
++		what = string(r.End) + " " + what
++	}
++	return strings.ToUpper(what[:1]) + what[1:]
++}
++
++func (r callResult) content() *event.MessageEventContent {
++	return &event.MessageEventContent{
++		MsgType: event.MsgText,
++		Body:    r.body(),
++		BeeperActionMessage: &event.BeeperActionMessage{
++			Type:     event.BeeperActionMessageCall,
++			CallType: event.BeeperActionMessageCallType(r.Kind),
++		},
++	}
++}
++
++// endOfReason reads the reason of a terminate stanza the way WhatsApp Web does. A group call that ends without a
++// clear reason says nothing about the owner, so it is left alone.
++func endOfReason(reason string, group bool) (callEnd, bool) {
++	switch reason {
++	case "accepted_elsewhere":
++		return callAnswered, true
++	case "rejected_elsewhere":
++		return callDeclined, true
++	case "timeout":
++		return callMissed, true
++	case "":
++		return callMissed, !group
++	}
++	return "", false
++}
++
++func resultOfLog(rec *waSyncAction.CallLogRecord) (callResult, bool) {
++	r := callResult{Kind: "voice"}
++	if rec.GetIsVideo() {
++		r.Kind = "video"
++	}
++	if rec.CallResult == nil {
++		return r, false
++	}
++	switch rec.GetCallResult() {
++	case waSyncAction.CallLogRecord_CONNECTED:
++		r.End, r.Secs = callAnswered, max(rec.GetDuration(), 0)
++	case waSyncAction.CallLogRecord_ACCEPTEDELSEWHERE:
++		r.End = callAnswered
++	case waSyncAction.CallLogRecord_REJECTED:
++		r.End = callDeclined
++	case waSyncAction.CallLogRecord_MISSED, waSyncAction.CallLogRecord_CANCELLED, waSyncAction.CallLogRecord_UNAVAILABLE:
++		r.End = callMissed
++	default:
++		return r, false
++	}
++	return r, true
++}
++
++// logTime reads a call log's start. Entries have been seen both in seconds and in milliseconds.
++func logTime(v int64) time.Time {
++	if v > 100_000_000_000 {
++		return time.UnixMilli(v)
++	}
++	return time.Unix(v, 0)
++}
++
++// kindOfOffer tells video from voice in a call offer; empty when it names neither.
++func kindOfOffer(offer *waBinary.Node) string {
++	if offer == nil {
++		return ""
++	} else if len(offer.GetChildrenByTag("video")) > 0 {
++		return "video"
++	} else if len(offer.GetChildrenByTag("audio")) > 0 {
++		return "voice"
++	}
++	return ""
++}
++
++// kindOfMedia turns an offer notice's media ("audio", "video") into the bridge's call type.
++func kindOfMedia(media string) string {
++	if media == "audio" {
++		return "voice"
++	} else if media == "video" {
++		return "video"
++	}
++	return ""
++}
++
++const callMemoryMax = 500
++
++// callMemory remembers calls between their offer and their end, by login and call ID. It is lost on a restart: a call
++// under way then keeps its "Incoming call" text or loses its voice/video label.
++type callMemory struct {
++	lock  sync.Mutex
++	known map[string]callResult
++	order []string
++}
++
++var calls = callMemory{known: map[string]callResult{}}
++
++func (m *callMemory) put(key string, r callResult) {
++	if _, ok := m.known[key]; !ok {
++		m.order = append(m.order, key)
++		if len(m.order) > callMemoryMax {
++			delete(m.known, m.order[0])
++			m.order = m.order[1:]
++		}
++	}
++	m.known[key] = r
++}
++
++func (m *callMemory) offer(key, kind string) {
++	m.lock.Lock()
++	defer m.lock.Unlock()
++	if _, ok := m.known[key]; !ok {
++		m.put(key, callResult{Kind: kind})
++	}
++}
++
++// settle merges what is newly known about a call and says whether the chat needs to change. An answered or declined
++// call never becomes missed: the caller hanging up later sends a plain end too.
++func (m *callMemory) settle(key string, r callResult) (callResult, bool) {
++	m.lock.Lock()
++	defer m.lock.Unlock()
++	old := m.known[key]
++	if r.Kind == "" {
++		r.Kind = old.Kind
++	}
++	if r.Secs == 0 && r.End == old.End {
++		r.Secs = old.Secs
++	}
++	if r == old || (r.End == callMissed && (old.End == callAnswered || old.End == callDeclined)) {
++		return old, false
++	}
++	m.put(key, r)
++	return r, true
++}
++
++func (wa *WhatsAppClient) callKey(id string) string { return string(wa.UserLogin.ID) + "/" + id }
++
++func (wa *WhatsAppClient) handleWACallTerminate(ctx context.Context, evt *events.CallTerminate) bool {
++	end, ok := endOfReason(evt.Reason, !evt.GroupJID.IsEmpty())
++	if !ok || wa.IsOwnJID(evt.CallCreator) { // the owner's own calls come with their length in the call log
++		return true
++	}
++	return wa.queueCallResult(ctx, evt.GroupJID, evt.CallCreator, evt.CallCreatorAlt, evt.CallID, callResult{End: end}, evt.Timestamp, evt.Timestamp)
++}
++
++func (wa *WhatsAppClient) handleWACallLog(ctx context.Context, rec *waSyncAction.CallLogRecord) bool {
++	r, ok := resultOfLog(rec)
++	if !ok || rec.GetCallID() == "" {
++		return true
++	}
++	creator, err := types.ParseJID(rec.GetCallCreatorJID())
++	if err != nil || creator.IsEmpty() {
++		return true
++	}
++	var chat types.JID
++	if rec.GetGroupJID() != "" {
++		if chat, err = types.ParseJID(rec.GetGroupJID()); err != nil {
++			return true
++		}
++	} else if wa.IsOwnJID(creator) {
++		for _, p := range rec.GetParticipants() {
++			if jid, err := types.ParseJID(p.GetUserJID()); err == nil && !jid.IsEmpty() && !wa.IsOwnJID(jid) {
++				chat = wa.callLID(ctx, jid.ToNonAD())
++				break
++			}
++		}
++		if chat.IsEmpty() {
++			return true // no way to tell whose chat it belongs to
++		}
++	}
++	start := logTime(rec.GetStartTime())
++	return wa.queueCallResult(ctx, chat, creator, types.EmptyJID, rec.GetCallID(), r, start, start.Add(time.Duration(r.Secs)*time.Second))
++}
++
++// callLID gives the hidden-user ID of a phone number, when known: one-to-one chats are kept under it.
++func (wa *WhatsAppClient) callLID(ctx context.Context, jid types.JID) types.JID {
++	if jid.Server == types.DefaultUserServer {
++		if lid, _ := wa.GetStore().LIDs.GetLIDForPN(ctx, jid); !lid.IsEmpty() {
++			return lid.ToNonAD()
++		}
++	}
++	return jid
++}
++
++func (wa *WhatsAppClient) queueCallResult(ctx context.Context, chat, sender, senderAlt types.JID, id string, r callResult, start, end time.Time) bool {
++	// Old entries come back whenever the app state is synced from scratch.
++	if !wa.Main.Config.CallStartNotices || time.Since(end) > callEventMaxAge {
++		return true
++	}
++	if senderAlt.Server == types.HiddenUserServer && sender.Server == types.DefaultUserServer {
++		sender = senderAlt
++	} else {
++		sender = wa.callLID(ctx, sender)
++	}
++	if chat.IsEmpty() {
++		chat = sender
++	}
++	r, changed := calls.settle(wa.callKey(id), r)
++	if !changed {
++		return true
++	}
++	return wa.UserLogin.QueueRemoteEvent(wa.callResultEvent(ctx, chat, sender, id, r, start)).Success
++}
++
++func (wa *WhatsAppClient) callResultEvent(ctx context.Context, chat, sender types.JID, id string, r callResult, ts time.Time) *simplevent.Message[callResult] {
++	meta := simplevent.EventMeta{
++		Type:         bridgev2.RemoteEventMessageUpsert,
++		PortalKey:    wa.makeWAPortalKey(chat),
++		Sender:       wa.makeEventSender(ctx, sender),
++		CreatePortal: true,
++		Timestamp:    ts,
++		StreamOrder:  ts.Unix(),
++	}
++	msgID := waid.MakeFakeMessageID(chat, sender, "call-"+id)
++	editMeta := meta
++	editMeta.Type, editMeta.CreatePortal, editMeta.Timestamp = bridgev2.RemoteEventEdit, false, time.Now()
++	return &simplevent.Message[callResult]{
++		EventMeta:          meta,
++		Data:               r,
++		ID:                 msgID,
++		ConvertMessageFunc: convertCallResult,
++		HandleExistingFunc: func(context.Context, *bridgev2.Portal, bridgev2.MatrixAPI, []*database.Message, callResult) (bridgev2.UpsertResult, error) {
++			return bridgev2.UpsertResult{SubEvents: []bridgev2.RemoteEvent{&simplevent.Message[callResult]{
++				EventMeta: editMeta, Data: r, ID: msgID, TargetMessage: msgID, ConvertEditFunc: editCallResult,
++			}}}, nil
++		},
++	}
++}
++
++func convertCallResult(_ context.Context, _ *bridgev2.Portal, _ bridgev2.MatrixAPI, r callResult) (*bridgev2.ConvertedMessage, error) {
++	return &bridgev2.ConvertedMessage{Parts: []*bridgev2.ConvertedMessagePart{{Type: event.EventMessage, Content: r.content()}}}, nil
++}
++
++func editCallResult(_ context.Context, _ *bridgev2.Portal, _ bridgev2.MatrixAPI, existing []*database.Message, r callResult) (*bridgev2.ConvertedEdit, error) {
++	return &bridgev2.ConvertedEdit{ModifiedParts: []*bridgev2.ConvertedEditPart{{Part: existing[0], Type: event.EventMessage, Content: r.content()}}}, nil
++}
+diff --git a/pkg/connector/callresult_test.go b/pkg/connector/callresult_test.go
+new file mode 100644
+index 0000000..8e08f2e
+--- /dev/null
++++ b/pkg/connector/callresult_test.go
+@@ -0,0 +1,82 @@
++package connector
++
++import (
++	"context"
++	"testing"
++
++	"google.golang.org/protobuf/proto"
++
++	waBinary "go.mau.fi/whatsmeow/binary"
++	"go.mau.fi/whatsmeow/proto/waSyncAction"
++	"maunium.net/go/mautrix/bridgev2/database"
++	"maunium.net/go/mautrix/event"
++)
++
++func eq[T comparable](t *testing.T, got, want T) {
++	t.Helper()
++	if got != want {
++		t.Fatalf("got %v, want %v", got, want)
++	}
++}
++
++func TestCallBodies(t *testing.T) {
++	eq(t, callResult{End: callMissed, Kind: "voice"}.body(), "Missed voice call")
++	eq(t, callResult{End: callMissed}.body(), "Missed call")
++	eq(t, callResult{End: callDeclined, Kind: "video"}.body(), "Declined video call")
++	eq(t, callResult{End: callAnswered, Kind: "voice"}.body(), "Voice call ended")
++	eq(t, callResult{End: callAnswered, Kind: "voice", Secs: 8}.body(), "Voice call (0:08)")
++	eq(t, callResult{End: callAnswered, Kind: "video", Secs: 3723}.body(), "Video call (1:02:03)")
++}
++
++func TestEndReasons(t *testing.T) {
++	for reason, want := range map[string]callEnd{"": callMissed, "timeout": callMissed, "accepted_elsewhere": callAnswered, "rejected_elsewhere": callDeclined} {
++		got, ok := endOfReason(reason, false)
++		eq(t, ok, true)
++		eq(t, got, want)
++	}
++	_, ok := endOfReason("", true)
++	eq(t, ok, false)
++	_, ok = endOfReason("something_new", false)
++	eq(t, ok, false)
++}
++
++func TestSettleKeepsTheBetterAnswer(t *testing.T) {
++	m := callMemory{known: map[string]callResult{}}
++	m.offer("a", "video")
++	r, changed := m.settle("a", callResult{End: callAnswered})
++	eq(t, changed, true)
++	eq(t, r, callResult{End: callAnswered, Kind: "video"})
++	_, changed = m.settle("a", callResult{End: callMissed}) // the caller hangs up after the answer
++	eq(t, changed, false)
++	r, changed = m.settle("a", callResult{End: callAnswered, Kind: "video", Secs: 12})
++	eq(t, changed, true)
++	eq(t, r.Secs, 12)
++	_, changed = m.settle("a", callResult{End: callAnswered, Kind: "video", Secs: 12})
++	eq(t, changed, false)
++	for i := range callMemoryMax + 5 {
++		m.offer(string(rune(i+1000)), "voice")
++	}
++	eq(t, len(m.known), callMemoryMax)
++}
++
++func TestCallLog(t *testing.T) {
++	r, ok := resultOfLog(&waSyncAction.CallLogRecord{CallResult: waSyncAction.CallLogRecord_CONNECTED.Enum(), Duration: proto.Int64(72)})
++	eq(t, ok, true)
++	eq(t, r, callResult{End: callAnswered, Kind: "voice", Secs: 72})
++	r, _ = resultOfLog(&waSyncAction.CallLogRecord{CallResult: waSyncAction.CallLogRecord_MISSED.Enum(), IsVideo: proto.Bool(true)})
++	eq(t, r, callResult{End: callMissed, Kind: "video"})
++	_, ok = resultOfLog(&waSyncAction.CallLogRecord{CallResult: waSyncAction.CallLogRecord_ONGOING.Enum()})
++	eq(t, ok, false)
++	eq(t, logTime(1791810617).Unix(), logTime(1791810617000).Unix())
++}
++
++func TestOfferKindAndEdit(t *testing.T) {
++	eq(t, kindOfOffer(&waBinary.Node{Tag: "offer", Content: []waBinary.Node{{Tag: "audio"}, {Tag: "video"}}}), "video")
++	eq(t, kindOfOffer(&waBinary.Node{Tag: "offer", Content: []waBinary.Node{{Tag: "audio"}}}), "voice")
++	eq(t, kindOfOffer(&waBinary.Node{Tag: "offer"}), "")
++	part := &database.Message{}
++	edit, err := editCallResult(context.Background(), nil, nil, []*database.Message{part}, callResult{End: callMissed, Kind: "voice"})
++	eq(t, err, nil)
++	eq(t, edit.ModifiedParts[0].Part, part)
++	eq(t, edit.ModifiedParts[0].Content.BeeperActionMessage.CallType, event.BeeperActionMessageCallTypeVoice)
++}
+diff --git a/pkg/connector/handlewhatsapp.go b/pkg/connector/handlewhatsapp.go
+index e6174b9..7feeb3d 100644
+--- a/pkg/connector/handlewhatsapp.go
++++ b/pkg/connector/handlewhatsapp.go
+@@ -94,10 +94,12 @@ func (wa *WhatsAppClient) handleWAEvent(rawEvt any) (success bool) {
+ 		success = wa.handleWAUndecryptableMessage(ctx, evt)
+ 
+ 	case *events.CallOffer:
+-		success = wa.handleWACallStart(ctx, evt.GroupJID, evt.CallCreator, evt.CallCreatorAlt, evt.CallID, "", evt.Timestamp)
++		success = wa.handleWACallStart(ctx, evt.GroupJID, evt.CallCreator, evt.CallCreatorAlt, evt.CallID, kindOfOffer(evt.Data), evt.Timestamp)
+ 	case *events.CallOfferNotice:
+-		success = wa.handleWACallStart(ctx, evt.GroupJID, evt.CallCreator, evt.CallCreatorAlt, evt.CallID, evt.Type, evt.Timestamp)
+-	case *events.CallTerminate, *events.CallRelayLatency, *events.CallAccept, *events.UnknownCallEvent:
++		success = wa.handleWACallStart(ctx, evt.GroupJID, evt.CallCreator, evt.CallCreatorAlt, evt.CallID, kindOfMedia(evt.Media), evt.Timestamp)
++	case *events.CallTerminate:
++		success = wa.handleWACallTerminate(ctx, evt)
++	case *events.CallRelayLatency, *events.CallAccept, *events.UnknownCallEvent:
+ 		// ignore
+ 	case *events.IdentityChange:
+ 		wa.handleWAIdentityChange(ctx, evt)
+@@ -149,7 +151,9 @@ func (wa *WhatsAppClient) handleWAEvent(rawEvt any) (success bool) {
+ 	case *events.AppStateSyncError:
+ 		wa.handleWAAppStateSyncError(ctx, evt)
+ 	case *events.AppState:
+-		// Intentionally ignored
++		if rec := evt.GetCallLogAction().GetCallLogRecord(); rec != nil {
++			success = wa.handleWACallLog(ctx, rec)
++		}
+ 	case *events.PushNameSetting:
+ 		// Send presence available when connecting and when the pushname is changed.
+ 		// This makes sure that outgoing messages always have the right pushname.
+@@ -649,6 +653,7 @@ func (wa *WhatsAppClient) handleWACallStart(ctx context.Context, group, sender,
+ 	if chat.IsEmpty() {
+ 		chat = sender
+ 	}
++	calls.offer(wa.callKey(id), callType)
+ 	return wa.UserLogin.QueueRemoteEvent(&simplevent.Message[string]{
+ 		EventMeta: simplevent.EventMeta{
+ 			Type:         bridgev2.RemoteEventMessage,
