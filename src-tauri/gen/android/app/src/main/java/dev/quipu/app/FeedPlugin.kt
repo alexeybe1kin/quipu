@@ -11,10 +11,13 @@ import android.webkit.CookieManager
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
+import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import androidx.appcompat.app.AppCompatActivity
+import androidx.webkit.UserAgentMetadata
+import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import app.tauri.annotation.Command
@@ -29,6 +32,8 @@ import kotlin.math.roundToInt
 @InvokeArg
 class FeedShowArgs {
   lateinit var url: String
+  /** Ask for the site's version for computers. */
+  var computer: Boolean = false
   lateinit var script: String
   var hosts: Array<String> = emptyArray()
   /** The box, in parts of the page's width and height. */
@@ -41,6 +46,7 @@ class FeedShowArgs {
 @InvokeArg
 class FeedOpenArgs {
   lateinit var url: String
+  var computer: Boolean = false
 }
 
 /**
@@ -69,7 +75,7 @@ class FeedPlugin(private val activity: Activity) : Plugin(activity) {
     val view = feed ?: create(args).also {
       feed = it
       frame.addView(it)
-      it.loadUrl(args.url)
+      load(it, args.url, args.computer)
     }
     fun px(part: Double, of: Int) = (part * of).roundToInt()
     view.layoutParams = FrameLayout.LayoutParams(px(args.w, page.width), px(args.h, page.height)).apply {
@@ -97,7 +103,7 @@ class FeedPlugin(private val activity: Activity) : Plugin(activity) {
   fun open(invoke: Invoke) {
     val args = invoke.parseArgs(FeedOpenArgs::class.java)
     forgetHistory = true
-    feed?.loadUrl(args.url)
+    feed?.let { load(it, args.url, args.computer) }
     invoke.resolve()
   }
 
@@ -145,6 +151,22 @@ class FeedPlugin(private val activity: Activity) : Plugin(activity) {
     view.destroy()
   }
 
+  /**
+   * Opens a site under the name Chrome gives itself, like its "Desktop site" switch when `computer`. A WebView's own name
+   * says "wv" (a browser inside an app), and sites may refuse a sign-in there.
+   */
+  private fun load(view: WebView, url: String, computer: Boolean) {
+    val chrome = WebSettings.getDefaultUserAgent(activity).replace("; wv)", ")").replace(Regex(" Version/[\\d.]+"), "")
+    view.settings.userAgentString =
+      if (computer) chrome.replaceFirst(Regex("\\([^)]*\\)"), "(X11; Linux x86_64)").replace(" Mobile", "") else chrome
+    if (WebViewFeature.isFeatureSupported(WebViewFeature.USER_AGENT_METADATA)) {
+      val now = WebSettingsCompat.getUserAgentMetadata(view.settings)
+      WebSettingsCompat.setUserAgentMetadata(view.settings,
+        UserAgentMetadata.Builder(now).setMobile(!computer).setPlatform(if (computer) "Linux" else "Android").build())
+    }
+    view.loadUrl(url)
+  }
+
   private fun allowed(uri: Uri): Boolean {
     val host = uri.host ?: return false
     return uri.scheme == "https" && hosts.any { host == it || host.endsWith(".$it") }
@@ -162,8 +184,7 @@ class FeedPlugin(private val activity: Activity) : Plugin(activity) {
       mediaPlaybackRequiresUserGesture = false // the next video starts as you swipe to it
       allowFileAccess = false
       allowContentAccess = false
-      // The name Chrome on this phone gives itself: sites may refuse a sign-in in a browser marked "wv" (inside an app).
-      userAgentString = userAgentString.replace("; wv)", ")").replace(Regex(" Version/[\\d.]+"), "")
+      useWideViewPort = true // the page's own width rule counts, as in Chrome
     }
     CookieManager.getInstance().setAcceptThirdPartyCookies(view, true) // the sites sign in across their own domains
     val early = WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)

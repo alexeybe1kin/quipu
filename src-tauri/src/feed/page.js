@@ -30,6 +30,12 @@
     [data-e2e="nav-live"], [data-e2e="top-login-button"], [class*="DivBottomContainer"],
     [class*="DivDownloadApp"], [class*="DivPromotion"], [class*="DivBanner"] { display: none !important; }
     [class*="DivBodyContainer"], [class*="DivMainContainer"] { padding-left: 0 !important; margin-left: 0 !important; }
+    /* A phone's width: the menu at the left goes, and the videos fill the screen. */
+    @media (max-width: 600px) {
+      div:has(+ main[id^="main-content"]) { display: none !important; }
+      main[id^="main-content"] { width: 100vw !important; min-width: 0 !important; }
+      [data-e2e="anchoring-player-column"] { padding: 0 !important; }
+    }
   ` : `
     div[role="banner"], a[href="/direct/inbox/"] { display: none !important; }
   `;
@@ -39,6 +45,19 @@
     const mid = innerHeight / 2;
     const v = [...document.querySelectorAll("video")].find(x => { const r = x.getBoundingClientRect(); return r.top < mid && r.bottom > mid; });
     return v ? { v, box: v.closest("article") || v.closest('[data-e2e="recommend-list-item-container"]') || v.parentElement } : null;
+  }
+
+  /** TikTok's number of the video in the middle of the screen, from the data its page keeps with each item. */
+  function itemId() {
+    const mid = innerHeight / 2;
+    const item = [...document.querySelectorAll('[data-e2e="recommend-list-item-container"]')]
+      .find(x => { const r = x.getBoundingClientRect(); return r.top < mid && r.bottom > mid; });
+    let node = item && item[Object.keys(item).find(k => k.startsWith("__reactFiber$"))];
+    for (let i = 0; node && i < 8; i++, node = node.return) {
+      const id = node.memoizedProps && node.memoizedProps.id;
+      if (/^\d{15,}$/.test(id)) return id;
+    }
+    return null;
   }
 
   /** The link of the video on screen, or null. */
@@ -51,8 +70,9 @@
     if (own) return `https://www.tiktok.com/@/video/${own[1]}`;
     const it = activeItem();
     const w = it && (it.box.querySelector('[id^="xgwrapper-"]') || it.v.closest('[id^="xgwrapper-"]'));
-    const id = w && w.id.split("-").pop();
-    return id && /^\d+$/.test(id) ? `https://www.tiktok.com/@/video/${id}` : null;
+    const framed = w && w.id.split("-").pop();
+    const id = framed && /^\d+$/.test(framed) ? framed : itemId();
+    return id ? `https://www.tiktok.com/@/video/${id}` : null;
   }
 
   /** Save the video on screen: Quipu catches this address (it never loads) and opens "Save for…". */
@@ -126,13 +146,17 @@
   }
   function fitReels() {
     if (TT || !document.body) return;
-    for (const [x, y] of [[innerWidth / 2, 4], [4, innerHeight / 2], [innerWidth / 2, innerHeight - 4]]) {
+    let list = document.querySelector("video");
+    while (list && list !== document.body && !/y/.test(getComputedStyle(list).scrollSnapType)) list = list.parentElement;
+    const snaps = !!list && list !== document.body;
+    // The phone's page places its reels itself and leaves room for its bottom bar, so there that bar stays.
+    const edges = [[innerWidth / 2, 4], [4, innerHeight / 2]];
+    if (snaps) edges.push([innerWidth / 2, innerHeight - 4]);
+    for (const [x, y] of edges) {
       const bar = edgeBar(x, y);
       if (bar) bar.style.setProperty("display", "none", "important");
     }
-    let list = document.querySelector("video");
-    while (list && list !== document.body && !/y/.test(getComputedStyle(list).scrollSnapType)) list = list.parentElement;
-    if (!list || list === document.body) return;
+    if (!snaps) return;
     if (!list.dataset.quipuFit) {
       list.dataset.quipuFit = "1";
       list.style.cssText += ";position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;" +

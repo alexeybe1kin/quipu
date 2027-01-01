@@ -23,11 +23,17 @@ impl Feed {
     }
 }
 
+/// TikTok's page for phones shows no feed, only "Open app", so its site for computers is asked for; that one fits a
+/// phone's width too. Instagram's page for phones has the reels.
+fn as_computer(site: u8) -> bool {
+    site_url(site).contains("tiktok.com")
+}
+
 /// Shows the feed over a box of the page, creating it the first time. The box is in parts of the page's width and
 /// height (0 to 1), so neither the screen's density nor the interface size matters.
 #[tauri::command]
 pub async fn feed_show(feed: State<'_, Feed>, site: u8, x: f64, y: f64, w: f64, h: f64) -> Result<(), String> {
-    let args = json!({ "url": site_url(site), "hosts": HOSTS, "script": SCRIPT, "x": x, "y": y, "w": w, "h": h });
+    let args = json!({ "url": site_url(site), "computer": as_computer(site), "hosts": HOSTS, "script": SCRIPT, "x": x, "y": y, "w": w, "h": h });
     feed.call("show", args).await.map(drop)
 }
 
@@ -40,7 +46,7 @@ pub async fn feed_hide(feed: State<'_, Feed>) -> Result<(), String> {
 /// Opens TikTok (0) or Instagram (1) in the feed.
 #[tauri::command]
 pub async fn feed_site(feed: State<'_, Feed>, site: u8) -> Result<(), String> {
-    feed.call("open", json!({ "url": site_url(site) })).await.map(drop)
+    feed.call("open", json!({ "url": site_url(site), "computer": as_computer(site) })).await.map(drop)
 }
 
 /// The link of the video on screen; None when there is none. The page made it, so it is checked like any address.
