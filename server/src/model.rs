@@ -40,6 +40,9 @@ pub struct Message {
     pub reacts: Vec<Reaction>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub poll: Option<Poll>,
+    /// A phone call the app told about (calls.rs).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub call: Option<crate::calls::Call>,
     /// Earlier versions of an edited message, oldest first.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub was: Vec<String>,

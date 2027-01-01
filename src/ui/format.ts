@@ -46,11 +46,29 @@ export function nameColor(name: string): string {
 export const KIND_LABEL: Record<MediaKind, string> = {
   image: "Photo", video: "Video", voice: "Voice message", audio: "Audio", file: "File", sticker: "Sticker", gif: "GIF",
 };
+/** "Missed voice call", "Video call", or "Incoming call" when the app does not say more. */
+export function callTitle(m: Message): string {
+  const k = m.call;
+  if (!k) return "";
+  const what = k.kind ? `${k.kind} call` : !k.end && !m.me ? "incoming call" : "call";
+  const s = k.end === "missed" && !m.me ? `missed ${what}` : what;
+  return s[0].toUpperCase() + s.slice(1);
+}
+
+/** A call's length as WhatsApp words it: "8 secs", "12 mins", "1 hr 5 mins". */
+export function callLength(secs: number): string {
+  const n = (v: number, unit: string) => `${v} ${unit}${v === 1 ? "" : "s"}`;
+  if (secs < 60) return n(secs, "sec");
+  const mins = Math.floor(secs / 60), h = Math.floor(mins / 60);
+  return h ? [n(h, "hr"), ...(mins % 60 ? [n(mins % 60, "min")] : [])].join(" ") : n(mins, "min");
+}
+
 const KIND_ICON: Partial<Record<MediaKind, string>> = { image: "📷", video: "🎥", voice: "🎤", audio: "🎵", file: "📎" };
 
 /** One line for the chat list: text, or what the media is when there is no text. */
 export function previewLine(m: Message): string {
   if (m.deleted) return m.t ? `Deleted: ${m.t}` : "This message was deleted";
+  if (m.call) return `${m.call.kind === "video" ? "🎥" : "📞"} ${callTitle(m)}`;
   const md = m.media;
   if (!md) return m.t;
   if (md.kind === "sticker") return m.t || "Sticker";

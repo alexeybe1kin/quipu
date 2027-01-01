@@ -32,7 +32,7 @@ export function MsgMenu() {
   useEffect(() => { if (pos) box.current?.querySelector<HTMLButtonElement>("button")?.focus({ preventScroll: true }); }, [pos]);
 
   if (!mm || !m) return null;
-  const text = m.clip && m.t ? withoutLink(m.t, m.clip) : m.t;
+  const text = m.call ? "" : m.clip && m.t ? withoutLink(m.t, m.clip) : m.t;
   const translated = !!text && (wantOf(m.id) ?? (lang.auto && !m.me && isForeign(text, lang))) && trOf(text)?.s === "ok";
   const mine = new Set((m.reacts ?? []).filter(r => r.me).map(r => r.k));
   /* In the top layer, outside the chat pane, so focusing it never scrolls the pane. */
@@ -49,8 +49,8 @@ export function MsgMenu() {
         </div>
         <div className="mm-acts">
           <button role="menuitem" onClick={() => startReply(m.id)}><Icon n="reply" c="s20" />Reply</button>
-          {m.t ? <button role="menuitem" onClick={() => copyText(m.t)}><Icon n="copy" c="s20" />Copy</button> : null}
-          {m.sched || m.deleted || m.poll || m.notice ? null
+          {m.t && !m.call ? <button role="menuitem" onClick={() => copyText(m.t)}><Icon n="copy" c="s20" />Copy</button> : null}
+          {m.sched || m.deleted || m.poll || m.notice || m.call ? null
             : <button role="menuitem" onClick={() => openForward(mm.chatId, m.id)}><Icon n="forward" c="s20" />Forward</button>}
           {text && !m.sched && !m.deleted
             ? <button role="menuitem" onClick={() => { toggleTr(m.id, text, translated); closeMsgMenu(); }}><Icon n="globe" c="s20" />{translated ? "Original" : "Translate"}</button> : null}

@@ -30,6 +30,7 @@ homeserver and the mautrix bridges. This file is the whole contract: the client 
 | GET | `/chats/{id}` | – | `Chat` | With recent `msgs` |
 | POST | `/chats/{id}/messages` | `{ text, pf, replyTo? }` | `Message` | Sends through the bridge for platform `pf`; `replyTo` = id of the message it answers |
 | POST | `/chats/{id}/messages/{mid}/react` | `{ key }` | 204 | Adds the owner's emoji `key` under the message, or removes it if already there |
+| GET | `/chats/{id}/messages/{mid}/call-link` | – | `{ url }` | For a message with `call`: the address that opens the person in their app (`wa.me`, `ig.me`, `t.me`). `404` when the bridge knows no number or user name, or in a group |
 | GET | `/media/{server}/{mediaId}?s=…[&w=&h=]` | – | the file | No device token: `s` is the signature from `Media.src`/`thumb`. Passes `Range` through for video. `w`/`h` = thumbnail |
 | POST | `/chats/{id}/scheduled` | `{ text, at, typing?, delay? }` | `Message` (`sched: true`) | social-core sends it at `at`. `at` may be `when:reply`, `when:read` or `when:typing`: it then waits for the other person to do that, and `delay: [min, max]` (seconds, up to 3600) adds a wait after it happens: the same number twice is exact, a range picks a random time in it. `typing: { secs, rewrite }` (1 to 900 s): the other person sees "typing…" for that long first; `rewrite` adds pauses by itself; `pauses: [[from, to], …]` (seconds from the start) sets them exactly |
 | GET, PUT | `/speech/config` | `{ cloud?, url?, model?, key?, removeKey? }` | `{ cloud, url, model, hasKey, onServer, ready }` | Which engine turns sound into text. The key is never sent back |
@@ -83,6 +84,9 @@ Real blocks act on the outside world, so the app asks the owner to confirm first
   sent is recognised and not shown twice.
 - `read` with `receipt: false` sends a private receipt (`m.read.private`): it clears unread on
   every device of the owner without telling the other side.
+- A phone call in the other app is a message with `call: { kind?, end?, secs? }` (`kind` voice or video, `end` missed,
+  declined or ended). A field is absent when that app's bridge does not say: WhatsApp only reports that a call came in,
+  never how it ended. `t` keeps the bridge's own words for older apps.
 - One Quipu `Chat` is one *person*, who may span several bridged Matrix rooms (`pfs`). social-core
   merges them; `Message.pf` says which room a message came through.
 - `prio`, `label`, `muted`, `receipts`, `dndPass` and `aiOff` are Quipu settings. Store them in
