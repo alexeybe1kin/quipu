@@ -3,7 +3,7 @@ name = "quipu-server"
 version = "0.1.0"
 edition = "2024"
 description = "social-core: the Quipu server between the apps and a Matrix homeserver with its bridges"
-license = "MIT OR Apache-2.0"
+license = "AGPL-3.0-only"
 
 [dependencies]
 axum = { version = "0.8", features = ["ws"] }

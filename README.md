@@ -166,3 +166,13 @@ cd server && cargo test                # social-core tests
 - **Nothing goes out without you.** Sends, blocks and other outward actions are explicit taps. The
   AI only suggests (grey text in the message field) and never sends on its own.
 - **Quiet by default.** Modes decide who can reach you, and emergencies always get through.
+
+## How this was built
+
+**Built with AI.** I chose the problem, decided how it should behave, set the rules and decided what ships. AI agents wrote most of the code.
+
+## License
+
+[AGPL-3.0](LICENSE), version 3 only. Copyright (C) 2026 alexeybe1kin. It doesn't cover the emoji
+pictures in `public/emoji`, which are Apple's, or the messengers' names and logos, which belong to
+their owners.
