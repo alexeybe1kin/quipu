@@ -188,6 +188,11 @@ after their scam check.
 - The server first works out which chats a question names (`ai_match.rs`): by the words of their names and tags, with typos and word
   endings, and otherwise by asking the chosen cloud model to pick from the list of chats. Those chats are read without gaps and get
   75% of the room (all of it with Ollama). A question about no chat in particular gets the newest messages of every chat.
+- Who is who: the owner's messages are signed "Me" and the model is told the names other people call the owner (`ai_names.rs`, from the
+  profile and the bridges). Two chats with one name become "Dana (WhatsApp)" and "Dana (Telegram)", two people in a group "Dana (…1234)".
+  Reactions, poll votes and "[forwarded]" are written out.
+- Emergencies, dates, the send guard, the scam check and streak messages get the end of a chat in the same form (`ai_context::talk`), on the
+  owner's clock.
 - The model reads plain text (`ai_context.rs`): one block per chat with its app, size and description, a line per day, then
   `18:05 Omer (to Dana "who is coming?"): me too`. Photos, voice messages (with their words once transcribed), files and polls are named.
 

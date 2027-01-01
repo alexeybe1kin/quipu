@@ -6,13 +6,14 @@
 //!     About (written by the owner): …
 //!     -- Wed 23 Dec 2026 (yesterday) --
 //!     18:02 Dana: who is coming tomorrow?
-//!     18:05 You (to Dana "who is coming tomorrow?"): me
+//!     18:05 Me (to Dana "who is coming tomorrow?"): I am [reactions: 👍 Dana]
 //!
 //! When the question is about certain chats, those get most of the room and are read without gaps.
 
-use crate::ai_match::words;
+use crate::ai_find::{hits, marks, read_note};
 use crate::ai_model::Conf;
-use crate::msgview::{caption, media_kind, strip_reply_fallback};
+use crate::ai_names::{ME, apart, twins};
+use crate::ai_text::{flat, said, unnamed};
 use crate::store::{R, Store};
 use chrono::{DateTime, Local, NaiveDate, NaiveDateTime, Utc};
 use chrono_tz::Tz;
@@ -25,8 +26,8 @@ pub struct Budget {
     pub context: usize, // characters in all
     body: usize,        // characters per message
     per_chat: i64,      // newest messages looked at in a chat the question is about
-    hits: i64,          // messages with the question's words, or from someone it names
-    around: usize,      // how many of those also bring the messages next to them
+    pub(crate) hits: i64,          // messages with the question's words, or from someone it names
+    pub(crate) around: usize,      // how many of those also bring the messages next to them
     overview: usize,    // newest chats listed, each with who spoke last and how many are unread
     overview_text: usize,
     unread_chats: usize, // unread chats whose latest messages come first
@@ -45,9 +46,8 @@ const LARGE: Budget = Budget { context: 400_000, body: 1_200, per_chat: 4_000, h
 const FOCUS_SHARE: usize = 75;
 /// The fill query fetches about one message per this many characters of budget left.
 const FILL_CHARS_PER_ROW: usize = 40;
-/// Messages before and after one found by its words, so it can be understood.
-const NEAR: i64 = 3;
 const QUOTE: usize = 50;
+const REACTIONS: usize = 150;
 const DAY_MS: i64 = 86_400_000;
 const ZONE_KEY: &str = "owner_tz";
 
@@ -77,7 +77,20 @@ impl Clock {
         let note = match (self.at(self.now).date() - d).num_days() { 0 => " (today)", 1 => " (yesterday)", _ => "" };
         format!("{}{note}", d.format("%a %-d %b %Y"))
     }
-    fn stamp(&self, ms: i64) -> String { let t = self.at(ms); format!("{}, {}", self.day(t.date()), t.format("%H:%M")) }
+    /// "tomorrow Fri 1 Jan, Sat 2 Jan, …" for a week.
+    pub fn next_days(&self) -> String {
+        let today = self.at(self.now).date();
+        let days: Vec<String> = (1..=7).filter_map(|i| today.checked_add_days(chrono::Days::new(i))).map(|d| d.format("%a %-d %b").to_string()).collect();
+        format!("tomorrow {}", days.join(", "))
+    }
+    /// "Fri 2 Jan = 2026-01-02" for the day of `from` and those after it: small models cannot count days.
+    pub fn days_from(&self, from: i64, n: u64) -> String {
+        let first = self.at(from).date();
+        (0..n).filter_map(|i| first.checked_add_days(chrono::Days::new(i))).enumerate().map(|(i, d)| {
+            format!("{}{} = {d}", ["\"today\" ", "\"tomorrow\" "].get(i).unwrap_or(&""), d.format("%a %-d %b"))
+        }).collect::<Vec<_>>().join(", ")
+    }
+    pub(crate) fn stamp(&self, ms: i64) -> String { let t = self.at(ms); format!("{}, {}", self.day(t.date()), t.format("%H:%M")) }
 }
 
 impl Store {
@@ -93,47 +106,20 @@ impl Store {
 }
 
 struct Room { name: String, pf: String, group: bool, unread: i64, muted: bool, archived: bool, people: i64, about: String, mine: bool, last: i64 }
-struct Line { id: String, room: String, ts: i64, who: String, text: String, reply: Option<(String, String)> }
+/// One message. `user` is the sender's account, `reacts` who reacted ("👍 Dana, ❤️ Me").
+pub(crate) struct Line { pub id: String, pub room: String, pub ts: i64, pub me: bool, user: String, who: String, pub text: String, reply: Option<(String, String)>, reacts: String }
 
-/// Someone without a saved name: "+4917…" for a WhatsApp number, else the account's own id.
-fn unnamed(user: &str) -> String {
-    let local = user.trim_start_matches('@').split(':').next().unwrap_or(user);
-    let id = local.split_once('_').map_or(local, |p| p.1);
-    if local.starts_with("whatsapp_lid") { "Unknown number".into() }
-    else if local.starts_with("whatsapp_") && id.chars().all(|c| c.is_ascii_digit()) { format!("+{id}") }
-    else { id.to_string() }
-}
-
-/// Text on one line, so nothing in a message can look like another message.
-fn flat(s: &str, max: usize) -> String {
-    let one = s.split_whitespace().collect::<Vec<_>>().join(" ");
-    if one.chars().count() <= max { one } else { one.chars().take(max).chain(['…']).collect() }
-}
-
-/// What a message says in words: its text, or what kind of media it is with its caption (or a voice note's words).
-fn said(content: Option<&Value>, body: &str, heard: impl Fn() -> Option<String>) -> String {
-    let clean = |t: &str| crate::model::unforward(&crate::model::shown_text(t)).1;
-    let Some(c) = content else { return clean(body) };
-    if let Some(p) = crate::poll::view(c, &[]) {
-        return format!("[poll] {} Options: {}", p.q, p.opts.iter().map(|o| o.t.as_str()).collect::<Vec<_>>().join(" / "));
-    }
-    let Some(kind) = media_kind(c) else { return clean(&strip_reply_fallback(body)) };
-    let extra = match kind {
-        "voice" => heard().unwrap_or_default(),
-        "file" => format!("{} {}", c["filename"].as_str().or(c["body"].as_str()).unwrap_or(""), clean(&caption(c))),
-        "sticker" => String::new(),
-        _ => clean(&caption(c)),
-    };
-    format!("[{}] {}", match kind { "image" => "photo", "voice" => "voice message", k => k }, extra.trim()).trim_end().to_string()
-}
-
-const WHO: &str = "coalesce(nullif(p.name,''), nullif(mb.name,''), nullif(k.name,''), '')";
+pub(crate) const WHO: &str = "coalesce(nullif(p.name,''), nullif(mb.name,''), nullif(k.name,''), '')";
 
 impl Store {
-    fn ai_lines(&self, cond: &str, args: &[String], since: i64, order: &str, limit: i64) -> R<Vec<Line>> {
+    pub(crate) fn ai_lines(&self, cond: &str, args: &[String], since: i64, order: &str, limit: i64) -> R<Vec<Line>> {
         let sql = format!(
             "SELECT m.id, m.room, m.ts, m.me, m.sender, m.body, m.content, {WHO}, q.me, q.sender, q.body, q.content,
-                    coalesce(nullif(qp.name,''), nullif(qm.name,''), nullif(qk.name,''), '')
+                    coalesce(nullif(qp.name,''), nullif(qm.name,''), nullif(qk.name,''), ''),
+                    (SELECT group_concat(x.key || ' ' || CASE WHEN x.me THEN '{ME}' ELSE coalesce(nullif(xp.name,''), nullif(xm.name,''), 'someone') END, ', ')
+                     FROM reactions x LEFT JOIN members xm ON xm.room=x.room AND xm.user=x.sender
+                     LEFT JOIN accounts xa ON xa.user=x.sender LEFT JOIN people xp ON xp.id=xa.person
+                     WHERE x.target=m.id AND x.key NOT LIKE 'mxc:%')
              FROM messages m JOIN rooms r ON r.id=m.room
              LEFT JOIN members mb ON mb.room=m.room AND mb.user=m.sender
              LEFT JOIN accounts a ON a.user=m.sender LEFT JOIN people p ON p.id=a.person LEFT JOIN known k ON k.user=m.sender
@@ -143,18 +129,21 @@ impl Store {
              WHERE r.hidden=0 AND m.deleted=0 AND m.sched=0 AND (m.body<>'' OR m.content LIKE '%\"url\"%')
                AND m.body NOT LIKE 'Decrypting message from WhatsApp failed%' AND m.ts>={since} AND ({cond})
              ORDER BY m.ts {order} LIMIT {limit}");
-        let name = |me: bool, sender: String, name: String| if me { "You".into() } else if name.is_empty() { unnamed(&sender) } else { flat(&name, 60) };
+        let name = |me: bool, sender: String, name: String| if me { ME.into() } else if name.is_empty() { unnamed(&sender) } else { flat(&name, 60) };
         let parse = |c: Option<String>| c.and_then(|c| serde_json::from_str::<Value>(&c).ok());
         self.0.prepare(&sql)?.query_map(params_from_iter(args.iter()), |r| {
             let id: String = r.get(0)?;
             let heard = || self.get(&crate::transcript::cache_key(&id)).ok().flatten()
                 .and_then(|s| serde_json::from_str::<Value>(&s).ok()).and_then(|v| v["text"].as_str().map(str::to_string));
             let reply = match r.get::<_, Option<bool>>(8)? {
-                Some(me) => Some((name(me, r.get(9)?, r.get(12)?), said(parse(r.get(11)?).as_ref(), &r.get::<_, String>(10)?, || None))),
+                Some(me) => Some((name(me, r.get(9)?, r.get(12)?), said(parse(r.get(11)?).as_ref(), &r.get::<_, String>(10)?, &[], || None))),
                 None => None,
             };
-            let text = said(parse(r.get(6)?).as_ref(), &r.get::<_, String>(5)?, heard);
-            Ok(Line { room: r.get(1)?, ts: r.get(2)?, who: name(r.get(3)?, r.get(4)?, r.get(7)?), text, reply, id: id.clone() })
+            let content = parse(r.get(6)?);
+            let votes = if content.as_ref().is_some_and(|c| c.get(crate::poll::START).is_some()) { self.ai_votes(&id)? } else { Vec::new() };
+            let text = said(content.as_ref(), &r.get::<_, String>(5)?, &votes, heard);
+            let reacts = flat(&r.get::<_, Option<String>>(13)?.unwrap_or_default(), REACTIONS);
+            Ok(Line { room: r.get(1)?, ts: r.get(2)?, me: r.get(3)?, user: r.get(4)?, who: name(r.get(3)?, r.get(4)?, r.get(7)?), text, reply, reacts, id: id.clone() })
         })?.collect()
     }
 
@@ -164,30 +153,12 @@ impl Store {
              FROM rooms r LEFT JOIN chat_about a ON a.room=r.id WHERE r.hidden=0")?
             .query_map([], |r| Ok((r.get(0)?, Room { name: flat(&r.get::<_, String>(1)?, 100), pf: r.get(2)?, group: r.get(3)?, unread: r.get(4)?,
                 muted: r.get(5)?, archived: r.get(6)?, people: r.get(7)?, about: r.get(8)?, mine: r.get(9)?, last: r.get(10)? })))?.collect::<R<_>>()?;
-        Ok(rows.into_iter().filter(|(id, _)| !skip.contains(id)).collect())
+        let mut rooms: HashMap<String, Room> = rows.into_iter().filter(|(id, _)| !skip.contains(id)).collect();
+        for (id, name) in apart(rooms.iter().map(|(id, r)| (id.as_str(), r.name.as_str(), app_name(&r.pf))).collect()) {
+            if let Some(r) = rooms.get_mut(&id) { r.name = name }
+        }
+        Ok(rooms)
     }
-
-    /// Accounts whose name holds one of the words ("anna" in "Anna Levi"), for "what did Anna say?".
-    fn ai_people_named(&self, words: &[String]) -> R<Vec<String>> {
-        let all: Vec<(String, String)> = self.0.prepare(&format!("SELECT DISTINCT mb.user, {WHO} FROM members mb
-            LEFT JOIN accounts a ON a.user=mb.user LEFT JOIN people p ON p.id=a.person LEFT JOIN known k ON k.user=mb.user"))?
-            .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<R<_>>()?;
-        Ok(all.into_iter().filter(|(_, n)| crate::ai_match::tokens(n).iter().any(|t| words.contains(t))).map(|(u, _)| u).take(20).collect())
-    }
-}
-
-/// `?1,?2,…` for an IN list.
-fn marks(n: usize) -> String { (1..=n).map(|i| format!("?{i}")).collect::<Vec<_>>().join(",") }
-
-/// Search patterns for a word. SQLite ignores case only for English letters, so other words are also tried with a
-/// capital; long ones lose their ending, which changes with grammar in Russian.
-fn patterns(word: &str) -> Vec<String> {
-    if word.is_ascii() { return vec![format!("%{word}%")] }
-    let n = word.chars().count();
-    let stem: String = word.chars().take(if n >= 6 { n - 2 } else { n }).collect();
-    let mut rest = stem.chars();
-    let capital: String = rest.next().map(|c| c.to_uppercase().chain(rest).collect()).unwrap_or_default();
-    if capital == stem { vec![format!("%{stem}%")] } else { vec![format!("%{stem}%"), format!("%{capital}%")] }
 }
 
 /// What a question needs read.
@@ -214,18 +185,30 @@ impl Writer<'_> {
     }
     fn row(&self, l: &Line) -> String {
         let to = l.reply.as_ref().map(|(who, t)| format!(" (to {who} \"{}\")", flat(t, QUOTE))).unwrap_or_default();
-        format!("{} {}{to}: {}\n", self.clock.at(l.ts).format("%H:%M"), l.who, flat(&l.text, self.b.body))
+        let reacts = if l.reacts.is_empty() { String::new() } else { format!(" [reactions: {}]", l.reacts) };
+        format!("{} {}{to}: {}{reacts}\n", self.clock.at(l.ts).format("%H:%M"), l.who, flat(&l.text, self.b.body))
     }
     fn day(&self, l: &Line) -> String { format!("-- {} --\n", self.clock.day(self.clock.at(l.ts).date())) }
 
     /// Lines of one chat, oldest first, with a line for each new day.
     fn rows(&self, lines: &[&Line]) -> String {
+        self.marked(lines, |_| "")
+    }
+
+    /// The same, with a mark in front of some lines.
+    fn marked(&self, lines: &[&Line], mark: impl Fn(&Line) -> &'static str) -> String {
         let mut out = String::new();
         let mut day = None;
+        let twins = twins(lines.iter().map(|l| (l.who.as_str(), l.user.as_str())));
         for l in lines {
             let d = self.clock.at(l.ts).date();
             if day != Some(d) { out.push_str(&self.day(l)); day = Some(d) }
-            out.push_str(&self.row(l));
+            out.push_str(mark(l));
+            let row = self.row(l);
+            match twins.get(l.user.as_str()) {
+                Some(end) => out.push_str(&row.replacen(&l.who, &format!("{} (…{end})", l.who), 1)),
+                None => out.push_str(&row),
+            }
         }
         out
     }
@@ -282,41 +265,10 @@ impl Writer<'_> {
             let note = if r.unread > 0 { format!(", {} unread{}", r.unread, if r.muted { ", muted" } else { "" }) } else { String::new() };
             out.push_str(&format!("- {} ({}{}{note}). Last: {}, {}: {}\n", r.name, app_name(&r.pf), if r.group { " group" } else { "" },
                 l.who, self.clock.stamp(l.ts), flat(&l.text, self.b.overview_text)));
-            if r.unread > 0 && !r.muted && l.who != "You" { unread.push(id.clone()) }
+            if r.unread > 0 && !r.muted && !l.me { unread.push(id.clone()) }
         }
         Ok((out, unread))
     }
-}
-
-/// Messages with the question's words, or from people it names, newest first, some with the messages next to them.
-fn hits(store: &Store, w: &Want, b: &Budget) -> R<Vec<Line>> {
-    let ws = words(w.question);
-    if ws.is_empty() { return Ok(Vec::new()) }
-    let args: Vec<String> = ws.iter().flat_map(|x| patterns(x)).collect();
-    let cond = (1..=args.len()).map(|i| format!("m.body LIKE ?{i}")).collect::<Vec<_>>().join(" OR ");
-    let mut found = store.ai_lines(&cond, &args, w.since, "DESC", b.hits)?;
-    let people = store.ai_people_named(&ws)?;
-    if !people.is_empty() { found.extend(store.ai_lines(&format!("m.me=0 AND m.sender IN ({})", marks(people.len())), &people, w.since, "DESC", b.hits)?) }
-    let mut near = Vec::new();
-    for l in found.iter().take(b.around) {
-        let at = [l.room.clone()];
-        near.extend(store.ai_lines(&format!("m.room=?1 AND m.ts<{}", l.ts), &at, w.since, "DESC", NEAR)?);
-        near.extend(store.ai_lines(&format!("m.room=?1 AND m.ts>{}", l.ts), &at, w.since, "ASC", NEAR)?);
-    }
-    found.extend(near);
-    Ok(found)
-}
-
-/// What the owner is told was read: "Read 84 messages in Judo Team, 3 Dec to 24 Dec".
-fn read_note(lines: &[Line], names: &[String], clock: Clock) -> String {
-    let (Some(a), Some(z)) = (lines.iter().map(|l| l.ts).min(), lines.iter().map(|l| l.ts).max()) else {
-        return if names.is_empty() { "Found no messages to read".into() } else { format!("Found no messages to read in {}", names.join(", ")) };
-    };
-    let day = |ms| clock.at(ms).format("%-d %b").to_string();
-    let chats = lines.iter().map(|l| &l.room).collect::<HashSet<_>>().len();
-    let place = if names.is_empty() { format!("{chats} chat{}", if chats == 1 { "" } else { "s" }) } else { names.join(", ") };
-    let span = if day(a) == day(z) { day(a) } else { format!("{} to {}", day(a), day(z)) };
-    format!("Read {} message{} in {place}, {span}", lines.len(), if lines.len() == 1 { "" } else { "s" })
 }
 
 /// The messages for a question. About certain chats: those without gaps, then what else fits the question. About
@@ -388,6 +340,37 @@ pub fn one_chat(store: &Store, conf: &Conf, id: &str, since: i64, room: usize) -
     let mut lines = wr.newest_that_fit(found, room);
     lines.reverse();
     Ok((wr.rows(&lines.iter().collect::<Vec<_>>()), lines.len()))
+}
+
+/// The end of one chat, for the features that look at a single conversation (emergencies, dates, send guard…).
+pub(crate) struct Talk { pub lines: Vec<Line>, pub text: String }
+
+const TALK: Budget = Budget { context: 5_000, body: 500, ..SMALL };
+
+/// The newest `most` messages up to `upto` (ms), oldest first, written like everything else the AI reads, under a line
+/// that says what chat this is. `mark` puts a word before some of them. None when the chat is hidden or has AI off.
+pub(crate) fn talk(store: &Store, id: &str, most: i64, upto: i64, clock: Clock, mark: impl Fn(&Line) -> &'static str) -> R<Option<Talk>> {
+    let skip: HashSet<String> = store.ai_off_rooms()?.into_iter().collect();
+    let rooms = store.ai_rooms(&skip)?;
+    if !rooms.contains_key(id) { return Ok(None) }
+    let wr = Writer { rooms: &rooms, clock, b: &TALK };
+    let found = store.ai_lines(&format!("m.room=?1 AND m.ts<={upto}"), &[id.to_string()], 0, "DESC", most)?;
+    let mut lines = wr.newest_that_fit(found, TALK.context);
+    lines.reverse();
+    let text = format!("{}{}", wr.head(id, true).trim_start(), wr.marked(&lines.iter().collect::<Vec<_>>(), mark));
+    Ok(Some(Talk { text, lines }))
+}
+
+/// How a chat began: its first `most` messages from both sides (scam_ai.rs).
+pub(crate) fn beginning(store: &Store, id: &str, most: i64, clock: Clock) -> R<String> {
+    let lines = store.ai_lines("m.room=?1", &[id.to_string()], 0, "ASC", most)?;
+    Ok(Writer { rooms: &HashMap::new(), clock, b: &TALK }.rows(&lines.iter().collect::<Vec<_>>()))
+}
+
+/// The name each readable chat goes by in what the AI reads (two chats never share one).
+pub fn room_names(store: &Store) -> R<HashMap<String, String>> {
+    let skip: HashSet<String> = store.ai_off_rooms()?.into_iter().collect();
+    Ok(store.ai_rooms(&skip)?.into_iter().map(|(id, r)| (id, r.name)).collect())
 }
 
 #[cfg(test)]

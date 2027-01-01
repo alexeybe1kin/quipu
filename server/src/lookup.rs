@@ -225,7 +225,7 @@ async fn summarise(app: &App, who: &Who, hits: &[Hit]) -> String {
     if !conf.ready() { return String::new() }
     let list: Vec<String> = found.iter().take(25).map(|h| format!("- {} @{}: page shows \"{}\"{}", h.name, h.handle, h.title, if h.name_match { " (same name)" } else { "" })).collect();
     let ask = format!("Contact: {} (wrote from {})\nAccounts found:\n{}", who.name, who.pf, list.join("\n"));
-    match emergency::ask_model(&conf, SUMMARY, &ask).await {
+    match emergency::ask_text(&conf, SUMMARY, &ask).await {
         Ok(t) => t.trim().chars().take(500).collect(),
         Err(e) => { tracing::warn!("lookup summary: {e}"); String::new() }
     }
